@@ -30,15 +30,7 @@ import {
 } from "@/lib/hooks/useEmployeeVacations";
 import { EmployeeVacationDialog } from "@/components/employees/employee-vacation-dialog";
 import { formatDate, formatTenure, calcAge } from "@/lib/utils/date";
-
-function sumVacationDays(vacations: EmployeeVacation[] = []): number {
-  return vacations.reduce((acc, v) => {
-    const d = Number(v?.days ?? 0) || 0;
-    if (v?.type === VacationType.ASSIGNED) return acc + d;
-    if (v?.type === VacationType.TAKEN) return acc - d;
-    return acc;
-  }, 0);
-}
+import { sumVacationDays } from "@/lib/utils/employee";
 
 export default function EmployeeVacationsDetailPage() {
   const sp = useSearchParams();
