@@ -51,8 +51,6 @@ export function TireSizeForm({
       aspectRatio: undefined,
       rimDiameter: undefined,
       construction: "",
-      loadIndex: undefined,
-      speedSymbol: "",
       information: "",
       ...defaultValues,
     },
@@ -186,50 +184,6 @@ export function TireSizeForm({
                     <SelectItem value="D">Diagonal (D)</SelectItem>
                   </SelectContent>
                 </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
-
-        <div className="grid grid-cols-2 gap-4">
-          <FormField
-            control={form.control}
-            name="loadIndex"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Índice de carga</FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    placeholder="142"
-                    {...field}
-                    onChange={(e) =>
-                      field.onChange(
-                        e.target.value ? Number(e.target.value) : undefined
-                      )
-                    }
-                    disabled={isLoading}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="speedSymbol"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Símbolo de velocidad</FormLabel>
-                <FormControl>
-                  <Input
-                    placeholder="Ej: A8, B, L"
-                    {...field}
-                    disabled={isLoading}
-                  />
-                </FormControl>
                 <FormMessage />
               </FormItem>
             )}

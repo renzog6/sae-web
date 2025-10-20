@@ -115,8 +115,6 @@ export function TireSizeDialog({
                     aspectRatio: size.aspectRatio || undefined,
                     rimDiameter: size.rimDiameter || undefined,
                     construction: size.construction || "",
-                    loadIndex: size.loadIndex || undefined,
-                    speedSymbol: size.speedSymbol || "",
                     information: size.information || "",
                   }
                 : undefined

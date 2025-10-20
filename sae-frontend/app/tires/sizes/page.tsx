@@ -24,6 +24,7 @@ import { useTireSizes } from "@/lib/hooks/useTires";
 import { DataTable } from "@/components/data-table";
 import { getTireSizeColumns } from "./columns";
 import { TireSizeDialog } from "@/components/tire/tire-size-dialog";
+import { TireSizeAliasDialog } from "@/components/tire/tire-size-alias-dialog";
 import {
   Pagination,
   PaginationContent,
@@ -62,21 +63,27 @@ export default function TireSizesPage() {
   } = useTireSizes(accessToken, {
     page,
     limit,
+    query: debouncedQuery,
   });
 
-  const sizes = useMemo(() => {
-    const data = Array.isArray(sizesResponse)
-      ? sizesResponse
-      : sizesResponse?.data || [];
-    return data.sort((a, b) => a.mainCode.localeCompare(b.mainCode));
-  }, [sizesResponse]);
-  const totalPages = Array.isArray(sizesResponse)
-    ? 1
-    : sizesResponse?.meta?.totalPages ?? 1;
+  // Invalidate queries when alias is created/updated/deleted
+  const invalidateQueries = () => {
+    // This will be called after alias operations
+  };
+
+  const sizes: TireSize[] = Array.isArray(sizesResponse)
+    ? sizesResponse
+    : (sizesResponse as any)?.data ?? [];
+  const totalPages = (sizesResponse as any)?.meta?.totalPages ?? 1;
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogMode, setDialogMode] = useState<"create" | "edit">("create");
   const [selected, setSelected] = useState<TireSize | null>(null);
+
+  const [aliasDialogOpen, setAliasDialogOpen] = useState(false);
+  const [selectedForAlias, setSelectedForAlias] = useState<TireSize | null>(
+    null
+  );
 
   const columns = useMemo(
     () =>
@@ -85,6 +92,10 @@ export default function TireSizesPage() {
           setSelected(item);
           setDialogMode("edit");
           setDialogOpen(true);
+        },
+        onAddAlias: (item) => {
+          setSelectedForAlias(item);
+          setAliasDialogOpen(true);
         },
       }),
     []
@@ -112,7 +123,7 @@ export default function TireSizesPage() {
           <div className="flex flex-col gap-4 mt-4 sm:flex-row">
             <div className="flex-1">
               <Input
-                placeholder="🔍 Buscar por código principal..."
+                placeholder="🔍 Buscar por medida..."
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 className="w-full"
@@ -212,6 +223,24 @@ export default function TireSizesPage() {
         mode={dialogMode}
         size={selected}
       />
+
+      {selectedForAlias && (
+        <TireSizeAliasDialog
+          accessToken={accessToken}
+          open={aliasDialogOpen}
+          onOpenChange={(o: boolean) => {
+            setAliasDialogOpen(o);
+            if (!o) {
+              setSelectedForAlias(null);
+              // Refresh the data after alias operations
+              window.location.reload();
+            }
+          }}
+          mode="create"
+          tireSize={selectedForAlias}
+          alias={null}
+        />
+      )}
     </div>
   );
 }
