@@ -19,7 +19,7 @@ import {
   useEquipments,
   useEquipmentCategories,
 } from "@/lib/hooks/useEquipments";
-import { DataTable } from "@/components/data-table/data-table";
+import { DataTable } from "@/components/data-table/data-table-v2";
 import { useDataTable } from "@/components/hooks/useDataTable";
 import { getEquipmentColumns } from "./columns";
 import Link from "next/link";
@@ -196,33 +196,12 @@ export default function EquipmentListPage() {
     >
       <EntityErrorState error={error} />
 
-      {isLoading ? (
-        <div className="flex items-center justify-center py-8">
-          <p className="text-muted-foreground">Cargando equipos...</p>
-        </div>
-      ) : (
-        <DataTable<Equipment>
-          table={table}
-          globalFilter={globalFilter}
-          setGlobalFilter={setGlobalFilter}
-          searchPlaceholder="Buscar por nombre, código o patente..."
-        />
-      )}
-
-      <PaginationBar
-        page={table.getState().pagination.pageIndex + 1}
-        totalPages={totalPages}
-        totalItems={totalFilteredItems}
-        limit={table.getState().pagination.pageSize}
-        onPageChange={(newPage) => {
-          table.setPagination({
-            pageIndex: newPage - 1,
-            pageSize: table.getState().pagination.pageSize,
-          });
-        }}
-        onLimitChange={(newLimit) => {
-          table.setPagination({ pageIndex: 0, pageSize: newLimit });
-        }}
+      <DataTable<Equipment>
+        table={table}
+        isLoading={isLoading}
+        globalFilter={globalFilter}
+        setGlobalFilter={setGlobalFilter}
+        searchPlaceholder="Buscar por nombre, código o patente..."
       />
     </EntityListLayout>
   );
