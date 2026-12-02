@@ -38,12 +38,27 @@ export class HistoryLogService extends BaseService<HistoryLog> {
     return { data: log };
   }
 
-  async findByEntity(entityType: string, entityId: number) {
+  async findByEntity(
+    entityType: string,
+    entityId: number,
+    includeTerminationDetails = false
+  ) {
     const whereClause = this.buildWhereClause(entityType, entityId);
 
     return this.prisma.historyLog.findMany({
       where: whereClause,
       orderBy: { eventDate: "desc" },
+      ...(includeTerminationDetails
+        ? {
+            include: {
+              employeeTermination: {
+                include: {
+                  recordedBy: { select: { id: true, name: true } },
+                },
+              },
+            },
+          }
+        : {}),
     });
   }
 

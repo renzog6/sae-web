@@ -1881,96 +1881,6 @@
         ]
       }
     },
-    "/api/employees/{employeeId}/history": {
-      "get": {
-        "description": "Retrieves the complete history for a specific employee including incidents and logs.",
-        "operationId": "HistoryLogController_getEmployeeHistory",
-        "parameters": [
-          {
-            "name": "employeeId",
-            "required": true,
-            "in": "path",
-            "description": "Unique identifier of the employee",
-            "schema": {
-              "type": "number"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Employee history retrieved successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "incidents": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "number"
-                          },
-                          "type": {
-                            "type": "string"
-                          },
-                          "description": {
-                            "type": "string"
-                          },
-                          "startDate": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "endDate": {
-                            "type": "string",
-                            "format": "date-time"
-                          }
-                        }
-                      }
-                    },
-                    "logs": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "number"
-                          },
-                          "title": {
-                            "type": "string"
-                          },
-                          "description": {
-                            "type": "string"
-                          },
-                          "type": {
-                            "type": "string"
-                          },
-                          "severity": {
-                            "type": "string"
-                          },
-                          "eventDate": {
-                            "type": "string",
-                            "format": "date-time"
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Employee not found"
-          }
-        },
-        "summary": "Get employee history",
-        "tags": [
-          "history-logs"
-        ]
-      }
-    },
     "/api/employees": {
       "post": {
         "operationId": "EmployeesController_create",
@@ -2102,6 +2012,57 @@
           }
         ],
         "summary": "Get all employees",
+        "tags": [
+          "employees"
+        ]
+      }
+    },
+    "/api/employees/{id}/termination": {
+      "post": {
+        "operationId": "EmployeesController_terminate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEmployeeTerminationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Employee termination recorded"
+          },
+          "400": {
+            "description": "Termination data is invalid"
+          },
+          "404": {
+            "description": "Employee not found"
+          },
+          "409": {
+            "description": "Employee is already terminated"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Register an employee termination",
         "tags": [
           "employees"
         ]
@@ -9248,6 +9209,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "bearer": []
           }
         ],
         "summary": "Create a new tire size",
@@ -9315,6 +9279,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "bearer": []
           }
         ],
         "summary": "Get all tire sizes with pagination",
@@ -9352,6 +9319,9 @@
           }
         },
         "security": [
+          {
+            "bearer": []
+          },
           {
             "bearer": []
           }
@@ -9396,6 +9366,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "bearer": []
           }
         ],
         "summary": "Get item by ID",
@@ -9431,6 +9404,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "bearer": []
           }
         ],
         "summary": "Delete item (soft delete if applicable)",
@@ -9458,6 +9434,9 @@
           }
         },
         "security": [
+          {
+            "bearer": []
+          },
           {
             "bearer": []
           }
@@ -9497,6 +9476,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "bearer": []
           }
         ],
         "summary": "Restore soft-deleted item",
@@ -9534,6 +9516,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "bearer": []
           }
         ],
         "summary": "Permanently delete item",
@@ -9562,6 +9547,9 @@
           }
         },
         "security": [
+          {
+            "bearer": []
+          },
           {
             "bearer": []
           }
@@ -9631,6 +9619,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "bearer": []
           }
         ],
         "summary": "Get all tire models with pagination",
@@ -9668,6 +9659,9 @@
           }
         },
         "security": [
+          {
+            "bearer": []
+          },
           {
             "bearer": []
           }
@@ -9712,6 +9706,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "bearer": []
           }
         ],
         "summary": "Get item by ID",
@@ -9745,6 +9742,9 @@
           }
         },
         "security": [
+          {
+            "bearer": []
+          },
           {
             "bearer": []
           }
@@ -9784,6 +9784,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "bearer": []
           }
         ],
         "summary": "Restore soft-deleted item",
@@ -9819,6 +9822,9 @@
           }
         },
         "security": [
+          {
+            "bearer": []
+          },
           {
             "bearer": []
           }
@@ -12263,9 +12269,6 @@
           "hireDate": {
             "type": "string"
           },
-          "endDate": {
-            "type": "string"
-          },
           "companyId": {
             "type": "number"
           },
@@ -12285,6 +12288,34 @@
           "categoryId",
           "positionId",
           "personId"
+        ]
+      },
+      "CreateEmployeeTerminationDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "RESIGNATION",
+              "DISMISSAL",
+              "RETIREMENT",
+              "END_OF_CONTRACT",
+              "OTHER"
+            ]
+          },
+          "effectiveDate": {
+            "type": "string",
+            "description": "Effective last day of employment, in YYYY-MM-DD format",
+            "example": "2026-12-01"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "reason",
+          "effectiveDate"
         ]
       },
       "UpdateEmployeeDto": {
@@ -12307,9 +12338,6 @@
             "default": "ACTIVE"
           },
           "hireDate": {
-            "type": "string"
-          },
-          "endDate": {
             "type": "string"
           },
           "companyId": {

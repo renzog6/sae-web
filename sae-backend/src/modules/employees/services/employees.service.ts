@@ -32,15 +32,26 @@
 
 // filepath: sae-backend/src/modules/employees/services/employees.service.ts
 
-import { Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { PrismaService } from "@prisma/prisma.service";
 import { BaseService } from "@common/services/base.service";
 import { BaseResponseDto } from "@common/dto";
 import { EmployeeQueryDto } from "../dto/employee-query.dto";
 import { CreateEmployeeDto } from "../dto/create-employee.dto";
-import { EmployeeStatus, HistoryType, SeverityLevel } from "../../../../generated/prisma/client";
+import {
+  EmployeeStatus,
+  EmployeeTerminationReason,
+  HistoryType,
+  SeverityLevel,
+} from "../../../../generated/prisma/client";
 import { UpdateEmployeeDto } from "../dto/update-employee.dto";
 import { HistoryLogService } from "@modules/history/services/history-log.service";
+import { CreateEmployeeTerminationDto } from "../dto/create-employee-termination.dto";
 
 @Injectable()
 export class EmployeesService extends BaseService<any> {
@@ -113,13 +124,18 @@ export class EmployeesService extends BaseService<any> {
    * });
    */
   async create(dto: CreateEmployeeDto) {
+    if (dto.status === EmployeeStatus.TERMINATED) {
+      throw new BadRequestException(
+        "Create employees as active records; use the termination workflow to record a termination"
+      );
+    }
+
     const employee = await this.prisma.employee.create({
       data: {
         employeeCode: dto.employeeCode,
         information: dto.information,
         status: (dto.status ?? EmployeeStatus.ACTIVE) as any,
         hireDate: new Date(dto.hireDate),
-        endDate: dto.endDate ? new Date(dto.endDate) : undefined,
         company: dto.companyId ? { connect: { id: dto.companyId } } : undefined,
         category: { connect: { id: dto.categoryId } },
         position: { connect: { id: dto.positionId } },
@@ -297,7 +313,25 @@ export class EmployeesService extends BaseService<any> {
    * });
    */
   async update(id: number, dto: UpdateEmployeeDto) {
-    await this.findOne(id);
+    const currentEmployee = (await this.findOne(id)).data;
+    if (
+      dto.status === EmployeeStatus.TERMINATED &&
+      currentEmployee.status !== EmployeeStatus.TERMINATED
+    ) {
+      throw new BadRequestException(
+        "Use the termination workflow to terminate an employee"
+      );
+    }
+    if (
+      currentEmployee.status === EmployeeStatus.TERMINATED &&
+      typeof dto.status !== "undefined" &&
+      dto.status !== EmployeeStatus.TERMINATED
+    ) {
+      throw new ConflictException(
+        "A terminated employee cannot be reactivated through profile editing"
+      );
+    }
+
     const employee = await this.prisma.employee.update({
       where: { id },
       data: {
@@ -312,9 +346,6 @@ export class EmployeesService extends BaseService<any> {
           : {}),
         ...(typeof dto.hireDate !== "undefined"
           ? { hireDate: new Date(dto.hireDate as any) }
-          : {}),
-        ...(typeof dto.endDate !== "undefined"
-          ? { endDate: dto.endDate ? new Date(dto.endDate as any) : null }
           : {}),
         ...(typeof dto.companyId !== "undefined"
           ? {
@@ -344,6 +375,116 @@ export class EmployeesService extends BaseService<any> {
     return { data: employee };
   }
 
+  async terminate(
+    id: number,
+    dto: CreateEmployeeTerminationDto,
+    recordedByUserId: number
+  ) {
+    const employee = await this.prisma.employee.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, status: true, hireDate: true },
+    });
+
+    if (!employee) {
+      throw new NotFoundException(`Employee with ID ${id} not found`);
+    }
+    if (employee.status === EmployeeStatus.TERMINATED) {
+      throw new ConflictException("Employee is already terminated");
+    }
+    if (
+      dto.reason === EmployeeTerminationReason.OTHER &&
+      !dto.notes?.trim()
+    ) {
+      throw new BadRequestException(
+        "Notes are required when the termination reason is OTHER"
+      );
+    }
+
+    const effectiveDate = new Date(dto.effectiveDate);
+    if (Number.isNaN(effectiveDate.getTime())) {
+      throw new BadRequestException("The termination date is invalid");
+    }
+
+    const toUtcDay = (date: Date) =>
+      Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+    const effectiveDay = toUtcDay(effectiveDate);
+
+    if (effectiveDay < toUtcDay(employee.hireDate)) {
+      throw new BadRequestException(
+        "The termination date cannot be earlier than the hire date"
+      );
+    }
+    if (effectiveDay > toUtcDay(new Date())) {
+      throw new BadRequestException(
+        "The termination date cannot be in the future"
+      );
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const updateResult = await tx.employee.updateMany({
+        where: {
+          id,
+          deletedAt: null,
+          status: { not: EmployeeStatus.TERMINATED },
+        },
+        data: {
+          status: EmployeeStatus.TERMINATED,
+          endDate: effectiveDate,
+        },
+      });
+
+      if (updateResult.count !== 1) {
+        throw new ConflictException(
+          "Employee status changed; reload the employee and try again"
+        );
+      }
+
+      const termination = await tx.employeeTermination.create({
+        data: {
+          employeeId: id,
+          reason: dto.reason,
+          effectiveDate,
+          notes: dto.notes?.trim() || null,
+          recordedByUserId,
+        },
+        include: {
+          recordedBy: { select: { id: true, name: true } },
+        },
+      });
+
+      const historyLog = await tx.historyLog.create({
+        data: {
+          title: "Baja laboral registrada",
+          description: null,
+          type: HistoryType.EMPLOYEE_TERMINATION,
+          severity: SeverityLevel.INFO,
+          eventDate: effectiveDate,
+          employeeId: id,
+          employeeTerminationId: termination.id,
+        },
+      });
+
+      const updatedEmployee = await tx.employee.findUniqueOrThrow({
+        where: { id },
+        include: {
+          company: true,
+          category: true,
+          position: true,
+          person: true,
+          vacations: true,
+        },
+      });
+
+      return {
+        data: {
+          employee: updatedEmployee,
+          termination,
+          historyLog,
+        },
+      };
+    });
+  }
+
   /**
    * Removes an employee from the system (soft delete)
    * @param id - Employee ID to remove
@@ -358,13 +499,21 @@ export class EmployeesService extends BaseService<any> {
     return await super.remove(id);
   }
 
-  async getHistory(employeeId: number) {
+  async getHistory(
+    employeeId: number,
+    includeTerminationDetails = false
+  ) {
+    await this.findOne(employeeId);
     const incidents = await this.prisma.employeeIncident.findMany({
       where: { employeeId },
       orderBy: { createdAt: "desc" },
     });
 
-    const logs = await this.historyLogService.findByEntity("employee", employeeId);
+    const logs = await this.historyLogService.findByEntity(
+      "employee",
+      employeeId,
+      includeTerminationDetails
+    );
 
     return {
       incidents,

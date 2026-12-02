@@ -525,8 +525,14 @@ Authorization: Bearer <access_token>
 - `POST /employees` - Crear empleado
 - `GET /employees` - Listar empleados (paginado)
 - `GET /employees/:id` - Obtener empleado
-- `PATCH /employees/:id` - Actualizar empleado
+- `PUT /employees/:id` - Actualizar empleado
+- `POST /employees/:id/termination` - Registrar una baja (sólo ADMIN), con motivo (`RESIGNATION`, `DISMISSAL`, `RETIREMENT`, `END_OF_CONTRACT` u `OTHER`), último día laboral y observaciones opcionales (obligatorias si el motivo es `OTHER`)
 - `DELETE /employees/:id` - Eliminar empleado
+
+La baja actualiza `status` a `TERMINATED` y `endDate`, conserva el registro y sus
+documentos, y guarda el motivo, el usuario autenticado y el evento de historial en
+una única transacción. No se debe usar `DELETE` para registrar una baja laboral.
+La edición ordinaria no permite terminar ni reactivar empleados.
 
 **Categorías de Empleados** (`/employee-categories`)
 
@@ -1138,6 +1144,10 @@ Las estrategias construyen el contexto del reporte desde `src/reports/strategies
 - `POST /employees/:employeeId/history/incidents` - Crear incidente
 - `GET /employees/:employeeId/history` - Historial del empleado
 
+El historial canónico también incluye las bajas laborales con su motivo, fecha
+efectiva, observaciones y usuario que las registró para ADMIN. USER sólo ve el
+evento general; el motivo y las observaciones son información de RR. HH.
+
 **Incidentes de Empleados** (`/employee-incidents`)
 
 - `POST /employee-incidents` - Crear incidente
@@ -1309,6 +1319,10 @@ npm run prisma:migrate:status
 # Resetear base de datos (desarrollo)
 npm run db:reset
 ```
+
+Si `prisma migrate dev` detecta `20261106170000_create_treasury_tables` aplicada
+en la base pero ausente de `prisma/migrations`, cancelá el reset que sugiera y
+recuperá/reconciliá esa migración antes de usar `migrate dev` en esa base.
 
 El esquema y las migraciones versionadas están en `prisma/schema.prisma` y
 `prisma/migrations/`. La URL de conexión se configura en `prisma.config.ts`

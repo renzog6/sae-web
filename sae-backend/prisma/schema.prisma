@@ -31,6 +31,8 @@ model User {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
+  recordedEmployeeTerminations EmployeeTermination[] @relation("EmployeeTerminationRecordedBy")
+
   @@index([email])
   @@index([username])
   @@index([companyId])
@@ -295,6 +297,7 @@ model Employee {
   serverFiles      ServerFile[]
   inspections      Inspection[]
   EmployeeIncident EmployeeIncident[]
+  terminations     EmployeeTermination[]
   historyLog       HistoryLog[]
 
   @@index([companyId])
@@ -363,6 +366,32 @@ model EmployeeVacation {
   @@index([startDate])
   @@index([endDate])
   @@map("employee_vacations")
+}
+
+model EmployeeTermination {
+  id                 Int                       @id @default(autoincrement())
+  employeeId         Int                       @map("employee_id")
+  reason             EmployeeTerminationReason
+  effectiveDate      DateTime                  @map("effective_date") @db.Date
+  notes              String?                   @db.Text
+  recordedByUserId   Int?                      @map("recorded_by_user_id")
+  createdAt          DateTime                  @default(now()) @map("created_at")
+
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  recordedBy User?    @relation("EmployeeTerminationRecordedBy", fields: [recordedByUserId], references: [id], onDelete: SetNull)
+  historyLog HistoryLog?
+
+  @@index([employeeId, effectiveDate])
+  @@index([recordedByUserId])
+  @@map("employee_terminations")
+}
+
+enum EmployeeTerminationReason {
+  RESIGNATION
+  DISMISSAL
+  RETIREMENT
+  END_OF_CONTRACT
+  OTHER
 }
 
 enum VacationType {
@@ -563,12 +592,14 @@ model HistoryLog {
   companyId   Int?
   equipmentId Int?
   personId    Int?
+  employeeTerminationId Int? @unique @map("employee_termination_id")
 
   // Relations
   employee  Employee?  @relation(fields: [employeeId], references: [id])
   company   Company?   @relation(fields: [companyId], references: [id])
   equipment Equipment? @relation(fields: [equipmentId], references: [id])
   person    Person?    @relation(fields: [personId], references: [id])
+  employeeTermination EmployeeTermination? @relation(fields: [employeeTerminationId], references: [id], onDelete: SetNull)
 
   // Metadata adicional
   metadata String? // Datos específicos del evento en JSON (stored as string)
@@ -588,6 +619,7 @@ enum HistoryType {
   EMPLOYEE_WARNING // Llamado de atención
   EMPLOYEE_ACHIEVEMENT // Logro/reconocimiento
   EMPLOYEE_HIRE // Contratación de empleado
+  EMPLOYEE_TERMINATION // Baja laboral de empleado
   VACATION_ASSIGNED // Vacaciones asignadas
   VACATION_TAKEN // Vacaciones tomadas
   COMPANY_REMINDER // Recordatorio empresa

@@ -38,11 +38,6 @@ export class CreateEmployeeDto {
   hireDate!: string;
 
   @ApiProperty({ required: false })
-  @IsDateString()
-  @IsOptional()
-  endDate?: string;
-
-  @ApiProperty({ required: false })
   @IsInt()
   @IsOptional()
   companyId?: number;

@@ -1,5 +1,5 @@
 // filepath: sae-backend/src/modules/history/controllers/history-log.controller.ts
-import { Controller, Get, Post, Body, Param } from "@nestjs/common";
+import { Controller, Post, Body, Param } from "@nestjs/common";
 import {
   ApiTags,
   ApiOperation,
@@ -7,17 +7,13 @@ import {
   ApiParam,
   ApiBody,
 } from "@nestjs/swagger";
-import { HistoryLogService } from "@modules/history/services/history-log.service";
 import { EmployeeIncidentService } from "@modules/employees/services/employee-incident.service";
 import { CreateEmployeeIncidentDto } from "@modules/employees/dto/create-employee-incident.dto";
 
 @ApiTags("history-logs")
 @Controller("employees/:employeeId/history")
 export class HistoryLogController {
-  constructor(
-    private employeeIncidentService: EmployeeIncidentService,
-    private historyLogService: HistoryLogService
-  ) { }
+  constructor(private employeeIncidentService: EmployeeIncidentService) {}
 
   @Post("incidents")
   @ApiOperation({
@@ -47,63 +43,5 @@ export class HistoryLogController {
       ...createIncidentDto,
       employeeId: parseInt(employeeId),
     });
-  }
-
-
-  @Get()
-  @ApiOperation({
-    summary: "Get employee history",
-    description:
-      "Retrieves the complete history for a specific employee including incidents and logs.",
-  })
-  @ApiParam({
-    name: "employeeId",
-    type: "number",
-    description: "Unique identifier of the employee",
-  })
-  @ApiResponse({
-    status: 200,
-    description: "Employee history retrieved successfully",
-    schema: {
-      type: "object",
-      properties: {
-        incidents: {
-          type: "array",
-          items: {
-            type: "object",
-            properties: {
-              id: { type: "number" },
-              type: { type: "string" },
-              description: { type: "string" },
-              startDate: { type: "string", format: "date-time" },
-              endDate: { type: "string", format: "date-time" },
-            },
-          },
-        },
-        logs: {
-          type: "array",
-          items: {
-            type: "object",
-            properties: {
-              id: { type: "number" },
-              title: { type: "string" },
-              description: { type: "string" },
-              type: { type: "string" },
-              severity: { type: "string" },
-              eventDate: { type: "string", format: "date-time" },
-            },
-          },
-        },
-      },
-    },
-  })
-  @ApiResponse({ status: 404, description: "Employee not found" })
-  async getEmployeeHistory(@Param("employeeId") employeeId: string) {
-    const [incidentsResponse, logs] = await Promise.all([
-      this.employeeIncidentService.findByEmployee(parseInt(employeeId)),
-      this.historyLogService.findByEntity("employee", parseInt(employeeId)),
-    ]);
-
-    return { incidents: incidentsResponse.data, logs };
   }
 }
