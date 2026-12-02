@@ -339,11 +339,12 @@ src/
 │   ├── inspections.service.ts          # 🔍 Lógica de inspecciones
 │   └── inspections.module.ts           # 📦 Módulo inspections
 ├── 📁 server-files/                    # 📄 Gestión documental avanzada con estrategia
-│   ├── server-files.controller.ts      # 🌐 Upload/download archivos
-│   ├── server-files.service.ts         # 📄 Lógica con factory pattern
+│   ├── controllers/                    # 🌐 Endpoints de archivos
+│   ├── services/                        # 📄 Almacenamiento y acceso
 │   ├── factory/                        # 🏭 Storage factory
 │   ├── strategies/                     # 🎯 Estrategias por entidad
-│   ├── dto/                            # 📝 File upload DTOs
+│   ├── dto/                            # 📝 DTOs y tipos
+│   ├── constants/                      # ✅ Tipos y límites permitidos
 │   └── server-files.module.ts          # 📦 Módulo server-files
 ├── 📁 history/                         # 📊 Historial auditado
 │   ├── history.module.ts               # 📦 Módulo history
@@ -351,37 +352,12 @@ src/
 │   ├── services/                       # 📊 Lógica de auditoría
 │   └── dto/                            # 📝 HistoryDtos
 ├── 📁 reports/                         # 📊 Sistema unificado de reportes
-│   ├── reports.module.ts               # 📦 Módulo principal
-│   ├── controllers/                    # 🌐 Controladores HTTP
-│   │   └── reports.controller.ts       # 📊 Endpoints generate/preview
-│   ├── services/                       # 🔧 Servicios de negocio
-│   │   └── reports.service.ts          # 📈 Lógica de reportes
-│   ├── factories/                      # 🏭 Factory pattern
-│   │   ├── report-factory.ts           # 🎯 Factory de estrategias
-│   │   └── report-format-factory.ts    # 📄 Factory de formatos
-│   ├── formatters/                     # 🖨️ Generadores de formatos
-│   │   ├── excel.formatter.ts          # 📊 Excel profesional
-│   │   ├── pdf.formatter.ts            # 📄 PDF dinámico
-│   │   ├── csv.formatter.ts            # 📋 CSV export
-│   │   └── docx.formatter.ts           # 📝 Word documents
-│   ├── mappers/                        # 🔄 Transformadores de datos
-│   │   ├── report-data.mapper.ts       # 📊 Mapper base
-│   │   ├── employee/                   # 👷 Mappers de empleados
-│   │   ├── equipment/                  # 🔧 Mappers de equipos
-│   │   └── tire/                       # 🛞 Mappers de neumáticos
-│   ├── strategies/                     # 🎯 Estrategias por entidad
-│   │   ├── report-strategy.interface.ts # 🎯 Interfaz base
-│   │   ├── employee/                   # 👷 Estrategias RRHH
-│   │   ├── equipment/                  # 🔧 Estrategias flota
-│   │   └── tire/                       #  Estrategias neumáticos
-│   ├── core/                           # ⚙️ Componentes core
-│   │   ├── report-type.enum.ts         # 📋 Tipos de reportes
-│   │   ├── report-format.enum.ts       # 📄 Formatos disponibles
-│   │   ├── report-context.ts           # 📊 Contexto de ejecución
-│   │   ├── report-metadata.ts          # 📋 Metadata del reporte
-│   │   └── report-result.ts            # 📤 Resultado final
-│   └── dto/                            # 📝 DTOs de reportes
-│       └── generate-report.dto.ts      # 📋 Request DTO
+│   ├── controllers/                    # 🌐 Endpoint de generación
+│   ├── strategies/                     # 🎯 Contexto de datos por reporte
+│   ├── mappers/                        # 🔄 Consultas y transformación de datos
+│   ├── formatters/                     # 📄 XLSX, PDF, CSV y DOCX
+│   ├── core/                           # ⚙️ Tipos, contexto y resultado
+│   └── *.providers.ts                  # 📦 Registro de strategies/mappers/formatters
 ├── 📁 tires/                           # 🛞 Gestión especializada de neumáticos ⭐
 │   ├── tires.module.ts                 # 📦 Módulo principal
 │   ├── tires.controller.ts             # 🌐 CRUD neumáticos
@@ -405,8 +381,8 @@ src/
 └── 📁 storage/                         #  Archivos organizados por entidad
     ├── uploads/                        # 📁 Archivos subidos
     │   ├── employees/                  # 👷 Documentos de empleados
-    │   └── companies/                  # 🏢 Documentos de empresas
-    └── reports/                        # 📊 Reportes generados
+    │   ├── companies/                  # 🏢 Documentos de empresas
+    │   └── temp/                       # ⏳ Subidas temporales
 ```
 
 ## 🌐 API y Documentación
@@ -463,7 +439,7 @@ Los enums se consumen desde el cliente generado en `generated/prisma`:
 - `Gender`: MALE, FEMALE, OTHER
 - `MaritalStatus`: SINGLE, MARRIED, DIVORCED, WIDOWED
 - `ContactType`: EMAIL, PHONE, WHATSAPP, etc.
-- `EquipmentStatus`: ACTIVE, INACTIVE, MAINTENANCE, RETIRED
+- `EquipmentStatus`: ACTIVE, INACTIVE, MAINTENANCE, RETIRED, SOLD
 
 #### Autenticación
 
@@ -1100,10 +1076,9 @@ stateDiagram-v2
 
 - `POST /server-files/upload` - Subir archivo con estrategia por entidad
 - `GET /server-files` - Listar archivos (con filtros)
-- `GET /server-files/:id` - Obtener metadatos del archivo
+- `GET /server-files/audit` - Consultar auditoría de archivos
 - `GET /server-files/:id/download` - Descargar archivo
-- `PUT /server-files/:id` - Actualizar metadatos
-- `DELETE /server-files/:id` - Eliminar archivo y registro
+- `DELETE /server-files/:id` - Marcar archivo como eliminado (soft delete)
 
 **Entidades soportadas:** EMPLOYEE, COMPANY
 
@@ -1130,45 +1105,31 @@ stateDiagram-v2
 
 ### 📊 Reportes (`/reports`)
 
-El módulo de reportes implementa un **sistema unificado y extensible** para la generación de reportes empresariales en múltiples formatos. Utiliza una arquitectura de Factory Pattern para soporte dinámico de diferentes tipos de reportes y formatos de salida.
+El módulo recibe una estrategia para construir el contexto del reporte y un formatter para renderizarlo. La respuesta se envía como archivo adjunto; los reportes no se guardan en `storage/`.
 
-#### Características Principales
+#### Tipos y formatos
 
-- **Múltiples Formatos**: Excel, PDF, CSV, DOCX con formateo profesional
-- **Vista Previa**: Endpoint dedicado para previsualizar datos antes de generar
-- **Factory Pattern**: Arquitectura extensible para nuevos tipos de reportes
-- **Mappers Especializados**: Transformación de datos organizada por entidad
-- **Formatters Modulares**: Cada formato implementado como componente independiente
-
-#### Endpoints Principales
-
-- `POST /reports/generate` - Generar reporte en formato especificado
-- `POST /reports/preview` - Previsualizar datos del reporte
-
-#### Tipos de Reportes Disponibles
-
-- `EMPLOYEE_LIST` - Lista completa de empleados
-- `EMPLOYEE_VACATION_BALANCE` - Reporte de balance de vacaciones de empleados
-- `EQUIPMENT_LIST` - Inventario de equipos
-- `TIRE_LIST` - Gestión de neumáticos
+- Endpoint: `POST /reports/generate`
+- Tipos: `employee_list`, `employee_vacation_balance`, `employee_vacation_history`, `equipment_list`, `tire_list`
+- Formatos: `xlsx`, `pdf`, `csv`, `docx`
+- Filtros opcionales: `filter` como objeto; `title` permite definir el título del reporte.
 
 #### Ejemplo de Uso
 
 ```bash
-POST /api/reports/generate
-Content-Type: application/json
-Authorization: Bearer <token>
-
-{
-  "reportType": "EMPLOYEE_LIST",
-  "format": "EXCEL",
-  "filter": {
-    "categoryId": 1,
-    "status": "ACTIVE"
-  },
-  "title": "Lista de Empleados - Recursos Humanos"
-}
+curl -X POST "http://localhost:3305/api/reports/generate" \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -o employee-list.xlsx \
+  -d '{
+    "reportType": "employee_list",
+    "format": "xlsx",
+    "filter": { "status": "ACTIVE" },
+    "title": "Lista de empleados"
+  }'
 ```
+
+Las estrategias construyen el contexto del reporte desde `src/reports/strategies/`, los mappers obtienen y transforman los datos desde `src/reports/mappers/`, y los formatters generan el archivo en `src/reports/formatters/` (XLSX usa ExcelJS).
 
 ### 📊 Historial (`/history`)
 
@@ -1194,124 +1155,13 @@ Authorization: Bearer <token>
 
 ## 📄 Sistema de Gestión Documental Avanzada
 
-### Características Principales
+Los archivos se manejan mediante `StorageStrategy` y `StorageFactory` en `src/server-files/`. Las entidades soportadas son `EMPLOYEE` y `COMPANY`. Para agregar otra, se debe implementar y registrar una estrategia, actualizar el enum y registrar el provider.
 
-- **Arquitectura por Estrategias**: Patrón Strategy para diferentes tipos de entidades
-- **Subida de archivos**: Soporte para múltiples formatos con validación extensible
-- **Organización automática**: Carpetas por entidad con estrategia personalizable
-- **Descarga segura**: Control de acceso por autenticación y roles
-- **Metadatos completos**: Descripción, tipo MIME, tamaño, fecha de subida, entidad relacionada
-- **Límite de tamaño**: 10MB por archivo por defecto (configurable)
-- **Factory Pattern**: Fácil extensión para nuevas entidades
-
-### Arquitectura de Estrategias
-
-El sistema utiliza el patrón Strategy para desacoplar la lógica de almacenamiento:
-
-- **StorageStrategy Interface**: Contrato común para todas las estrategias
-- **StorageFactory**: Fábrica que selecciona la estrategia según `entityType`
-- **Estrategias concretas**: `EmployeeFileStrategy`, `CompanyFileStrategy`
-
-### Endpoint de Subida
-
-```
-POST /api/server-files/upload
-```
-
-**Headers requeridos:**
-
-```
-Authorization: Bearer <access_token>
-Content-Type: multipart/form-data
-```
-
-**Campos del formulario:**
-
-- `file` _(requerido)_: Archivo binario
-- `entityType` _(requerido)_: Tipo de entidad (`EMPLOYEE` o `COMPANY`)
-- `entityId` _(requerido)_: ID de la entidad
-- `description` _(opcional)_: Descripción del archivo (máx. 500 caracteres)
-
-**Reglas de validación:**
-
-- ✅ `entityType` y `entityId` requeridos
-- ✅ Archivo requerido
-- ✅ Tamaño máximo: 10MB
-- ✅ Tipos de archivo permitidos: Todos (validación extensible)
-- ✅ Entidad debe existir en la base de datos
-
-### Estructura de Organización
-
-Los archivos se organizan automáticamente en `storage/` (fuera de `src/`):
-
-**Empleados:** `storage/uploads/employees/<apellido>_<nombre>_<dni>/`
-
-```
-storage/uploads/employees/
-├── gomez_juan_12345678/
-│   ├── 1730000000000-12345.pdf
-│   └── 1730000000001-67890.docx
-└── perez_maria_87654321/
-    └── 1730000000002-11111.jpg
-```
-
-**Empresas:** `storage/uploads/companies/<nombre>_<cuit>/`
-
-```
-storage/uploads/companies/
-├── acme_sa_30-12345678-9/
-│   ├── 1730000000003-22222.pdf
-│   └── 1730000000004-33333.xlsx
-└── tech_corp_30-98765432-1/
-    └── 1730000000005-44444.png
-```
-
-### Endpoints CRUD
-
-- `GET /api/server-files` - Listar archivos (con filtros por entidad)
-- `GET /api/server-files/:id` - Obtener metadatos del archivo
-- `GET /api/server-files/:id/download` - Descargar archivo
-- `PUT /api/server-files/:id` - Actualizar metadatos
-- `DELETE /api/server-files/:id` - Eliminar archivo y registro
-
-### Ejemplos de Uso
-
-**Subida con cURL (PowerShell):**
-
-```powershell
-curl.exe -X POST "http://localhost:3305/api/server-files/upload" `
-  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." `
-  -F "file=@C:\path\to\document.pdf" `
-  -F "entityType=EMPLOYEE" `
-  -F "entityId=1" `
-  -F "description=Contrato de trabajo firmado"
-```
-
-**Subida con cURL (Bash):**
-
-```bash
-curl -X POST "http://localhost:3305/api/server-files/upload" \
-  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." \
-  -F "file=@/path/to/document.pdf" \
-  -F "entityType=COMPANY" \
-  -F "entityId=1" \
-  -F "description=Contrato de servicios"
-```
-
-**Descarga de archivo:**
-
-```bash
-curl -X GET "http://localhost:3305/api/server-files/123/download" \
-  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." \
-  --output downloaded_file.pdf
-```
-
-### Consideraciones Técnicas
-
-- **Rutas relativas**: Las rutas se almacenan relativas al directorio raíz del proyecto
-- **Limpieza automática**: Los archivos se eliminan del disco al borrar el registro
-- **Nombres únicos**: Timestamp + random para evitar colisiones
-- **Validación extensible**: Fácil agregar validaciones de tipo/mime adicionales
+- Subida: `POST /server-files/upload` como `multipart/form-data` con `file`, `entityType`, `entityId` (entero positivo) y `description` opcional.
+- Validación: máximo 10 MiB; extensiones y MIME permitidos se mantienen en `src/server-files/constants/allowed-file-types.ts` (imágenes, PDF, Word, Excel, TXT y CSV).
+- Almacenamiento: `storage/uploads/` bajo el directorio de trabajo del backend; las subidas temporales van en `storage/uploads/temp/`. Los archivos finales se organizan por entidad y se registra su ruta relativa en la base de datos.
+- Rutas disponibles: `GET /server-files`, `GET /server-files/audit`, `POST /server-files/upload`, `GET /server-files/:id/download` y `DELETE /server-files/:id`.
+- `DELETE` aplica soft delete: marca el registro como eliminado y conserva el archivo físico. Las descargas verifican el acceso del usuario al archivo.
 
 ## 🗄️ Base de Datos y Prisma ORM
 
@@ -1396,7 +1246,7 @@ erDiagram
 
 ##### Equipos y Flota
 
-- **EquipmentStatus**: ACTIVE, INACTIVE, MAINTENANCE, RETIRED
+- **EquipmentStatus**: ACTIVE, INACTIVE, MAINTENANCE, RETIRED, SOLD
 - **MaintenanceType**: PREVENTIVE, CORRECTIVE, ACCIDENT_REPAIR, ROUTINE_CHECK
 - **AxleType**: FRONT, DRIVE, TRAILER, TAG
 
@@ -1448,13 +1298,25 @@ Se han implementado índices específicos para consultas frecuentes:
 ```bash
 # Crear nueva migración
 npx prisma migrate dev --name descripcion_del_cambio
+npm run prisma:generate
 
 # Aplicar migraciones en producción
 npm run prisma:migrate:deploy
 
+# Comprobar el estado de las migraciones
+npm run prisma:migrate:status
+
 # Resetear base de datos (desarrollo)
 npm run db:reset
 ```
+
+El esquema y las migraciones versionadas están en `prisma/schema.prisma` y
+`prisma/migrations/`. La URL de conexión se configura en `prisma.config.ts`
+mediante `DATABASE_URL` del archivo `.env`. El cliente se genera en
+`generated/prisma/` (directorio ignorado por Git), por lo que hay que ejecutar
+`npm run prisma:generate` después de clonar el proyecto o modificar el esquema.
+El servicio Nest crea el cliente con el adaptador `@prisma/adapter-mariadb`;
+no se debe instanciar un `PrismaClient` sin adapter.
 
 ### Seeds y Datos de Prueba
 
@@ -1485,6 +1347,9 @@ npm run db:setup
 # Generar cliente Prisma
 npm run prisma:generate
 
+# Crear/aplicar migraciones de desarrollo y regenerar el cliente
+npm run prisma:migrate
+
 # Abrir Prisma Studio (GUI)
 npm run prisma:studio
 
@@ -1494,6 +1359,14 @@ npx prisma validate
 # Formatear esquema
 npx prisma format
 ```
+
+### Errores de unicidad
+
+El filtro global `AllExceptionsFilter` (`src/common/filters/prisma-exception.filter.ts`)
+convierte el error Prisma `P2002` en una respuesta HTTP `409 Conflict` con el
+campo duplicado y el código `DUPLICATE_ENTRY`. Los formularios cliente deben
+mostrar ese mensaje específico cuando reciben un 409, en vez de tratarlo como un
+error interno genérico.
 
 ## 🔐 Sistema de Autenticación
 
