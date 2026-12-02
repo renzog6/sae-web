@@ -7,13 +7,19 @@ Aplicación web para la gestión de recursos, contactos y mantenimiento de Empre
 | Servicio      | Versión / imagen                         | Puerto local |
 | ------------- | ---------------------------------------- | -----------: |
 | Frontend      | Next.js 16.4.3, React 19.3.1, Node.js 24 |         3303 |
-| Backend       | NestJS 12.3.2, Prisma 6.19.1, Node.js 24 |         3305 |
+| Backend       | NestJS 12.3.2, Prisma 7.10.1, Node.js 24 |         3305 |
 | Base de datos | MySQL 8.4                                |         3307 |
 
 El frontend se conecta al backend desde el navegador mediante `NEXT_PUBLIC_API_URL`
 y desde el contenedor mediante `API_URL=http://sae-backend:3005/api`. El backend
 espera MySQL en la red privada de Compose y aplica las migraciones versionadas con
 `prisma migrate deploy` al arrancar.
+
+La baja laboral de un empleado se registra desde su perfil. El motivo, el último
+día laboral y el usuario que ejecutó la operación quedan asociados al legajo y a
+su historial; no se elimina ni se marca el legajo como borrado lógico. El
+seguimiento de esta implementación está en
+[PLAN_BAJA_EMPLEADO.md](PLAN_BAJA_EMPLEADO.md).
 
 Para acceder desde otra máquina o en producción, `NEXT_PUBLIC_API_URL` debe usar
 una dirección del backend alcanzable desde el navegador (nunca `localhost` salvo
