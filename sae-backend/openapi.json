@@ -8985,19 +8985,19 @@
         "operationId": "ServerFilesController_findAll",
         "parameters": [
           {
-            "name": "employeeId",
+            "name": "companyId",
             "required": false,
             "in": "query",
-            "description": "Filter files by employee ID",
+            "description": "Filter files by company ID",
             "schema": {
               "type": "number"
             }
           },
           {
-            "name": "companyId",
+            "name": "employeeId",
             "required": false,
             "in": "query",
-            "description": "Filter files by company ID",
+            "description": "Filter files by employee ID",
             "schema": {
               "type": "number"
             }
@@ -9059,6 +9059,22 @@
           }
         },
         "summary": "Get all server files",
+        "tags": [
+          "server-files"
+        ]
+      }
+    },
+    "/api/server-files/audit": {
+      "get": {
+        "description": "Lists administrative document events. Restricted to admins.",
+        "operationId": "ServerFilesController_findDocumentAuditLog",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Document audit events"
+          }
+        },
+        "summary": "List document audit events",
         "tags": [
           "server-files"
         ]
@@ -9178,6 +9194,38 @@
         ]
       }
     },
+    "/api/server-files/{id}": {
+      "delete": {
+        "description": "Marks a file as deleted without removing it from physical storage.",
+        "operationId": "ServerFilesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Unique identifier of the file to delete",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File marked as deleted"
+          },
+          "403": {
+            "description": "The user does not have access to the file's company"
+          },
+          "404": {
+            "description": "File not found or already deleted"
+          }
+        },
+        "summary": "Soft-delete a file",
+        "tags": [
+          "server-files"
+        ]
+      }
+    },
     "/api/tires/sizes": {
       "post": {
         "operationId": "TireSizesController_create",
@@ -9198,9 +9246,6 @@
           }
         },
         "security": [
-          {
-            "bearer": []
-          },
           {
             "bearer": []
           }
@@ -9270,9 +9315,6 @@
         "security": [
           {
             "bearer": []
-          },
-          {
-            "bearer": []
           }
         ],
         "summary": "Get all tire sizes with pagination",
@@ -9310,9 +9352,6 @@
           }
         },
         "security": [
-          {
-            "bearer": []
-          },
           {
             "bearer": []
           }
@@ -9357,9 +9396,6 @@
         "security": [
           {
             "bearer": []
-          },
-          {
-            "bearer": []
           }
         ],
         "summary": "Get item by ID",
@@ -9395,9 +9431,6 @@
         "security": [
           {
             "bearer": []
-          },
-          {
-            "bearer": []
           }
         ],
         "summary": "Delete item (soft delete if applicable)",
@@ -9425,9 +9458,6 @@
           }
         },
         "security": [
-          {
-            "bearer": []
-          },
           {
             "bearer": []
           }
@@ -9467,9 +9497,6 @@
         "security": [
           {
             "bearer": []
-          },
-          {
-            "bearer": []
           }
         ],
         "summary": "Restore soft-deleted item",
@@ -9507,9 +9534,6 @@
         "security": [
           {
             "bearer": []
-          },
-          {
-            "bearer": []
           }
         ],
         "summary": "Permanently delete item",
@@ -9538,9 +9562,6 @@
           }
         },
         "security": [
-          {
-            "bearer": []
-          },
           {
             "bearer": []
           }
@@ -9610,9 +9631,6 @@
         "security": [
           {
             "bearer": []
-          },
-          {
-            "bearer": []
           }
         ],
         "summary": "Get all tire models with pagination",
@@ -9650,9 +9668,6 @@
           }
         },
         "security": [
-          {
-            "bearer": []
-          },
           {
             "bearer": []
           }
@@ -9697,9 +9712,6 @@
         "security": [
           {
             "bearer": []
-          },
-          {
-            "bearer": []
           }
         ],
         "summary": "Get item by ID",
@@ -9733,9 +9745,6 @@
           }
         },
         "security": [
-          {
-            "bearer": []
-          },
           {
             "bearer": []
           }
@@ -9775,9 +9784,6 @@
         "security": [
           {
             "bearer": []
-          },
-          {
-            "bearer": []
           }
         ],
         "summary": "Restore soft-deleted item",
@@ -9813,9 +9819,6 @@
           }
         },
         "security": [
-          {
-            "bearer": []
-          },
           {
             "bearer": []
           }
@@ -13305,7 +13308,7 @@
           "date": {
             "format": "date-time",
             "type": "string",
-            "default": "2026-11-03T14:40:13.560Z"
+            "default": "2026-01-01T00:00:00.000Z"
           },
           "description": {
             "type": "string"
@@ -13336,7 +13339,7 @@
           "date": {
             "format": "date-time",
             "type": "string",
-            "default": "2026-11-03T14:40:13.560Z"
+            "default": "2026-01-01T00:00:00.000Z"
           },
           "description": {
             "type": "string"
@@ -14350,7 +14353,7 @@
           "date": {
             "format": "date-time",
             "type": "string",
-            "example": "2026-11-03T14:40:15.693Z",
+            "example": "2026-01-01T00:00:00.000Z",
             "description": "Fecha del evento"
           },
           "kmAtEvent": {
