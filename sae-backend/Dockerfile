@@ -26,7 +26,7 @@ WORKDIR /app
 COPY --from=deps-dev /app/node_modules ./node_modules
 COPY . .
 # Generar el cliente Prisma ANTES del build
-RUN npx prisma generate
+RUN DATABASE_URL="mysql://user:password@localhost:3306/database" npx prisma generate
 RUN npm run build && ls -la dist/
 RUN date > dummy
 
