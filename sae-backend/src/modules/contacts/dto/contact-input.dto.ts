@@ -1,4 +1,4 @@
-import { ContactType } from "@prisma/client";
+import { ContactType } from "../../../../generated/prisma/client";
 import { IsEnum, IsString, IsOptional, IsInt, IsEmail, Matches, ValidateIf } from "class-validator";
 
 export class CreateContactInput {

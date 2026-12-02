@@ -9,7 +9,7 @@ import {
   IsOptional,
   IsString,
 } from "class-validator";
-import { TireEventType } from "@prisma/client";
+import { TireEventType } from "../../../../../generated/prisma/client";
 import { Type } from "class-transformer";
 
 export class CreateTireEventDto {

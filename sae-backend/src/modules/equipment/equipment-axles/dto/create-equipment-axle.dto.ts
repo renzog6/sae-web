@@ -10,7 +10,7 @@ import {
   IsBoolean,
 } from "class-validator";
 import { Type } from "class-transformer";
-import { AxleType, TireSide } from "@prisma/client";
+import { AxleType, TireSide } from "../../../../../generated/prisma/client";
 
 export class CreateEquipmentAxleDto {
   @ApiProperty({ example: 1, description: "Equipment ID" })

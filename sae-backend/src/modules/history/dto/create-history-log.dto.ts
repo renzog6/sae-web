@@ -6,7 +6,7 @@ import {
   IsDate,
   IsNumber,
 } from "class-validator";
-import { HistoryType, SeverityLevel } from "@prisma/client";
+import { HistoryType, SeverityLevel } from "../../../../generated/prisma/client";
 import { Type } from "class-transformer";
 
 export class CreateHistoryLogDto {

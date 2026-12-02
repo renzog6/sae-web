@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { EmployeeVacation as PrismaEmployeeVacation, VacationType } from "@prisma/client";
+import { EmployeeVacation as PrismaEmployeeVacation, VacationType } from "../../../../../generated/prisma/client";
 import { Employee } from "../../entities/employee.entity";
 
 export class EmployeeVacation implements Partial<PrismaEmployeeVacation> {

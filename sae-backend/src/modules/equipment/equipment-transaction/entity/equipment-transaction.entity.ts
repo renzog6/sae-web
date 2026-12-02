@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { EquipmentTransactionType, Currency } from "@prisma/client";
+import { EquipmentTransactionType, Currency } from "../../../../../generated/prisma/client";
 import { Equipment } from "../../entities/equipment.entity";
 import { Company } from "../../../companies/entities/company.entity";
 

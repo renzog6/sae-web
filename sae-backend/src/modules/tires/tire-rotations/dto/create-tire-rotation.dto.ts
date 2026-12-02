@@ -1,6 +1,6 @@
 import { ApiProperty } from "@nestjs/swagger";
 import { IsInt, IsOptional, IsDate, IsEnum, IsString } from "class-validator";
-import { TirePosition } from "@prisma/client";
+import { TirePosition } from "../../../../../generated/prisma/client";
 import { Type } from "class-transformer";
 
 export class CreateTireRotationDto {

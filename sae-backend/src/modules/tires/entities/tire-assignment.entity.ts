@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { TireAssignment as PrismaTireAssignment } from "@prisma/client";
+import { TireAssignment as PrismaTireAssignment } from "../../../../generated/prisma/client";
 import { Tire } from "../entity/tire.entity";
 import { TirePositionConfig } from "./tire-position-config.entity";
 

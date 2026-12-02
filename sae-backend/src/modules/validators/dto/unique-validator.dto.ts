@@ -1,7 +1,7 @@
 // filepath: sae-backend/src/modules/validators/dto/unique-validator.dto.ts
 import { IsEnum, IsOptional, IsString, IsNumberString } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../../../../generated/prisma/client";
 
 export class UniqueValidatorDto {
   @ApiProperty({

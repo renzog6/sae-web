@@ -2,7 +2,7 @@
 
 import { ApiProperty } from "@nestjs/swagger";
 import { IsBoolean, IsEnum, IsInt, IsString } from "class-validator";
-import { TireSide } from "@prisma/client";
+import { TireSide } from "../../../../../generated/prisma/client";
 
 export class CreateTirePositionDto {
   @ApiProperty({ example: 1, description: "Axle ID" })

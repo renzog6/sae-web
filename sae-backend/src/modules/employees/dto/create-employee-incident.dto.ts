@@ -8,7 +8,7 @@ import {
   IsBoolean,
   IsNumber,
 } from "class-validator";
-import { EmployeeIncidentType } from "@prisma/client";
+import { EmployeeIncidentType } from "../../../../generated/prisma/client";
 
 export class CreateEmployeeIncidentDto {
   @ApiProperty({

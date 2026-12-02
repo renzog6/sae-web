@@ -2,7 +2,7 @@
 
 ## 📋 Descripción
 
-SAE Backend es una **API REST empresarial completa y profesional** desarrollada con **NestJS 12.x** y **Prisma ORM 6.17+** para la gestión integral de un sistema de administración empresarial. El proyecto implementa una arquitectura modular avanzada que abarca desde la gestión de recursos humanos hasta el control especializado de flota vehicular y neumáticos, con énfasis en la **trazabilidad completa**, **auditoría exhaustiva** y **operaciones transaccionales seguras**.
+SAE Backend es una **API REST empresarial completa y profesional** desarrollada con **NestJS 12.x** y **Prisma ORM 7.10.1** para la gestión integral de un sistema de administración empresarial. El proyecto implementa una arquitectura modular avanzada que abarca desde la gestión de recursos humanos hasta el control especializado de flota vehicular y neumáticos, con énfasis en la **trazabilidad completa**, **auditoría exhaustiva** y **operaciones transaccionales seguras**.
 
 ### 🎯 Características Principales
 
@@ -43,7 +43,7 @@ SAE Backend es una **API REST empresarial completa y profesional** desarrollada 
 
 - **Framework Principal**: NestJS 12.x con arquitectura modular hexagonal
 - **Lenguaje**: TypeScript 6.x con configuración estricta (strict mode + noImplicitAny)
-- **Runtime**: Node.js 18+ LTS con ES2022 features
+- **Runtime**: Node.js 24 LTS con ES2022 features
 - **Gestión de Dependencias**: npm 8+ con package-lock.json para reproducibilidad
 - **Compilación**: SWC compiler para builds ultra-rápidos
 - **Arquitectura**: Patrón modular con inyección de dependencias avanzada
@@ -51,7 +51,7 @@ SAE Backend es una **API REST empresarial completa y profesional** desarrollada 
 ### 🗄️ Base de Datos y ORM
 
 - **Motor de BD**: MySQL 8.0+ con InnoDB engine
-- **ORM**: Prisma 6.19.0 con cliente TypeScript generado automáticamente
+- **ORM**: Prisma 7.10.1 con cliente TypeScript generado en `generated/prisma`
 - **Migraciones**: Sistema automatizado con rollback y preview
 - **Relaciones**: Soporte completo para 1:1, 1:N, N:M, polimórficas y self-referencing
 - **Índices**: Optimización estratégica en campos de búsqueda (composite indexes)
@@ -132,15 +132,12 @@ NODE_ENV=development
 
 ```bash
 # Instalar dependencias
-npm install
+npm ci
 
-# Configurar base de datos (automático)
-npm run db:setup
-
-# O configuración manual paso a paso:
-npx prisma generate    # Genera cliente Prisma
-npx prisma migrate dev -n "init"  # Crea y ejecuta migración inicial
-npx tsx prisma/seed.ts # Ejecuta datos de prueba
+# Configurar Prisma 7
+npm run prisma:generate
+npm run prisma:migrate
+npm run prisma:seed
 ```
 
 ### 4. Ejecutar la Aplicación
@@ -459,7 +456,7 @@ src/
 
 #### Enums del Sistema
 
-Los enums se consumen desde `@prisma/client`:
+Los enums se consumen desde el cliente generado en `generated/prisma`:
 
 - `Role`: USER, ADMIN, MANAGER
 - `EmployeeStatus`: ACTIVE, SUSPENDED, TERMINATED
@@ -1320,7 +1317,7 @@ curl -X GET "http://localhost:3000/api/server-files/123/download" \
 
 ### Arquitectura de Datos Empresarial
 
-El sistema utiliza **MySQL 8.0+** con **Prisma ORM 6.17+** para una gestión robusta de datos relacionales complejos con más de **50 modelos** y **relaciones polimórficas avanzadas**.
+El sistema utiliza **MySQL 8.0+** con **Prisma ORM 7.10.1** y el adaptador oficial `@prisma/adapter-mariadb` para una gestión robusta de datos relacionales complejos con más de **50 modelos** y **relaciones polimórficas avanzadas**.
 
 #### Diagrama de Relaciones Completo
 
@@ -1450,10 +1447,10 @@ Se han implementado índices específicos para consultas frecuentes:
 
 ```bash
 # Crear nueva migración
-npx prisma migrate dev -n "descripcion_del_cambio"
+npx prisma migrate dev --name descripcion_del_cambio
 
 # Aplicar migraciones en producción
-npx prisma migrate deploy
+npm run prisma:migrate:deploy
 
 # Resetear base de datos (desarrollo)
 npm run db:reset
@@ -1870,7 +1867,7 @@ src/modules/[module-name]/
 
 - **Nombres de archivos**: kebab-case para archivos, PascalCase para clases
 - **Imports**: Agrupados por tipo (NestJS, terceros, locales)
-- **Enums**: Usar siempre desde `@prisma/client`
+- **Enums**: Importar desde el cliente generado en `generated/prisma`
 - **DTOs**: Validar con decoradores de class-validator
 - **Services**: Inyectar dependencias en constructor
 - **Controllers**: Usar decoradores de Swagger para documentación
@@ -2105,8 +2102,8 @@ const app = await NestFactory.create(AppModule, {
 # Verificar variables de entorno
 echo $DATABASE_URL
 
-# Test de conexión
-npx prisma db push --preview-feature
+# Test de conexión y estado
+npm run prisma:migrate:status
 ```
 
 **Errores de autenticación:**

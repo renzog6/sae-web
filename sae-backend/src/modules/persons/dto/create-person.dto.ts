@@ -8,7 +8,7 @@ import {
   IsString,
   MaxLength,
 } from "class-validator";
-import { Gender, MaritalStatus, PersonStatus } from "@prisma/client";
+import { Gender, MaritalStatus, PersonStatus } from "../../../../generated/prisma/client";
 
 export class CreatePersonDto {
   @ApiProperty({ example: "Juan" })

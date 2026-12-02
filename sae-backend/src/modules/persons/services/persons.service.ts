@@ -6,7 +6,7 @@ import { UpdatePersonDto } from "@modules/persons/dto/update-person.dto";
 import { PrismaService } from "@prisma/prisma.service";
 import { BaseService } from "@common/services/base.service";
 import { BaseQueryDto, BaseResponseDto } from "@common/dto";
-import { Gender, MaritalStatus, PersonStatus } from "@prisma/client";
+import { Gender, MaritalStatus, PersonStatus } from "../../../../generated/prisma/client";
 
 @Injectable()
 export class PersonsService extends BaseService<any> {

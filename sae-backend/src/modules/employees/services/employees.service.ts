@@ -38,7 +38,7 @@ import { BaseService } from "@common/services/base.service";
 import { BaseResponseDto } from "@common/dto";
 import { EmployeeQueryDto } from "../dto/employee-query.dto";
 import { CreateEmployeeDto } from "../dto/create-employee.dto";
-import { EmployeeStatus, HistoryType, SeverityLevel } from "@prisma/client";
+import { EmployeeStatus, HistoryType, SeverityLevel } from "../../../../generated/prisma/client";
 import { UpdateEmployeeDto } from "../dto/update-employee.dto";
 import { HistoryLogService } from "@modules/history/services/history-log.service";
 

@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { User as PrismaUser, Role } from "@prisma/client";
+import { User as PrismaUser, Role } from "../../../../generated/prisma/client";
 
 export class User implements Partial<PrismaUser> {
   @ApiProperty()

@@ -1,5 +1,4 @@
 // filepath: sae-backend/src/app.module.ts
-import { join } from "path";
 import { MiddlewareConsumer, Module } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { ConfigModule } from "@nestjs/config";
@@ -30,7 +29,7 @@ import { ValidatorsModule } from "@modules/validators/validators.module";
     // Configuration module
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: join(__dirname, "..", ".env"),
+      envFilePath: `${process.cwd()}/.env`,
     }),
 
     // Rate limiting protection

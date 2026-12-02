@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { Contact as PrismaContact, ContactType } from "@prisma/client";
+import { Contact as PrismaContact, ContactType } from "../../../../generated/prisma/client";
 
 export class Contact implements Partial<PrismaContact> {
     @ApiProperty()

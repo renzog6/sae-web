@@ -2,7 +2,7 @@
 import { BaseQueryDto } from "@common/dto";
 import { IsEnum, IsOptional } from "class-validator";
 import { ApiPropertyOptional } from "@nestjs/swagger";
-import { TireStatus } from "@prisma/client";
+import { TireStatus } from "../../../../generated/prisma/client";
 
 /**
  * Extends BaseQueryDto to include tire-specific filters.

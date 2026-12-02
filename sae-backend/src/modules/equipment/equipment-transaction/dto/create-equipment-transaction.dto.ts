@@ -9,7 +9,7 @@ import {
   IsPositive,
 } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { EquipmentTransactionType, Currency } from "@prisma/client";
+import { EquipmentTransactionType, Currency } from "../../../../../generated/prisma/client";
 import { Type } from "class-transformer";
 
 export class CreateEquipmentTransactionDto {

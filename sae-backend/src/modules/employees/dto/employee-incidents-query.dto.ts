@@ -3,7 +3,7 @@ import { BaseQueryDto } from "@common/dto";
 import { IsOptional, IsNumber, IsEnum, IsString } from "class-validator";
 import { Type } from "class-transformer";
 import { ApiPropertyOptional } from "@nestjs/swagger";
-import { EmployeeIncidentType } from "@prisma/client";
+import { EmployeeIncidentType } from "../../../../generated/prisma/client";
 
 /**
  * Extends BaseQueryDto to include employee-specific filters for incidents.

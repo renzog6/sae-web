@@ -1,5 +1,5 @@
 // filepath: sae-backend/src/reports/mappers/utils/status.util.ts
-import { EquipmentStatus, TireStatus } from "@prisma/client";
+import { EquipmentStatus, TireStatus } from "../../../../generated/prisma/client";
 
 /**
  * Utility function to map employee status codes to human-readable strings.

@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { Company as PrismaCompany } from "@prisma/client";
+import { Company as PrismaCompany } from "../../../../generated/prisma/client";
 import { BusinessCategory } from "../business-categories/entities/business-category.entity";
 import { Contact } from "@modules/contacts/entities/contact.entity";
 

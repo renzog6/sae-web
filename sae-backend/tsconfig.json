@@ -38,13 +38,20 @@
       ],
       "@reports/*": [
         "./src/reports/*"
+      ],
+      "@generated/*": [
+        "./generated/prisma/*"
+      ],
+      "@generated/prisma/client": [
+        "./generated/prisma/client"
       ]
     }
   },
   "include": [
     "src/**/*",
     "test/**/*",
-    "prisma/**/*.ts"
+    "prisma/**/*.ts",
+    "generated/**/*.ts"
   ],
   "exclude": [
     "node_modules",

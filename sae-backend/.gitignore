@@ -25,6 +25,9 @@ lerna-debug.log*
 .env.test
 .env.production
 
+# Generated Prisma 7 client
+/generated/
+
 # temp directory
 .temp
 .tmp
