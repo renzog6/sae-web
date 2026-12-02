@@ -1,10 +1,8 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 4 de noviembre de 2026
+**Última actualización:** 2 de diciembre de 2026
 
-Este documento es la referencia operativa del repositorio `sae-web`. Los análisis y
-planes anteriores se conservan como documentación histórica y no representan tareas
-pendientes salvo que se indique explícitamente.
+Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
 ## Stack actual
 
@@ -15,7 +13,7 @@ pendientes salvo que se indique explícitamente.
 | NestJS | 12.3.2 |
 | TypeScript | 6.0.3 |
 | Node.js | 24 LTS |
-| Prisma | 6.19.1 con MySQL |
+| Prisma | 7.10.1 con MySQL |
 | Express | 5.3.0 |
 | Jest | 30.5.2 |
 | API | REST únicamente |
@@ -74,6 +72,7 @@ de desarrollo `3305`.
 - Vista canónica de vacaciones en `/employees/:id/vacations`; la ruta histórica redirige a esa vista.
 - Información del empleado, exportación del historial y días disponibles integrados en la vista de vacaciones.
 - Layout de legajo unificado, sin tarjetas contenedoras duplicadas y con títulos de formulario consistentes.
+- Baja laboral de empleados con motivo, fecha efectiva, usuario registrador e historial; conserva el legajo y no incluye recontratación.
 
 ## Verificaciones realizadas
 
@@ -115,6 +114,11 @@ en GitHub Actions después de todos los cambios recientes.
    fuera de archivos versionados o capturas.
 2. Ejecutar y confirmar el CI posterior a la corrección del contrato OpenAPI.
 3. Actualizar el remoto del frontend de `sae-fronted` a `sae-frontend`.
+4. Reconciliar de forma no destructiva las tablas de tesorería presentes en la base
+   local (`cash_boxes`, `cash_movements`, `cash_box_closures`, `cash_renditions`,
+   `cash_rendition_items` y `payment_orders`), cuya migración y modelos no están en
+   el esquema ni en el historial versionado actual. No resetear la base ni aplicar
+   una migración de creación antes de verificar su estado.
 
 ### Prioridad media
 
@@ -138,9 +142,6 @@ en GitHub Actions después de todos los cambios recientes.
 
 ## Documentación relacionada
 
-- `ANALISIS-TECNICO-SAE.md`: diagnóstico histórico previo a la migración.
-- `PLAN-ACTUALIZACION-NEXT-NEST.md`: plan de actualización ya ejecutado.
-- `DECISION-GRAPHQL.md`: decisión implementada de consolidar en REST.
 - `sae-backend/README.md`: instalación y operación del backend.
 - `sae-frontend/README.md`: instalación y operación del frontend.
 - `sae-frontend/docs/`: integración API, arquitectura, despliegue y troubleshooting.
@@ -149,14 +150,17 @@ en GitHub Actions después de todos los cambios recientes.
 
 ### Repositorio raíz
 
+- `4660cc6` - documentación de la implementación de bajas de empleados.
 - `8b0a107` - actualización de los subrepositorios backend y frontend.
 
 ### Backend
 
+- `c2e573e` - flujo de baja de empleados.
 - `d02174a` - validación de filtros de archivos del servidor.
 - `01ea089` - protección de registros históricos contra borrado.
 
 ### Frontend
 
+- `9cd7f2f` - interfaz de baja de empleados.
 - `7517070` - unificación de vistas de vacaciones y documentos del empleado.
 - `36521b1` - alineación de la interfaz con la política de borrado histórico.

@@ -17,9 +17,7 @@ espera MySQL en la red privada de Compose y aplica las migraciones versionadas c
 
 La baja laboral de un empleado se registra desde su perfil. El motivo, el último
 día laboral y el usuario que ejecutó la operación quedan asociados al legajo y a
-su historial; no se elimina ni se marca el legajo como borrado lógico. El
-seguimiento de esta implementación está en
-[PLAN_BAJA_EMPLEADO.md](PLAN_BAJA_EMPLEADO.md).
+su historial; no se elimina ni se marca el legajo como borrado lógico.
 
 Para acceder desde otra máquina o en producción, `NEXT_PUBLIC_API_URL` debe usar
 una dirección del backend alcanzable desde el navegador (nunca `localhost` salvo
