@@ -20,6 +20,7 @@ SAE Backend es una **API REST empresarial completa y profesional** desarrollada 
 - **⚡ Performance Optimizada**: Consultas optimizadas, caching preparado y transacciones ACID
 - **🐳 Despliegue Profesional**: Docker multi-stage, health checks y configuración de producción
 - **🗑️ Soft Delete Implementado**: Eliminación lógica en todas las entidades principales con campos `isActive` y `deletedAt`
+- **💵 Tesorería**: Cajas, movimientos, órdenes de pago, transferencias, adelantos, rendiciones y recibos PDF internos con auditoría y conciliación
 
 ### 📊 Estadísticas del Proyecto
 
@@ -558,6 +559,46 @@ La edición ordinaria no permite terminar ni reactivar empleados.
 - `DELETE /employee-vacations/:id` - Eliminar vacaciones
 - `GET /employee-vacations/:employeeId/exportVacations/excel` - Exportar a Excel
 - `GET /employee-vacations/exportEmployees/excel` - Exportar empleados a Excel
+
+### 💵 Tesorería (`/treasury`)
+
+El módulo gestiona el libro de movimientos de caja y conserva las operaciones
+contabilizadas mediante reversas, no borrado físico. Los saldos se calculan desde
+los movimientos; las transferencias actualizan ambas cajas atómicamente.
+
+- `GET /treasury/cash-boxes` - Cajas accesibles y saldos calculados
+- `GET /treasury/cash-boxes/:id/movements` - Historial paginado
+- `GET /treasury/cash-boxes/:id/advances` - Adelantos pagados con saldo disponible
+- `GET /treasury/categories` - Categorías de gastos activas
+- `GET /treasury/custodians` - Usuarios que se pueden asignar como responsables (ADMIN)
+- `POST /treasury/cash-boxes` - Crear caja (ADMIN)
+- `POST /treasury/cash-boxes/:id/movements` - Registrar ingreso, egreso o ajuste
+- `POST /treasury/cash-boxes/:id/close` - Cerrar caja con arqueo (ADMIN)
+- `GET /treasury/transfers` - Consultar transferencias (ADMIN)
+- `POST /treasury/transfers` - Crear transferencia (ADMIN)
+- `POST /treasury/transfers/:id/reverse` - Reversar transferencia (ADMIN)
+- `GET /treasury/payment-orders` - Consultar órdenes de pago (ADMIN)
+- `POST /treasury/payment-orders` - Crear orden de pago (ADMIN)
+- `POST /treasury/payment-orders/:id/pay` - Pagar una orden (ADMIN)
+- `POST /treasury/payment-orders/:id/reverse` - Registrar reembolso y reversa (ADMIN)
+- `GET /treasury/renditions` - Consultar rendiciones
+- `POST /treasury/renditions` - Comenzar rendición
+- `GET /treasury/renditions/:id` - Ver una rendición
+- `POST /treasury/renditions/:id/items` - Agregar gasto al borrador
+- `POST /treasury/renditions/:id/submit` - Presentar rendición
+- `POST /treasury/renditions/:id/approve` - Aprobar rendición (ADMIN)
+- `POST /treasury/renditions/:id/reject` - Rechazar rendición (ADMIN)
+- `POST /treasury/renditions/:id/return` - Registrar devolución de saldo
+- `POST /treasury/movements/:id/reverse` - Reversar movimiento manual (ADMIN)
+- `GET /treasury/movements/:id/receipt` - Descargar recibo PDF autorizado por caja
+
+ADMIN administra cajas, pagos, transferencias, cierres y aprobaciones. USER sólo
+opera las cajas asignadas y prepara/presenta rendiciones. Los gastos ligados a un
+adelanto justifican el dinero ya pagado y no generan un segundo egreso; las
+rendiciones presentadas reservan saldo para evitar exceder el adelanto.
+Los recibos PDF son comprobantes internos, no fiscales; sus copias se conservan
+en `cash_receipts` con SHA-256. Las transferencias conservan su número `TR-*`
+pero no generan un recibo PDF independiente en esta fase.
 
 ### 📍 Ubicaciones (`/locations`)
 
@@ -1320,10 +1361,6 @@ npm run prisma:migrate:status
 npm run db:reset
 ```
 
-Si `prisma migrate dev` detecta `20261106170000_create_treasury_tables` aplicada
-en la base pero ausente de `prisma/migrations`, cancelá el reset que sugiera y
-recuperá/reconciliá esa migración antes de usar `migrate dev` en esa base.
-
 El esquema y las migraciones versionadas están en `prisma/schema.prisma` y
 `prisma/migrations/`. La URL de conexión se configura en `prisma.config.ts`
 mediante `DATABASE_URL` del archivo `.env`. El cliente se genera en
@@ -1331,6 +1368,12 @@ mediante `DATABASE_URL` del archivo `.env`. El cliente se genera en
 `npm run prisma:generate` después de clonar el proyecto o modificar el esquema.
 El servicio Nest crea el cliente con el adaptador `@prisma/adapter-mariadb`;
 no se debe instanciar un `PrismaClient` sin adapter.
+
+La migración `20261202194500_add_cash_movement_receipts` agrega datos de
+contraparte y almacenamiento inmutable de recibos PDF. La recuperación de las
+tablas de tesorería existentes y las migraciones posteriores son aditivas; revisar
+`npm run prisma:migrate:status` antes de desplegar y no resetear una base con datos
+de negocio.
 
 ### Seeds y Datos de Prueba
 

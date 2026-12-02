@@ -32,6 +32,21 @@ model User {
   updatedAt   DateTime  @updatedAt
 
   recordedEmployeeTerminations EmployeeTermination[] @relation("EmployeeTerminationRecordedBy")
+  responsibleCashBoxes          CashBox[]             @relation("CashBoxResponsibleUser")
+  createdCashBoxes              CashBox[]             @relation("CashBoxCreatedBy")
+  createdCashMovements           CashMovement[]        @relation("CashMovementCreatedBy")
+  approvedCashMovements          CashMovement[]        @relation("CashMovementApprovedBy")
+  closedCashBoxClosures          CashBoxClosure[]      @relation("CashBoxClosureClosedBy")
+  approvedCashBoxClosures        CashBoxClosure[]      @relation("CashBoxClosureApprovedBy")
+  submittedCashRenditions        CashRendition[]       @relation("CashRenditionSubmittedBy")
+  approvedCashRenditions         CashRendition[]       @relation("CashRenditionApprovedBy")
+  rejectedCashRenditions         CashRendition[]       @relation("CashRenditionRejectedBy")
+  returnedCashRenditions         CashRendition[]       @relation("CashRenditionReturnedBy")
+  createdPaymentOrders           PaymentOrder[]        @relation("PaymentOrderCreatedBy")
+  paidPaymentOrders              PaymentOrder[]        @relation("PaymentOrderPaidBy")
+  reversedPaymentOrders          PaymentOrder[]        @relation("PaymentOrderReversedBy")
+  createdCashTransfers           CashTransfer[]        @relation("CashTransferCreatedBy")
+  uploadedCashDocuments          CashDocument[]        @relation("CashDocumentUploadedBy")
 
   @@index([email])
   @@index([username])
@@ -71,6 +86,9 @@ model Company {
   parts                 PartOrderCompany[]
   historyLog            HistoryLog[]
   equipmentTransactions EquipmentTransaction[]
+  cashBoxes             CashBox[]
+  paymentOrders         PaymentOrder[]
+  cashPaymentOrders     PaymentOrder[] @relation("PaymentOrderPayeeCompany")
 
   @@index([businessName])
   @@index([deletedAt])
@@ -299,6 +317,9 @@ model Employee {
   EmployeeIncident EmployeeIncident[]
   terminations     EmployeeTermination[]
   historyLog       HistoryLog[]
+  cashBoxesAsCustodian CashBox[]      @relation("CashBoxCustodian")
+  cashRenditions       CashRendition[]
+  cashPaymentOrders    PaymentOrder[] @relation("PaymentOrderPayeeEmployee")
 
   @@index([companyId])
   @@index([categoryId])
@@ -1237,6 +1258,357 @@ model TireInspection {
 
   @@index([tireId])
   @@map("tire_inspections")
+}
+
+enum CashBoxType {
+  MAIN
+  SECONDARY
+}
+
+enum CashBoxStatus {
+  OPEN
+  CLOSED
+}
+
+enum CashMovementType {
+  INCOME
+  EXPENSE
+  TRANSFER_IN
+  TRANSFER_OUT
+  OPENING_BALANCE
+  ADJUSTMENT
+}
+
+enum CashPaymentPurpose {
+  EXPENSE
+  EMPLOYEE_ADVANCE
+  SALARY
+  OTHER
+}
+
+enum CashRenditionStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum PaymentOrderStatus {
+  DRAFT
+  PENDING
+  PAID
+  REVERSED
+  CANCELLED
+}
+
+model CashBox {
+  id                Int           @id @default(autoincrement())
+  name              String        @db.VarChar(255)
+  description       String?       @db.VarChar(191)
+  type              CashBoxType
+  status            CashBoxStatus @default(OPEN)
+  initialBalance    Decimal       @db.Decimal(15, 2)
+  parentId          Int?
+  responsibleUserId Int?
+  responsibleName   String?       @db.VarChar(191)
+  custodianEmployeeId Int?
+  companyId         Int
+  createdById       Int?
+  openedAt          DateTime?     @db.DateTime(3)
+  closedAt          DateTime?     @db.DateTime(3)
+  isActive          Boolean       @default(true)
+  deletedAt         DateTime?     @db.DateTime(3)
+  createdAt         DateTime      @default(now()) @db.DateTime(3)
+  updatedAt         DateTime      @updatedAt @db.DateTime(3)
+
+  parent          CashBox?          @relation("CashBoxHierarchy", fields: [parentId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  children        CashBox[]         @relation("CashBoxHierarchy")
+  responsibleUser User?             @relation("CashBoxResponsibleUser", fields: [responsibleUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  custodianEmployee Employee?       @relation("CashBoxCustodian", fields: [custodianEmployeeId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  createdBy       User?              @relation("CashBoxCreatedBy", fields: [createdById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  company         Company           @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  movements       CashMovement[]
+  closures        CashBoxClosure[]
+  renditions      CashRendition[]
+  paymentOrders   PaymentOrder[]
+  sourceTransfers CashTransfer[]    @relation("CashTransferSource")
+  targetTransfers CashTransfer[]    @relation("CashTransferDestination")
+
+  @@index([companyId])
+  @@index([parentId])
+  @@index([deletedAt])
+  @@index([responsibleUserId], map: "cash_boxes_responsibleUserId_fkey")
+  @@index([custodianEmployeeId])
+  @@index([createdById])
+  @@map("cash_boxes")
+}
+
+model CashMovement {
+  id              Int              @id @default(autoincrement())
+  cashBoxId       Int
+  type            CashMovementType
+  amount          Decimal          @db.Decimal(15, 2)
+  description     String?          @db.VarChar(191)
+  counterpartyName String?         @db.VarChar(191)
+  counterpartyDocument String?     @db.VarChar(191)
+  counterpartyAddress String?      @db.VarChar(191)
+  category        String?          @db.VarChar(191)
+  purpose         CashPaymentPurpose?
+  expenseCategoryCode String?      @db.VarChar(50)
+  receiptNumber   String?          @unique @db.VarChar(80)
+  movementDate    DateTime         @default(now()) @db.DateTime(3)
+  createdById     Int?
+  approvedById    Int?
+  transferId      String?          @db.VarChar(191)
+  paymentOrderId  Int?             @unique
+  renditionItemId Int?
+  renditionReturnId Int?
+  cashTransferId  Int?
+  reversalOfId    Int?
+  createdAt       DateTime         @default(now()) @db.DateTime(3)
+
+  cashBox       CashBox             @relation(fields: [cashBoxId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  createdBy     User?               @relation("CashMovementCreatedBy", fields: [createdById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  approvedBy    User?               @relation("CashMovementApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  paymentOrder  PaymentOrder?       @relation(fields: [paymentOrderId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  renditionItem CashRenditionItem?  @relation(fields: [renditionItemId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  renditionReturn  CashRendition?  @relation("CashRenditionReturns", fields: [renditionReturnId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  expenseCategory CashExpenseCategory? @relation(fields: [expenseCategoryCode], references: [code], onDelete: SetNull, onUpdate: Cascade)
+  cashTransfer  CashTransfer?       @relation(fields: [cashTransferId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  reversalOf    CashMovement?       @relation("CashMovementReversals", fields: [reversalOfId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  reversals     CashMovement[]      @relation("CashMovementReversals")
+  receipt       CashReceipt?
+  documents     CashDocument[]
+
+  @@index([cashBoxId])
+  @@index([paymentOrderId])
+  @@index([createdById])
+  @@index([approvedById], map: "cash_movements_approvedById_fkey")
+  @@index([renditionItemId], map: "cash_movements_renditionItemId_fkey")
+  @@index([renditionReturnId])
+  @@index([expenseCategoryCode])
+  @@index([cashTransferId])
+  @@index([reversalOfId], map: "cash_movements_reversalOfId_fkey")
+  @@map("cash_movements")
+}
+
+model CashReceipt {
+  id             Int      @id @default(autoincrement())
+  cashMovementId Int      @unique
+  receiptNumber  String   @unique @db.VarChar(80)
+  content        Bytes    @db.LongBlob
+  sha256         String   @db.Char(64)
+  createdAt      DateTime @default(now()) @db.DateTime(3)
+
+  cashMovement CashMovement @relation(fields: [cashMovementId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@map("cash_receipts")
+}
+
+model CashBoxClosure {
+  id             Int       @id @default(autoincrement())
+  cashBoxId      Int
+  systemBalance  Decimal   @db.Decimal(15, 2)
+  countedBalance Decimal   @db.Decimal(15, 2)
+  difference     Decimal   @db.Decimal(15, 2)
+  observations   String?   @db.VarChar(191)
+  closedById     Int?
+  approvedById   Int?
+  closedAt       DateTime  @default(now()) @db.DateTime(3)
+  createdAt      DateTime  @default(now()) @db.DateTime(3)
+
+  cashBox    CashBox @relation(fields: [cashBoxId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  closedBy   User?   @relation("CashBoxClosureClosedBy", fields: [closedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  approvedBy User?   @relation("CashBoxClosureApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([cashBoxId])
+  @@index([closedById], map: "cash_box_closures_closedById_fkey")
+  @@index([approvedById], map: "cash_box_closures_approvedById_fkey")
+  @@map("cash_box_closures")
+}
+
+model CashRendition {
+  id            Int                 @id @default(autoincrement())
+  number        String              @unique @db.VarChar(50)
+  cashBoxId     Int
+  description   String?             @db.VarChar(191)
+  rejectionReason String?            @db.VarChar(191)
+  status        CashRenditionStatus @default(DRAFT)
+  totalAmount   Decimal             @default(0) @db.Decimal(15, 2)
+  employeeId    Int?
+  advancePaymentOrderId Int?
+  submittedById Int?
+  approvedById  Int?
+  rejectedById  Int?
+  returnedById  Int?
+  returnedAmount Decimal            @default(0) @db.Decimal(15, 2)
+  returnedAt    DateTime?           @db.DateTime(3)
+  submittedAt   DateTime?           @db.DateTime(3)
+  approvedAt    DateTime?           @db.DateTime(3)
+  createdAt     DateTime            @default(now()) @db.DateTime(3)
+  updatedAt     DateTime            @updatedAt @db.DateTime(3)
+
+  cashBox     CashBox             @relation(fields: [cashBoxId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  submittedBy User?               @relation("CashRenditionSubmittedBy", fields: [submittedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  approvedBy  User?               @relation("CashRenditionApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  rejectedBy  User?               @relation("CashRenditionRejectedBy", fields: [rejectedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  returnedBy  User?               @relation("CashRenditionReturnedBy", fields: [returnedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  advancePaymentOrder PaymentOrder? @relation(fields: [advancePaymentOrderId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  returnMovements CashMovement[]   @relation("CashRenditionReturns")
+  employee    Employee?           @relation(fields: [employeeId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  items       CashRenditionItem[]
+
+  @@index([cashBoxId])
+  @@index([employeeId])
+  @@index([advancePaymentOrderId])
+  @@index([status])
+  @@index([submittedById], map: "cash_renditions_submittedById_fkey")
+  @@index([approvedById], map: "cash_renditions_approvedById_fkey")
+  @@index([rejectedById])
+  @@index([returnedById])
+  @@map("cash_renditions")
+}
+
+model CashRenditionItem {
+  id             Int       @id @default(autoincrement())
+  renditionId    Int
+  description    String    @db.VarChar(191)
+  category       String?   @db.VarChar(191)
+  expenseCategoryCode String? @db.VarChar(50)
+  amount         Decimal   @db.Decimal(15, 2)
+  expenseDate    DateTime? @db.DateTime(3)
+  receiptNumber  String?   @db.VarChar(191)
+  attachmentPath String?   @db.VarChar(191)
+  createdAt      DateTime  @default(now()) @db.DateTime(3)
+
+  rendition CashRendition @relation(fields: [renditionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  expenseCategory CashExpenseCategory? @relation(fields: [expenseCategoryCode], references: [code], onDelete: SetNull, onUpdate: Cascade)
+  movements CashMovement[]
+  documents CashDocument[]
+
+  @@index([renditionId])
+  @@index([expenseCategoryCode])
+  @@map("cash_rendition_items")
+}
+
+model PaymentOrder {
+  id             Int               @id @default(autoincrement())
+  number         String            @unique @db.VarChar(50)
+  payeeName      String?           @db.VarChar(191)
+  payeeDocument  String?           @db.VarChar(191)
+  payeeAddress   String?           @db.VarChar(191)
+  amount         Decimal           @db.Decimal(15, 2)
+  amountInWords  String?           @db.VarChar(191)
+  concept        String?           @db.VarChar(191)
+  purpose        CashPaymentPurpose?
+  expenseCategoryCode String?      @db.VarChar(50)
+  issueDate      DateTime          @default(now()) @db.DateTime(3)
+  paymentDate    DateTime?         @db.DateTime(3)
+  status         PaymentOrderStatus @default(DRAFT)
+  cashBoxId      Int?
+  companyId      Int
+  payeeCompanyId Int?
+  payeeEmployeeId Int?
+  createdById    Int
+  paidById       Int?
+  reversedById   Int?
+  reversedAt     DateTime?         @db.DateTime(3)
+  reversalReason String?           @db.VarChar(191)
+  receiptPath    String?           @db.VarChar(191)
+  createdAt      DateTime          @default(now()) @db.DateTime(3)
+  updatedAt      DateTime          @updatedAt @db.DateTime(3)
+
+  cashBox   CashBox? @relation(fields: [cashBoxId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  payeeCompany Company? @relation("PaymentOrderPayeeCompany", fields: [payeeCompanyId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  payeeEmployee Employee? @relation("PaymentOrderPayeeEmployee", fields: [payeeEmployeeId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  expenseCategory CashExpenseCategory? @relation(fields: [expenseCategoryCode], references: [code], onDelete: SetNull, onUpdate: Cascade)
+  createdBy User     @relation("PaymentOrderCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  paidBy    User?    @relation("PaymentOrderPaidBy", fields: [paidById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  reversedBy User?   @relation("PaymentOrderReversedBy", fields: [reversedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  movement  CashMovement?
+  renditions CashRendition[]
+
+  @@index([companyId])
+  @@index([cashBoxId])
+  @@index([createdById])
+  @@index([status])
+  @@index([paidById], map: "payment_orders_paidById_fkey")
+  @@index([reversedById])
+  @@index([payeeCompanyId])
+  @@index([payeeEmployeeId])
+  @@index([expenseCategoryCode])
+  @@map("payment_orders")
+}
+
+model CashExpenseCategory {
+  code                 String   @id @db.VarChar(50)
+  name                 String   @db.VarChar(100)
+  isActive             Boolean  @default(true)
+  requiresReceipt      Boolean  @default(true)
+  createdAt            DateTime @default(now()) @db.DateTime(3)
+
+  movements     CashMovement[]
+  renditionItems CashRenditionItem[]
+  paymentOrders PaymentOrder[]
+
+  @@map("cash_expense_categories")
+}
+
+model CashTransfer {
+  id                    Int      @id @default(autoincrement())
+  number                String   @unique @db.VarChar(50)
+  sourceCashBoxId       Int
+  destinationCashBoxId  Int
+  amount                Decimal  @db.Decimal(15, 2)
+  description           String?  @db.VarChar(191)
+  createdById           Int
+  reversalOfId          Int?     @unique
+  createdAt             DateTime @default(now()) @db.DateTime(3)
+
+  sourceCashBox      CashBox       @relation("CashTransferSource", fields: [sourceCashBoxId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  destinationCashBox CashBox       @relation("CashTransferDestination", fields: [destinationCashBoxId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  createdBy          User          @relation("CashTransferCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  reversalOf         CashTransfer? @relation("CashTransferReversals", fields: [reversalOfId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  reversals          CashTransfer[] @relation("CashTransferReversals")
+  movements          CashMovement[]
+
+  @@index([sourceCashBoxId])
+  @@index([destinationCashBoxId])
+  @@index([createdById])
+  @@map("cash_transfers")
+}
+
+enum CashDocumentKind {
+  CASH_RECEIPT
+  PAYMENT_RECEIPT
+  INVOICE
+  OTHER
+}
+
+model CashDocument {
+  id                 Int              @id @default(autoincrement())
+  kind               CashDocumentKind
+  originalName       String           @db.VarChar(255)
+  storagePath        String           @db.VarChar(500)
+  mimeType           String           @db.VarChar(100)
+  sizeBytes          Int
+  sha256             String?          @db.Char(64)
+  cashMovementId     Int?
+  cashRenditionItemId Int?
+  uploadedById       Int?
+  createdAt          DateTime         @default(now()) @db.DateTime(3)
+  deletedAt          DateTime?        @db.DateTime(3)
+
+  cashMovement CashMovement?      @relation(fields: [cashMovementId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  renditionItem CashRenditionItem? @relation(fields: [cashRenditionItemId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  uploadedBy   User?              @relation("CashDocumentUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([cashMovementId])
+  @@index([cashRenditionItemId])
+  @@index([uploadedById])
+  @@index([deletedAt])
+  @@map("cash_documents")
 }
 
 // 🕓 Historial de eventos (timeline)

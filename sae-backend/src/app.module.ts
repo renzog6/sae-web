@@ -12,6 +12,7 @@ import { CompaniesModule } from "./modules/companies/companies.module";
 import { ContactsModule } from "./modules/contacts/contacts.module";
 import { EquipmentModule } from "./modules/equipment/equipment.module";
 import { EmployeesModule } from "./modules/employees/employees.module";
+import { TreasuryModule } from "./modules/treasury/treasury.module";
 import { LocationsModule } from "./modules/locations/locations.module";
 import { InspectionsModule } from "./modules/inspections/inspections.module";
 import { HealthModule } from "./modules/health/health.module";
@@ -50,6 +51,7 @@ import { ValidatorsModule } from "@modules/validators/validators.module";
     ContactsModule,
     EquipmentModule,
     EmployeesModule,
+    TreasuryModule,
     LocationsModule,
     InspectionsModule,
     HealthModule,

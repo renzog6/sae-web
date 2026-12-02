@@ -5831,6 +5831,751 @@
         ]
       }
     },
+    "/api/treasury/categories": {
+      "get": {
+        "operationId": "TreasuryController_findCategories",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List active cash expense categories",
+        "tags": [
+          "treasury"
+        ]
+      }
+    },
+    "/api/treasury/cash-boxes": {
+      "get": {
+        "operationId": "TreasuryController_findCashBoxes",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List cash boxes and calculated balances",
+        "tags": [
+          "treasury"
+        ]
+      },
+      "post": {
+        "operationId": "TreasuryController_createCashBox",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCashBoxDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a cash box",
+        "tags": [
+          "treasury"
+        ]
+      }
+    },
+    "/api/treasury/custodians": {
+      "get": {
+        "operationId": "TreasuryController_findCustodianUsers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List active user accounts eligible to guard a cash box",
+        "tags": [
+          "treasury"
+        ]
+      }
+    },
+    "/api/treasury/cash-boxes/{id}/movements": {
+      "get": {
+        "operationId": "TreasuryController_findCashBoxMovements",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List paginated cash box movements",
+        "tags": [
+          "treasury"
+        ]
+      },
+      "post": {
+        "operationId": "TreasuryController_createMovement",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCashMovementDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record an income, expense, or adjustment",
+        "tags": [
+          "treasury"
+        ]
+      }
+    },
+    "/api/treasury/movements/{id}/receipt": {
+      "get": {
+        "operationId": "TreasuryController_findMovementReceipt",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Download the immutable cash movement receipt PDF",
+        "tags": [
+          "treasury"
+        ]
+      }
+    },
+    "/api/treasury/cash-boxes/{id}/advances": {
+      "get": {
+        "operationId": "TreasuryController_findAvailableAdvances",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List paid employee advances with available balances for a cash box",
+        "tags": [
+          "treasury"
+        ]
+      }
+    },
+    "/api/treasury/cash-boxes/{id}/close": {
+      "post": {
+        "operationId": "TreasuryController_closeCashBox",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseCashBoxDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Close a cash box with a physical count",
+        "tags": [
+          "treasury"
+        ]
+      }
+    },
+    "/api/treasury/transfers": {
+      "post": {
+        "operationId": "TreasuryController_createTransfer",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCashTransferDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Transfer money atomically between cash boxes",
+        "tags": [
+          "treasury"
+        ]
+      },
+      "get": {
+        "operationId": "TreasuryController_findTransfers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List recent cash transfers and reversals",
+        "tags": [
+          "treasury"
+        ]
+      }
+    },
+    "/api/treasury/transfers/{id}/reverse": {
+      "post": {
+        "operationId": "TreasuryController_reverseTransfer",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseCashMovementDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reverse a transfer with a reason",
+        "tags": [
+          "treasury"
+        ]
+      }
+    },
+    "/api/treasury/payment-orders": {
+      "get": {
+        "operationId": "TreasuryController_findPaymentOrders",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List payment orders",
+        "tags": [
+          "treasury"
+        ]
+      },
+      "post": {
+        "operationId": "TreasuryController_createPaymentOrder",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePaymentOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a payment order for a company or employee",
+        "tags": [
+          "treasury"
+        ]
+      }
+    },
+    "/api/treasury/payment-orders/{id}/pay": {
+      "post": {
+        "operationId": "TreasuryController_payPaymentOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Pay a pending order from its assigned cash box",
+        "tags": [
+          "treasury"
+        ]
+      }
+    },
+    "/api/treasury/payment-orders/{id}/reverse": {
+      "post": {
+        "operationId": "TreasuryController_reversePaymentOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseCashMovementDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Register a refund and reverse a paid order with a reason",
+        "tags": [
+          "treasury"
+        ]
+      }
+    },
+    "/api/treasury/renditions": {
+      "post": {
+        "operationId": "TreasuryController_createRendition",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCashRenditionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Start an employee expense rendition",
+        "tags": [
+          "treasury"
+        ]
+      },
+      "get": {
+        "operationId": "TreasuryController_findRenditions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List recent employee expense renditions",
+        "tags": [
+          "treasury"
+        ]
+      }
+    },
+    "/api/treasury/renditions/{id}": {
+      "get": {
+        "operationId": "TreasuryController_findRendition",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a rendition with its expense items",
+        "tags": [
+          "treasury"
+        ]
+      }
+    },
+    "/api/treasury/renditions/{id}/items": {
+      "post": {
+        "operationId": "TreasuryController_addRenditionItem",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRenditionItemDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add an expense item to a draft rendition",
+        "tags": [
+          "treasury"
+        ]
+      }
+    },
+    "/api/treasury/renditions/{id}/submit": {
+      "post": {
+        "operationId": "TreasuryController_submitRendition",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Submit a rendition for approval",
+        "tags": [
+          "treasury"
+        ]
+      }
+    },
+    "/api/treasury/renditions/{id}/return": {
+      "post": {
+        "operationId": "TreasuryController_returnRenditionBalance",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnCashRenditionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record returned cash to the rendition's cash box",
+        "tags": [
+          "treasury"
+        ]
+      }
+    },
+    "/api/treasury/renditions/{id}/approve": {
+      "post": {
+        "operationId": "TreasuryController_approveRendition",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Approve and post a rendition to the cash ledger",
+        "tags": [
+          "treasury"
+        ]
+      }
+    },
+    "/api/treasury/renditions/{id}/reject": {
+      "post": {
+        "operationId": "TreasuryController_rejectRendition",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseCashMovementDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reject a submitted rendition with a reason",
+        "tags": [
+          "treasury"
+        ]
+      }
+    },
+    "/api/treasury/movements/{id}/reverse": {
+      "post": {
+        "operationId": "TreasuryController_reverseMovement",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseCashMovementDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reverse a manual cash movement with a reason",
+        "tags": [
+          "treasury"
+        ]
+      }
+    },
     "/api/locations/addresses/person/{personId}": {
       "post": {
         "description": "Creates a new address and associates it with a specific person.",
@@ -13063,6 +13808,42 @@
             "example": true
           }
         }
+      },
+      "CreateCashBoxDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CreateCashMovementDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CloseCashBoxDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CreateCashTransferDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "ReverseCashMovementDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CreatePaymentOrderDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CreateCashRenditionDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CreateRenditionItemDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "ReturnCashRenditionDto": {
+        "type": "object",
+        "properties": {}
       },
       "CreateAddressDto": {
         "type": "object",
