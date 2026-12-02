@@ -66,3 +66,7 @@ dist/
 # Archivos de respaldo
 *.bak
 *.backup
+# Environment files
+.env
+.env.*
+!.env.example
