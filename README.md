@@ -1,6 +1,7 @@
 # SAE - Sistema de Administración de Empresas
 
-Aplicación web para la gestión de recursos, contactos y mantenimiento de Empresas.
+Aplicación web para la gestión de empresas, personas, empleados, equipos,
+mantenimiento y tesorería.
 
 ## Stack y puertos
 
@@ -18,6 +19,19 @@ espera MySQL en la red privada de Compose y aplica las migraciones versionadas c
 La baja laboral de un empleado se registra desde su perfil. El motivo, el último
 día laboral y el usuario que ejecutó la operación quedan asociados al legajo y a
 su historial; no se elimina ni se marca el legajo como borrado lógico.
+
+## Módulo de tesorería
+
+La ruta autenticada `/treasury` permite operar cajas de efectivo, registrar
+ingresos y egresos, gestionar pagos a empresas/empleados, transferencias,
+adelantos y rendiciones. ADMIN administra y aprueba las operaciones financieras;
+USER opera sólo las cajas asignadas y presenta rendiciones.
+
+Los ingresos, egresos y ajustes generan recibos PDF internos numerados, guardados
+con verificación de integridad y descargables desde el historial. No son
+comprobantes fiscales ni liquidaciones de sueldo; los comprobantes separados de
+transferencias quedan fuera de esta fase. El estado, las reglas y los pasos
+pendientes están en [PLAN-TESORERIA-CAJAS.md](./PLAN-TESORERIA-CAJAS.md).
 
 Para acceder desde otra máquina o en producción, `NEXT_PUBLIC_API_URL` debe usar
 una dirección del backend alcanzable desde el navegador (nunca `localhost` salvo

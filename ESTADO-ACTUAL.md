@@ -52,6 +52,9 @@ de desarrollo `3305`.
 - El frontend usa `NEXT_PUBLIC_API_URL=http://localhost:3305/api` en desarrollo.
 - Las fechas se almacenan como instantes UTC y se convierten a la zona local en la
   interfaz cuando corresponde, por ejemplo `America/Argentina/Buenos_Aires`.
+- Tesorería se opera desde `/treasury`; el backend conserva movimientos
+  contabilizados, sus reversas, conciliaciones y recibos PDF como parte del
+  historial financiero.
 
 ## Trabajo completado
 
@@ -73,24 +76,36 @@ de desarrollo `3305`.
 - Información del empleado, exportación del historial y días disponibles integrados en la vista de vacaciones.
 - Layout de legajo unificado, sin tarjetas contenedoras duplicadas y con títulos de formulario consistentes.
 - Baja laboral de empleados con motivo, fecha efectiva, usuario registrador e historial; conserva el legajo y no incluye recontratación.
+- Módulo de tesorería en `/treasury`: cajas y saldos calculados, movimientos de
+  ingreso/egreso, pagos a empresas/empleados, transferencias, adelantos,
+  rendiciones, devoluciones, reversas y cierres con arqueo.
+- Conciliación de adelantos con varias rendiciones, reservas para rendiciones
+  presentadas y prevención del doble descuento de caja.
+- Recibos PDF internos de ingresos, egresos y ajustes; copias inmutables con
+  SHA-256 en `cash_receipts` y descarga autorizada por caja. Los comprobantes PDF
+  separados para transferencias no están incluidos en esta fase.
 
 ## Verificaciones realizadas
 
 ### Backend
 
-- `npx tsc --noEmit -p tsconfig.json`: correcto.
+- `npm run build`: correcto.
 - `npm run lint:check`: correcto.
-- Los cambios recientes de filtros pasaron nuevamente typecheck y lint.
-- En la última ejecución local, E2E no pudo abrir puertos por `EACCES` del entorno Windows.
+- 21 pruebas focalizadas del servicio de tesorería y generación/descarga de PDF:
+  correctas.
+- `prisma validate` y `prisma migrate status`: correctos; la migración de recibos
+  está aplicada localmente y `migrate diff` no detecta diferencias.
+- OpenAPI regenerado con 190 rutas; tipos sincronizados en el frontend.
+- E2E no se volvió a ejecutar en esta entrega; una ejecución anterior no pudo
+  abrir puertos por `EACCES` del entorno Windows.
 - `/api/health`: responde `200` con MySQL local.
 - `/api/docs`: responde `200`.
 
 ### Frontend
 
 - `npm run typecheck`: correcto.
-- `npm run lint`: correcto, con advertencias no bloqueantes existentes.
-- La revisión reciente terminó con 0 errores de ESLint y advertencias existentes no bloqueantes.
-- El build local posterior no pudo limpiar archivos de `dist` por `EPERM`; debe confirmarse en CI o en un entorno sin bloqueos de archivos.
+- `npm run lint`: correcto, con advertencias preexistentes no bloqueantes.
+- `npm run build`: correcto.
 - Listados probados contra el backend local con datos reales.
 
 ### CI
@@ -103,8 +118,8 @@ El workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) ejecuta:
 - Exportación OpenAPI y verificación de artefactos generados.
 
 El primer fallo del contrato OpenAPI fue corregido estabilizando los ejemplos de
-fecha y sincronizando los artefactos. Falta confirmar el resultado del siguiente run
-en GitHub Actions después de todos los cambios recientes.
+fecha y sincronizando los artefactos. Falta confirmar un run de CI que incluya los
+cambios recientes de tesorería.
 
 ## Pendientes actuales
 
@@ -112,18 +127,14 @@ en GitHub Actions después de todos los cambios recientes.
 
 1. Rotar secretos de desarrollo que hayan sido compartidos y mantener secretos reales
    fuera de archivos versionados o capturas.
-2. Ejecutar y confirmar el CI posterior a la corrección del contrato OpenAPI.
+2. Ejecutar y confirmar el CI posterior a la implementación de tesorería y la
+   regeneración del contrato OpenAPI.
 3. Actualizar el remoto del frontend de `sae-fronted` a `sae-frontend`.
-4. Reconciliar de forma no destructiva las tablas de tesorería presentes en la base
-   local (`cash_boxes`, `cash_movements`, `cash_box_closures`, `cash_renditions`,
-   `cash_rendition_items` y `payment_orders`), cuya migración y modelos no están en
-   el esquema ni en el historial versionado actual. No resetear la base ni aplicar
-   una migración de creación antes de verificar su estado.
 
 ### Prioridad media
 
-1. Agregar tests unitarios reales en backend; actualmente la cobertura depende sobre
-   todo de E2E.
+1. Ampliar tests unitarios e integración para tesorería y otros dominios; esta fase
+   añade cobertura focalizada para conciliación y recibos, pero no una suite integral.
 2. Evaluar activar `strictNullChecks` en backend.
 3. Completar schemas de respuesta en OpenAPI; hoy el contrato documenta principalmente
    cuerpos de entrada.
@@ -132,6 +143,8 @@ en GitHub Actions después de todos los cambios recientes.
 5. Resolver la advertencia de DTO duplicado `CreateTirePositionDto` en Swagger.
 6. Revisar la vulnerabilidad crítica reportada por `npm audit` y confirmar su estado
    actual con una nueva auditoría.
+7. Incorporar una ayuda accesible desde `/treasury` que explique flujos, saldos y
+   permisos de ADMIN/USER; está planificada, aún no implementada.
 
 ### Prioridad baja
 
@@ -145,6 +158,7 @@ en GitHub Actions después de todos los cambios recientes.
 - `sae-backend/README.md`: instalación y operación del backend.
 - `sae-frontend/README.md`: instalación y operación del frontend.
 - `sae-frontend/docs/`: integración API, arquitectura, despliegue y troubleshooting.
+- `PLAN-TESORERIA-CAJAS.md`: alcance, reglas y progreso del módulo de tesorería.
 
 ## Commits recientes
 
@@ -164,3 +178,8 @@ en GitHub Actions después de todos los cambios recientes.
 - `9cd7f2f` - interfaz de baja de empleados.
 - `7517070` - unificación de vistas de vacaciones y documentos del empleado.
 - `36521b1` - alineación de la interfaz con la política de borrado histórico.
+
+### Tesorería
+
+- Backend: `c829ff7` - cajas, operaciones financieras y recibos PDF.
+- Frontend: `52d1c64` - espacio de trabajo de gestión de cajas.
