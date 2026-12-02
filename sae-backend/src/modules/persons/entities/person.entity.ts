@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { Person as PrismaPerson, Gender, MaritalStatus, PersonStatus } from "@prisma/client";
+import { Person as PrismaPerson, Gender, MaritalStatus, PersonStatus } from "../../../../generated/prisma/client";
 import { Contact } from "@modules/contacts/entities/contact.entity";
 
 export class Person implements Partial<PrismaPerson> {

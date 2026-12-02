@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { TireRecap as PrismaTireRecap } from "@prisma/client";
+import { TireRecap as PrismaTireRecap } from "../../../../generated/prisma/client";
 import { Tire } from "../entity/tire.entity";
 
 export class TireRecap implements Partial<PrismaTireRecap> {

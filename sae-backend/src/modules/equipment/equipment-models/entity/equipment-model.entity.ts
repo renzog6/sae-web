@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { EquipmentModel as PrismaEquipmentModel } from "@prisma/client";
+import { EquipmentModel as PrismaEquipmentModel } from "../../../../../generated/prisma/client";
 import { EquipmentType } from "../../equipment-types/entity/equipment-type.entity";
 import { Brand } from "@modules/catalogs/brands/entities/brand.entity";
 

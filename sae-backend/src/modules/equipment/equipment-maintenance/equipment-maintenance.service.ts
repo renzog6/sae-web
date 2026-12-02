@@ -3,7 +3,7 @@ import { PrismaService } from "@prisma/prisma.service";
 import { BaseService } from "@common/services/base.service";
 import { HistoryLogService } from "../../history/services/history-log.service";
 import { CreateEquipmentMaintenanceDto } from "./dto/create-equipment-maintenance.dto";
-import { MaintenanceType, HistoryType } from "@prisma/client";
+import { MaintenanceType, HistoryType } from "../../../../generated/prisma/client";
 import { EquipmentMaintenance } from "./entity/equipment-maintenance.entity";
 import { BaseQueryDto, BaseResponseDto } from "@common/dto";
 

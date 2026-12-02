@@ -2,7 +2,7 @@
 import { BaseQueryDto } from "@common/dto";
 import { IsEnum, IsOptional, IsInt, Min } from "class-validator";
 import { ApiPropertyOptional } from "@nestjs/swagger";
-import { EquipmentStatus } from "@prisma/client";
+import { EquipmentStatus } from "../../../../generated/prisma/client";
 import { Type } from "class-transformer";
 
 /**

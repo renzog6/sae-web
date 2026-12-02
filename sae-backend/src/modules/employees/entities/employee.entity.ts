@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { Employee as PrismaEmployee, EmployeeStatus } from "@prisma/client";
+import { Employee as PrismaEmployee, EmployeeStatus } from "../../../../generated/prisma/client";
 import { Person } from "@modules/persons/entities/person.entity";
 import { EmployeeCategory } from "../employee-categories/entities/employee-category.entity";
 import { EmployeePosition } from "../employee-positions/entities/employee-position.entity";

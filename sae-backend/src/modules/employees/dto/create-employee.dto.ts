@@ -9,7 +9,7 @@ import {
   IsString,
   MaxLength,
 } from "class-validator";
-import { EmployeeStatus } from "@prisma/client";
+import { EmployeeStatus } from "../../../../generated/prisma/client";
 
 export class CreateEmployeeDto {
   @ApiProperty({

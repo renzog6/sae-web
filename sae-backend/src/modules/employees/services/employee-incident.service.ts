@@ -6,7 +6,7 @@ import { HistoryLogService } from "../../history/services/history-log.service";
 import { CreateEmployeeIncidentDto } from "../dto/create-employee-incident.dto";
 import { UpdateEmployeeIncidentDto } from "../../history/dto/update-employee-incident.dto";
 import { EmployeeIncidentsQueryDto } from "../dto/employee-incidents-query.dto";
-import { EmployeeIncidentType, HistoryType } from "@prisma/client";
+import { EmployeeIncidentType, HistoryType } from "../../../../generated/prisma/client";
 import { EmployeeIncident } from "../entities/employee-incident.entity";
 
 @Injectable()

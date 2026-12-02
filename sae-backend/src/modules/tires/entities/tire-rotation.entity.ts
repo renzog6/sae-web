@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { TireRotation as PrismaTireRotation, TirePosition } from "@prisma/client";
+import { TireRotation as PrismaTireRotation, TirePosition } from "../../../../generated/prisma/client";
 import { Tire } from "../entity/tire.entity";
 
 export class TireRotation implements Partial<PrismaTireRotation> {

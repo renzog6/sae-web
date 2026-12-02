@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { Address as PrismaAddress } from "@prisma/client";
+import { Address as PrismaAddress } from "../../../../../generated/prisma/client";
 import { City } from "../../cities/entities/city.entity";
 import { Company } from "../../../companies/entities/company.entity";
 import { Person } from "../../../persons/entities/person.entity";

@@ -7,7 +7,7 @@ import {
   IsDate,
   IsBoolean,
 } from "class-validator";
-import { MaintenanceType } from "@prisma/client";
+import { MaintenanceType } from "../../../../../generated/prisma/client";
 import { Type } from "class-transformer";
 
 export class CreateEquipmentMaintenanceDto {

@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { TireModel as PrismaTireModel } from "@prisma/client";
+import { TireModel as PrismaTireModel } from "../../../../../generated/prisma/client";
 import { Brand } from "@modules/catalogs/brands/entities/brand.entity";
 import { TireSize } from "../../tire-sizes/entity/tire-size.entity";
 

@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { BusinessSubCategory as PrismaBusinessSubCategory } from "@prisma/client";
+import { BusinessSubCategory as PrismaBusinessSubCategory } from "../../../../../generated/prisma/client";
 
 export class BusinessSubCategory implements Partial<PrismaBusinessSubCategory> {
     @ApiProperty()

@@ -1,6 +1,6 @@
 import { ApiProperty } from "@nestjs/swagger";
 import { IsInt, IsOptional, IsString, IsEnum, IsDate } from "class-validator";
-import { TireStatus } from "@prisma/client";
+import { TireStatus } from "../../../../../generated/prisma/client";
 import { Type } from "class-transformer";
 
 export class UnmountTireDto {

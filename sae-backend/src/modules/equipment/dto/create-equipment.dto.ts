@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from "@nestjs/swagger";
 import { IsEnum, IsNumber, IsOptional, IsString } from "class-validator";
-import { EquipmentStatus, FuelType } from "@prisma/client";
+import { EquipmentStatus, FuelType } from "../../../../generated/prisma/client";
 
 export class CreateEquipmentDto {
   @ApiPropertyOptional({ description: "Internal equipment code" })

@@ -9,7 +9,7 @@ import { PDFDocument } from "pdf-lib";
 import * as fs from "fs";
 import * as path from "path";
 import { HistoryLogService } from "../../history/services/history-log.service";
-import { HistoryType, SeverityLevel, EmployeeVacation } from "@prisma/client";
+import { HistoryType, SeverityLevel, EmployeeVacation } from "../../../../generated/prisma/client";
 
 @Injectable()
 export class EmployeeVacationsService extends BaseService<EmployeeVacation> {

@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { EquipmentMaintenance as PrismaEquipmentMaintenance, MaintenanceType } from "@prisma/client";
+import { EquipmentMaintenance as PrismaEquipmentMaintenance, MaintenanceType } from "../../../../../generated/prisma/client";
 import { Equipment } from "../../entities/equipment.entity";
 
 export class EquipmentMaintenance implements Partial<PrismaEquipmentMaintenance> {

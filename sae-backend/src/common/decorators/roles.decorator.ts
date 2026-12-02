@@ -1,6 +1,6 @@
 // filepath: sae-backend/src/common/decorators/roles.decorator.ts
 import { SetMetadata } from "@nestjs/common";
-import { Role } from "@prisma/client";
+import { Role } from "../../../generated/prisma/client";
 
 /**
  * Única fuente de verdad de los roles: el enum de Prisma.

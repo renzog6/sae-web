@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { Inspection as PrismaInspection } from "@prisma/client";
+import { Inspection as PrismaInspection } from "../../../../generated/prisma/client";
 import { Equipment } from "@modules/equipment/entities/equipment.entity";
 import { Employee } from "@modules/employees/entities/employee.entity";
 

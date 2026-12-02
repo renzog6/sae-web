@@ -5,7 +5,8 @@ import {
   OnModuleDestroy,
   Logger,
 } from "@nestjs/common";
-import { PrismaClient } from "@prisma/client";
+import { PrismaMariaDb } from "@prisma/adapter-mariadb";
+import { PrismaClient } from "../../generated/prisma/client";
 
 @Injectable()
 export class PrismaService
@@ -15,7 +16,17 @@ export class PrismaService
   private readonly logger = new Logger(PrismaService.name);
 
   constructor() {
+    const databaseUrl = new URL(process.env.DATABASE_URL!);
+    const adapter = new PrismaMariaDb({
+      host: databaseUrl.hostname,
+      port: Number(databaseUrl.port || 3306),
+      user: decodeURIComponent(databaseUrl.username),
+      password: decodeURIComponent(databaseUrl.password),
+      database: decodeURIComponent(databaseUrl.pathname.slice(1)),
+    });
+
     super({
+      adapter,
       log: [
         { emit: "event", level: "query" },
         { emit: "stdout", level: "info" },

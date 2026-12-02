@@ -9,7 +9,7 @@ import { BaseService } from "@common/services/base.service";
 import { BaseResponseDto } from "@common/dto";
 import { CreateEquipmentTransactionDto } from "./dto/create-equipment-transaction.dto";
 import { EquipmentTransactionQueryDto } from "./dto/equipment-transaction-query.dto";
-import { EquipmentTransactionType, Currency } from "@prisma/client";
+import { EquipmentTransactionType, Currency } from "../../../../generated/prisma/client";
 import { EquipmentTransaction } from "./entity/equipment-transaction.entity";
 
 @Injectable()

@@ -9,7 +9,7 @@ import {
   IsEmail,
   Matches,
 } from "class-validator";
-import { ContactType } from "@prisma/client";
+import { ContactType } from "../../../../generated/prisma/client";
 import { Type } from "class-transformer";
 
 export class CreateContactDto {

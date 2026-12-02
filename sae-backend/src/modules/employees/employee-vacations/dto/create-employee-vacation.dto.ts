@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { IsEnum, IsInt, IsOptional, IsString, Min, IsDate } from "class-validator";
-import { VacationType } from "@prisma/client";
+import { VacationType } from "../../../../../generated/prisma/client";
 import { Type } from "class-transformer";
 
 export class CreateEmployeeVacationDto {

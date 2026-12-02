@@ -6,7 +6,7 @@ import {
   HttpException,
 } from "@nestjs/common";
 import { BaseExceptionFilter } from "@nestjs/core";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../../../generated/prisma/client";
 import { Response } from "express";
 
 @Catch()

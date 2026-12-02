@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { EmployeePosition as PrismaEmployeePosition } from "@prisma/client";
+import { EmployeePosition as PrismaEmployeePosition } from "../../../../../generated/prisma/client";
 
 export class EmployeePosition implements Partial<PrismaEmployeePosition> {
     @ApiProperty()

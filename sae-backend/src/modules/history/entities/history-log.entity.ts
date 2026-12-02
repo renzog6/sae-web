@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { HistoryLog as PrismaHistoryLog, HistoryType, SeverityLevel } from "@prisma/client";
+import { HistoryLog as PrismaHistoryLog, HistoryType, SeverityLevel } from "../../../../generated/prisma/client";
 import { Employee } from "@modules/employees/entities/employee.entity";
 import { Company } from "@modules/companies/entities/company.entity";
 import { Equipment } from "@modules/equipment/entities/equipment.entity";

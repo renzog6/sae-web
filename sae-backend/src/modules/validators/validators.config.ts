@@ -1,5 +1,5 @@
 // filepath: sae-backend/src/modules/validators/validators.config.ts
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../../../generated/prisma/client";
 
 export const UNIQUE_VALIDATORS: Partial<
   Record<Prisma.ModelName, readonly string[]>

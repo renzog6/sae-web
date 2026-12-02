@@ -3,7 +3,7 @@ import {
   Equipment as PrismaEquipment,
   EquipmentStatus,
   FuelType,
-} from "@prisma/client";
+} from "../../../../generated/prisma/client";
 import { Company } from "@modules/companies/entities/company.entity";
 import { EquipmentCategory } from "../equipment-categories/entity/equipment-category.entity";
 import { EquipmentType } from "../equipment-types/entity/equipment-type.entity";
