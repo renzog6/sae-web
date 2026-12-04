@@ -1,96 +1,99 @@
 ﻿//filepath: sae-frontend/app/tires/assignments/TireAssignmentsContainer.tsx
 "use client";
 
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { CircleDot, ListTree, Ruler, Settings2, Truck } from "lucide-react";
 
-import type { Equipment } from "@/lib/types/domain/equipment";
 import type { TirePositionConfig } from "@/lib/types/domain/tire";
 import type { EquipmentAxle } from "@/lib/types/domain/equipment";
 
-import { useEquipments, useEquipmentAxles } from "@/lib/hooks/useEquipments";
+import { useEquipmentAxles } from "@/lib/hooks/useEquipments";
 import { useTirePositions, useTireAssignments } from "@/lib/hooks/useTires";
+import {
+  EQUIPMENT_TIRE_SUMMARY_KEY,
+  useEquipmentTireSummary,
+} from "@/lib/hooks/useAxleTireSizes";
 
 import { TireActionsPanel } from "@/components/tire/tire-actions-panel";
+import { EquipmentFleetSidebar } from "@/components/tire/equipment-fleet-sidebar";
 import {
   ChassisAxleDiagram,
   chassisFromEquipment,
   type ChassisSlot,
   type ChassisSlotState,
 } from "@/components/tire/chassis-axle-diagram";
-import { EquipmentInfoCard } from "@/components/equipment/equipment-info-card";
-import { EquipmentSelectorDialog } from "@/components/equipment/equipment-selector-dialog";
 import { Button } from "@/components/ui/button";
-import { Search } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
+
+const COLLAPSED_KEY = "sae.tireAssignments.sidebarCollapsed";
+
+function asList<T>(data: unknown): T[] {
+  if (!data) return [];
+  return Array.isArray(data) ? data : ((data as any).data ?? []);
+}
 
 export function TireAssignmentsContainer() {
-  // UI state
-  // Preselección desde ?equipmentId= (p. ej. viniendo del configurador de ejes)
+  const queryClient = useQueryClient();
+
+  // Preselección desde ?equipmentId= (enlace compartido o configurador de ejes)
   const searchParams = useSearchParams();
-  const initialEquipmentId = Number(searchParams?.get("equipmentId")) || null;
   const [selectedEquipmentId, setSelectedEquipmentId] = useState<number | null>(
-    initialEquipmentId
+    () => Number(searchParams?.get("equipmentId")) || null
   );
   const [selectedPosition, setSelectedPosition] =
     useState<TirePositionConfig | null>(null);
-  const [searchTerm, setSearchTerm] = useState("");
 
-  // Data fetching (hooks existentes)
-  const { useGetAll: useEquipmentList } = useEquipments();
+  // Columna lateral: preferencia de ocultarla guardada en el navegador
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    setCollapsed(localStorage.getItem(COLLAPSED_KEY) === "1");
+  }, []);
+  const onCollapsedChange = useCallback((value: boolean) => {
+    setCollapsed(value);
+    localStorage.setItem(COLLAPSED_KEY, value ? "1" : "0");
+  }, []);
+
+  const [includeWithoutAxles, setIncludeWithoutAxles] = useState(false);
   const {
-    data: equipmentsData,
-    isLoading: isLoadingEquipments,
-    isError: isErrorEquipments,
-  } = useEquipmentList({
-    page: 1,
-    limit: 0, // 0 = todos (el selector filtra localmente)
-    status: "ACTIVE",
-  });
+    data: fleet = [],
+    isLoading: isLoadingFleet,
+    isError: isErrorFleet,
+  } = useEquipmentTireSummary(includeWithoutAxles);
 
-  // Normalizamos el payload para manejar ambos shapes (array o {data:[]})
-  const equipments: Equipment[] = useMemo(() => {
-    if (!equipmentsData) return [];
-    return Array.isArray(equipmentsData)
-      ? equipmentsData
-      : (equipmentsData as any).data ?? [];
-  }, [equipmentsData]);
-
+  // Datos del equipo elegido
   const { useGetAll: useGetAxles } = useEquipmentAxles();
   const { data: axlesData, isLoading: isLoadingAxles } = useGetAxles(
     selectedEquipmentId ? { equipmentId: selectedEquipmentId } : {}
   );
-
-  const axles: EquipmentAxle[] = useMemo(() => {
-    if (!axlesData) return [];
-    return Array.isArray(axlesData) ? axlesData : (axlesData as any).data ?? [];
-  }, [axlesData]);
+  const axles = useMemo(
+    () =>
+      selectedEquipmentId
+        ? [...asList<EquipmentAxle>(axlesData)].sort((a, b) => a.order - b.order)
+        : [],
+    [axlesData, selectedEquipmentId]
+  );
 
   const { useGetByEquipment } = useTirePositions();
   const { data: positionsData, isLoading: isLoadingPositions } =
     useGetByEquipment(selectedEquipmentId || 0);
+  const positions = useMemo(
+    () => asList<TirePositionConfig>(positionsData),
+    [positionsData]
+  );
 
-  const positions: TirePositionConfig[] = useMemo(() => {
-    if (!positionsData) return [];
-    return Array.isArray(positionsData)
-      ? positionsData
-      : (positionsData as any).data ?? [];
-  }, [positionsData]);
-
-  // Fetch current assignments for the selected equipment (only when equipment is selected)
   const { useGetOpenByEquipment } = useTireAssignments();
   const {
     data: assignmentsData,
     isLoading: isLoadingAssignments,
     refetch: refetchAssignments,
   } = useGetOpenByEquipment(selectedEquipmentId || 0);
-
-  const assignments = useMemo(() => {
-    if (!assignmentsData) return [];
-    return Array.isArray(assignmentsData)
-      ? assignmentsData
-      : (assignmentsData as any).data ?? [];
-  }, [assignmentsData]);
+  const assignments = useMemo(
+    () => asList<any>(assignmentsData),
+    [assignmentsData]
+  );
 
   const chassisAxles = useMemo(
     () => chassisFromEquipment(axles, positions),
@@ -127,111 +130,178 @@ export function TireAssignmentsContainer() {
     [assignmentByPosition]
   );
 
-  // selectedEquipment memoizado para evitar find en cada render
   const selectedEquipment = useMemo(
-    () => equipments.find((e) => e.id === selectedEquipmentId) ?? null,
-    [equipments, selectedEquipmentId]
+    () => fleet.find((e) => e.id === selectedEquipmentId) ?? null,
+    [fleet, selectedEquipmentId]
   );
 
-  // Callbacks
-  const onSelectEquipment = useCallback((id: number | null) => {
+  const onSelectEquipment = useCallback((id: number) => {
     setSelectedEquipmentId(id);
-    setSelectedPosition(null); // reset position when equipment changes
-  }, []);
-
-  const onSelectPosition = useCallback((pos: TirePositionConfig | null) => {
-    setSelectedPosition(pos);
+    setSelectedPosition(null);
+    // URL compartible sin recargar la página ni llenar el historial
+    const url = new URL(window.location.href);
+    url.searchParams.set("equipmentId", String(id));
+    window.history.replaceState(null, "", url);
   }, []);
 
   const onRefreshDiagram = useCallback(() => {
     refetchAssignments();
-  }, [refetchAssignments]);
+    queryClient.invalidateQueries({ queryKey: EQUIPMENT_TIRE_SUMMARY_KEY });
+  }, [refetchAssignments, queryClient]);
 
-  // Loading UX: skeletons / empty states
-  if (isLoadingEquipments) {
-    return (
-      <div className="w-full p-6 mx-auto max-w-7xl">
-        <div className="space-y-4">
-          <Skeleton className="w-1/3 h-12" />
-          <Skeleton className="w-full h-80" />
-        </div>
-      </div>
-    );
-  }
-
-  if (isErrorEquipments) {
-    return (
-      <div className="w-full p-6 mx-auto max-w-7xl">
-        <div className="p-4 text-red-700 rounded-md bg-destructive/10">
-          Error cargando equipos. Reintenta o contacta al administrador.
-        </div>
-      </div>
-    );
-  }
+  const isLoadingDetail =
+    isLoadingAxles || isLoadingPositions || isLoadingAssignments;
+  const mounted = assignments.length;
+  const totalPositions = positions.length;
+  const missingSizes = axles.filter((a) => a.tireSizeId == null).length;
 
   return (
-    <div className="w-full p-6 mx-auto space-y-6 max-w-7xl">
-      {/* Main layout */}
-      {selectedEquipment ? (
-        <div className="grid grid-cols-12 gap-6">
-          <div className="col-span-3">
-            <EquipmentInfoCard
-              selectedEquipment={selectedEquipment}
-              axles={axles}
-              positions={positions}
-              equipments={equipments}
-              selectedEquipmentId={selectedEquipmentId}
-              setSelectedEquipmentId={onSelectEquipment}
-              searchTerm={searchTerm}
-              setSearchTerm={setSearchTerm}
-            />
-          </div>
+    <div className="flex flex-col gap-4 md:flex-row md:items-start">
+      <EquipmentFleetSidebar
+        items={fleet}
+        isLoading={isLoadingFleet}
+        isError={isErrorFleet}
+        selectedId={selectedEquipmentId}
+        onSelect={onSelectEquipment}
+        includeWithoutAxles={includeWithoutAxles}
+        onIncludeWithoutAxlesChange={setIncludeWithoutAxles}
+        collapsed={collapsed}
+        onCollapsedChange={onCollapsedChange}
+      />
 
-          <div className="col-span-6">
-            <ChassisAxleDiagram
-              axles={chassisAxles}
-              mode="operational"
-              selectedSlotId={selectedPosition?.id ?? null}
-              onSelectSlot={(id) =>
-                onSelectPosition(
-                  positions.find((p) => p.id === Number(id)) ?? null
-                )
-              }
-              getSlotState={getSlotState}
-              isLoading={
-                isLoadingAxles || isLoadingPositions || isLoadingAssignments
-              }
-              emptyMessage="No hay ejes configurados para este equipo"
-            />
+      <section className="min-w-0 flex-1 space-y-4">
+        {!selectedEquipmentId ? (
+          <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-6 py-16 text-center text-muted-foreground">
+            <Truck className="h-8 w-8 opacity-40" />
+            <p className="font-medium text-foreground">Elegí un equipo</p>
+            <p className="max-w-sm text-sm">
+              Seleccioná un equipo de la lista para ver su chasis y montar,
+              rotar o desmontar neumáticos. Con ↑/↓ recorrés la lista.
+            </p>
           </div>
+        ) : (
+          <>
+            {/* Encabezado del equipo */}
+            <div className="rounded-lg border bg-card p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="flex flex-wrap items-baseline gap-x-2 text-xl font-semibold">
+                    {selectedEquipment?.name ?? `Equipo ${selectedEquipmentId}`}
+                    {selectedEquipment?.licensePlate && (
+                      <span className="font-mono text-sm font-normal text-muted-foreground">
+                        {selectedEquipment.licensePlate}
+                      </span>
+                    )}
+                  </h2>
+                  {selectedEquipment && (
+                    <p className="text-sm text-muted-foreground">
+                      {[
+                        selectedEquipment.type?.name,
+                        [
+                          selectedEquipment.model?.brand?.name,
+                          selectedEquipment.model?.name,
+                        ]
+                          .filter(Boolean)
+                          .join(" "),
+                        selectedEquipment.year,
+                        selectedEquipment.internalCode &&
+                          `Cód. ${selectedEquipment.internalCode}`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button asChild variant="outline" size="sm">
+                    <Link
+                      href={`/equipments/${selectedEquipmentId}/axle-configurator`}
+                    >
+                      <Settings2 className="mr-1.5 h-3.5 w-3.5" />
+                      Configurar ejes
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" size="sm">
+                    <Link href={`/equipments/${selectedEquipmentId}/tires`}>
+                      <ListTree className="mr-1.5 h-3.5 w-3.5" />
+                      Ver neumáticos
+                    </Link>
+                  </Button>
+                </div>
+              </div>
 
-          <div className="col-span-3">
-            <TireActionsPanel
-              selectedPosition={selectedPosition}
-              selectedEquipment={selectedEquipment}
-              onRefreshDiagram={onRefreshDiagram}
-            />
-          </div>
-        </div>
-      ) : (
-        <div className="py-12 text-center border rounded-md text-muted-foreground">
-          <p className="mb-4">
-            Selecciona un equipo para visualizar su configuración de ejes
-          </p>
-          <EquipmentSelectorDialog
-            equipments={equipments}
-            selectedEquipmentId={selectedEquipmentId}
-            setSelectedEquipmentId={onSelectEquipment}
-            searchTerm={searchTerm}
-            setSearchTerm={setSearchTerm}
-          >
-            <Button variant="outline">
-              <Search className="w-4 h-4 mr-2" />
-              Seleccionar Equipo
-            </Button>
-          </EquipmentSelectorDialog>
-        </div>
-      )}
+              {!isLoadingDetail && axles.length > 0 && (
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-3 text-sm">
+                  <span className="flex items-center gap-1.5">
+                    <CircleDot className="h-4 w-4 text-muted-foreground" />
+                    <span className="tabular-nums">
+                      <strong>{mounted}</strong>/{totalPositions}
+                    </span>
+                    <span className="text-muted-foreground">
+                      {mounted >= totalPositions
+                        ? "posiciones completas"
+                        : `· ${totalPositions - mounted} libre(s)`}
+                    </span>
+                  </span>
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <Ruler
+                      className={cn(
+                        "h-4 w-4",
+                        missingSizes ? "text-amber-600" : "text-muted-foreground"
+                      )}
+                    />
+                    {axles.map((a) => (
+                      <span
+                        key={a.id}
+                        className={cn(
+                          "rounded border px-1.5 py-0.5 text-xs",
+                          a.tireSize
+                            ? "font-mono"
+                            : "border-amber-300 bg-amber-50 text-amber-800"
+                        )}
+                        title={
+                          a.tireSize
+                            ? `Eje ${a.order}: ${a.tireSize.mainCode}`
+                            : `Eje ${a.order} sin medida: se ofrece todo el stock`
+                        }
+                      >
+                        E{a.order} {a.tireSize?.mainCode ?? "sin medida"}
+                      </span>
+                    ))}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Chasis y acciones */}
+            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+              <ChassisAxleDiagram
+                axles={chassisAxles}
+                mode="operational"
+                selectedSlotId={selectedPosition?.id ?? null}
+                onSelectSlot={(id) =>
+                  setSelectedPosition(
+                    positions.find((p) => p.id === Number(id)) ?? null
+                  )
+                }
+                getSlotState={getSlotState}
+                isLoading={isLoadingDetail}
+                emptyMessage="Este equipo no tiene ejes configurados. Usá «Configurar ejes» para definirlos."
+              />
+              <TireActionsPanel
+                selectedPosition={selectedPosition}
+                selectedEquipment={
+                  selectedEquipment ?? {
+                    id: selectedEquipmentId,
+                    name: `Equipo ${selectedEquipmentId}`,
+                  }
+                }
+                onRefreshDiagram={onRefreshDiagram}
+              />
+            </div>
+          </>
+        )}
+      </section>
     </div>
   );
 }

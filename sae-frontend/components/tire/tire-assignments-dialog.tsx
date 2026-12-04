@@ -34,8 +34,8 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Loader2, Truck, MapPin, Search } from "lucide-react";
 import { useToast } from "@/components/ui/toaster";
-import { useQueryClient } from "@tanstack/react-query";
-import { useTires } from "@/lib/hooks/useTires";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { TiresService } from "@/lib/api/tires/tires.service";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { TireAssignmentsService } from "@/lib/api/tires";
@@ -50,7 +50,7 @@ interface TireAssignmentsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   selectedPosition: TirePositionConfig | null;
-  selectedEquipment: Equipment | null;
+  selectedEquipment: Pick<Equipment, "id" | "name"> | null;
 }
 
 export function TireAssignmentsDialog({
@@ -73,10 +73,18 @@ export function TireAssignmentsDialog({
   const filterBySize = !!requiredSize && !showAllSizes;
 
   // Stock disponible, filtrado en el backend por la medida del eje
-  const { data: tiresData, isLoading: tiresLoading } = useTires({
+  // Se consulta al abrir y sin caché: otro usuario puede haber montado o
+  // cargado neumáticos mientras la pantalla estaba abierta.
+  const tiresQuery = {
     status: "IN_STOCK",
     limit: 0,
     ...(filterBySize ? { sizeId: requiredSize!.id } : {}),
+  } as const;
+  const { data: tiresData, isLoading: tiresLoading } = useQuery({
+    queryKey: ["tires", "list", tiresQuery],
+    queryFn: () => TiresService.getAll(tiresQuery),
+    enabled: open,
+    staleTime: 0,
   });
 
   // Form

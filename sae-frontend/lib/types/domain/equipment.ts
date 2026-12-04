@@ -49,6 +49,23 @@ export interface CopyAxleTireSizesResult {
   skipped: Array<{ order: number; reason: string }>;
 }
 
+/** Resumen por equipo para la pantalla de asignaciones (GET /equipment-axles/summary/equipment) */
+export interface EquipmentTireSummary {
+  id: number;
+  name: string | null;
+  internalCode: string | null;
+  licensePlate: string | null;
+  year: number | null;
+  type: { id: number; name: string } | null;
+  model: { id: number; name: string; brand: { name: string } | null } | null;
+  axleCount: number;
+  positionCount: number;
+  /** Ejes sin medida de neumático definida */
+  axlesWithoutSize: number;
+  /** Neumáticos montados (asignaciones abiertas) */
+  mountedCount: number;
+}
+
 // ===== Equipment Axle =====
 export interface EquipmentAxle {
   id: number;

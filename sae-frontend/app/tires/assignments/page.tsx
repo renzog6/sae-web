@@ -6,13 +6,13 @@ import { TireAssignmentsContainer } from "./TireAssignmentsContainer";
 
 export default function TireAssignmentsPage() {
   return (
-    <div className="container p-6 mx-auto space-y-6">
+    <div className="w-full space-y-4 p-4 md:p-6">
       <header>
-        <h1 className="text-3xl font-bold tracking-tight">
-          Asignaciones de Neumáticos
+        <h1 className="text-2xl font-bold tracking-tight">
+          Asignaciones de neumáticos
         </h1>
-        <p className="text-muted-foreground">
-          Gestiona la asignación y rotación de neumáticos en tus equipos
+        <p className="text-sm text-muted-foreground">
+          Montá, rotá y desmontá neumáticos equipo por equipo.
         </p>
       </header>
 

@@ -65,8 +65,10 @@ SAE Frontend is a Next.js 16 App Router application using TypeScript 5.x, Tailwi
 - **🏷️ Catalogs**: Brands, units, equipment, categories, and types
 - **🛞 Tires**: Specialized lifecycle management with assignments, rotations, recaps, and inspections.
   `/tires/assignments` shows the equipment as a top-down chassis diagram (serial,
-  size, and km under each wheel) and accepts `?equipmentId=` to preselect an
-  equipment. Mounting warns, without blocking, when the two tires of a dual pair
+  size, and km under each wheel). A collapsible fleet sidebar lists equipment
+  with axles, with search, type and status filters (free positions, complete,
+  missing sizes), an occupancy bar per equipment, and ↑/↓ navigation. The
+  selected equipment is kept in `?equipmentId=`. Mounting warns, without blocking, when the two tires of a dual pair
   have different sizes; rotations close the current assignment and open a new one
   at the target position, in the same or another equipment.
 - **🚛 Axle Templates**: `/equipments/axle-templates` manages reusable axle

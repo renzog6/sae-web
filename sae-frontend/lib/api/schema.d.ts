@@ -838,6 +838,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/equipment-axles/summary/equipment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fleet tire summary
+         * @description Active equipment with axle/position counts, mounted tires and axles without tire size. Only equipment with axles unless includeWithoutAxles=true.
+         */
+        get: operations["EquipmentAxlesController_equipmentTireSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/equipment-axles/equipment/{equipmentId}/tire-sizes": {
         parameters: {
             query?: never;
@@ -7944,6 +7964,25 @@ export interface operations {
             };
             /** @description Item not found with the specified ID */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EquipmentAxlesController_equipmentTireSummary: {
+        parameters: {
+            query?: {
+                includeWithoutAxles?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

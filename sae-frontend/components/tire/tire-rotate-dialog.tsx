@@ -34,7 +34,7 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   selectedPosition: TirePositionConfig | null;
-  selectedEquipment: Equipment | null;
+  selectedEquipment: Pick<Equipment, "id" | "name"> | null;
   assignedTire: any;
   assignmentId: number | null;
   onRotationSuccess?: () => void;

@@ -15,6 +15,7 @@ export function invalidateEquipmentAxleQueries(
   equipmentId?: number
 ) {
   qc.invalidateQueries({ queryKey: ["equipmentAxles"] });
+  qc.invalidateQueries({ queryKey: ["equipmentTireSummary"] });
   qc.invalidateQueries({
     queryKey: equipmentId
       ? ["tirePositions", "byEquipment", equipmentId]

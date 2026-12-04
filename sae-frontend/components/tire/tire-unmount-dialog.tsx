@@ -48,7 +48,7 @@ interface TireUnmountDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   selectedPosition: TirePositionConfig | null;
-  selectedEquipment: Equipment | null;
+  selectedEquipment: Pick<Equipment, "id" | "name"> | null;
   assignedTire: any; // Should be fetched from API
   assignmentId: number | null;
 }

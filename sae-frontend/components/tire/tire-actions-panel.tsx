@@ -17,7 +17,7 @@ import type { Equipment } from "@/lib/types/domain/equipment";
 
 interface Props {
   selectedPosition: TirePositionConfig | null;
-  selectedEquipment: Equipment | null;
+  selectedEquipment: Pick<Equipment, "id" | "name"> | null;
   onRefreshDiagram?: () => void;
 }
 

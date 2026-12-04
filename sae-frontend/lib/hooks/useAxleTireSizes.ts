@@ -3,7 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { EquipmentAxlesService } from "@/lib/api/equipments/equipment-axles.service";
 import { TireSizesService } from "@/lib/api/tires/tire-sizes.service";
 import { invalidateEquipmentAxleQueries } from "@/lib/hooks/useAxleTemplates";
-import type { SetAxleTireSizesDto } from "@/lib/types/domain/equipment";
+import type {
+  EquipmentTireSummary,
+  SetAxleTireSizesDto,
+} from "@/lib/types/domain/equipment";
 import type { TireSize } from "@/lib/types/domain/tire";
 
 /** Todas las medidas de neumático, ordenadas por código, para selectores. */
@@ -36,5 +39,18 @@ export function useCopyAxleTireSizes(equipmentId: number) {
     mutationFn: (sourceEquipmentId: number) =>
       EquipmentAxlesService.copyTireSizesFrom(equipmentId, sourceEquipmentId),
     onSuccess: () => invalidateEquipmentAxleQueries(qc, equipmentId),
+  });
+}
+
+/** Clave base del resumen de flota (invalidar tras montar/desmontar/rotar). */
+export const EQUIPMENT_TIRE_SUMMARY_KEY = ["equipmentTireSummary"] as const;
+
+/** Equipos con ejes: ocupación de posiciones y ejes sin medida. */
+export function useEquipmentTireSummary(includeWithoutAxles = false) {
+  return useQuery<EquipmentTireSummary[]>({
+    queryKey: [...EQUIPMENT_TIRE_SUMMARY_KEY, { includeWithoutAxles }],
+    queryFn: () => EquipmentAxlesService.getTireSummary(includeWithoutAxles),
+    staleTime: 30 * 1000,
+    placeholderData: (prev) => prev,
   });
 }

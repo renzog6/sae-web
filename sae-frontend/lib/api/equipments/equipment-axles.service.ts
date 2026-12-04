@@ -11,6 +11,7 @@ import {
   CreateAxleWithPositionsDto,
   SetAxleTireSizesDto,
   CopyAxleTireSizesResult,
+  EquipmentTireSummary,
 } from "@/lib/types/domain/equipment";
 
 import { BaseQueryParams, PaginatedResponse } from "@/lib/types/core/api";
@@ -71,6 +72,25 @@ class EquipmentAxlesServiceClass extends BaseApiService<
       this.constructor.name,
       "getPositionsByEquipment",
       { equipmentId }
+    );
+  }
+
+  /** GET /summary/equipment — equipos con ejes, ocupación y medidas */
+  async getTireSummary(
+    includeWithoutAxles = false
+  ): Promise<EquipmentTireSummary[]> {
+    return ApiErrorHandler.handleApiCall(
+      async () => {
+        const res = await ApiClient.get<{ data: EquipmentTireSummary[] }>(
+          `${this.basePath}/summary/equipment${
+            includeWithoutAxles ? "?includeWithoutAxles=true" : ""
+          }`
+        );
+        return res.data;
+      },
+      this.constructor.name,
+      "getTireSummary",
+      { includeWithoutAxles }
     );
   }
 
