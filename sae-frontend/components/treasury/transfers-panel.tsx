@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { ArrowLeftRight, RotateCcw } from "lucide-react";
+import { ArrowLeftRight, Plus, RotateCcw } from "lucide-react";
+import { FormDialogShell, ReverseDialog } from "./cash-box-dialogs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TreasuryService, type CreateCashTransferDto } from "@/lib/api/treasury/treasury.service";
@@ -36,6 +37,7 @@ export function TransfersPanel() {
   const [reversingTransferId, setReversingTransferId] = useState<number | null>(
     null,
   );
+  const [creating, setCreating] = useState(false);
   const [sourceBoxId, setSourceBoxId] = useState(0);
   const [destinationBoxId, setDestinationBoxId] = useState(0);
   const createTransfer = useTreasuryAction<CreateCashTransferDto, CashTransfer>(
@@ -87,35 +89,19 @@ export function TransfersPanel() {
       {
         onSuccess: () => {
           form.reset();
+          setCreating(false);
         },
       },
     );
   };
 
-  function submitReverse(
-    event: FormEvent<HTMLFormElement>,
-    transferId: number,
-  ) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const reason = new FormData(form).get("reason")?.toString().trim();
-    if (!reason) return;
-    reverseTransfer.mutate(
-      { id: transferId, reason },
-      {
-        onSuccess: () => {
-          setReversingTransferId(null);
-          form.reset();
-        },
-      },
-    );
-  }
-
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-      <PanelCard
+    <>
+      <FormDialogShell
+        open={creating}
+        onOpenChange={setCreating}
         title="Nueva transferencia"
-        description="El movimiento de salida y el de entrada se registran juntos."
+        description="El movimiento de salida y el de entrada se registran juntos. No es un gasto: el dinero sigue en la empresa."
       >
         {boxesError && <QueryErrorState error={boxesErrorDetail} />}
         {boxesLoading ? (
@@ -193,11 +179,17 @@ export function TransfersPanel() {
             </SubmitButton>
           </form>
         )}
-      </PanelCard>
+      </FormDialogShell>
 
       <PanelCard
-        title="Transferencias recientes"
+        title="Transferencias entre cajas"
         description="Las reversas conservan el registro original y requieren motivo."
+        actions={
+          <Button size="sm" onClick={() => setCreating(true)}>
+            <Plus className="mr-1.5 size-4" />
+            Nueva transferencia
+          </Button>
+        }
       >
         {transfersError ? (
           <QueryErrorState error={transfersErrorDetail} />
@@ -235,46 +227,16 @@ export function TransfersPanel() {
                         {transfer.reversalOf ? "Reversa" : "Reversada"}
                       </span>
                     ) : (
-                      <div className="flex flex-col items-start gap-1">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() =>
-                            setReversingTransferId(
-                              reversingTransferId === transfer.id
-                                ? null
-                                : transfer.id,
-                            )
-                          }
-                        >
-                          <RotateCcw className="mr-1 size-3.5" />
-                          Reversar
-                        </Button>
-                        {reversingTransferId === transfer.id && (
-                          <form
-                            className="flex w-64 gap-1"
-                            onSubmit={(event) =>
-                              submitReverse(event, transfer.id)
-                            }
-                          >
-                            <Input
-                              name="reason"
-                              placeholder="Motivo obligatorio"
-                              maxLength={191}
-                              required
-                            />
-                            <Button
-                              type="submit"
-                              size="sm"
-                              variant="destructive"
-                              disabled={reverseTransfer.isPending}
-                            >
-                              Confirmar
-                            </Button>
-                          </form>
-                        )}
-                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="text-muted-foreground"
+                        onClick={() => setReversingTransferId(transfer.id)}
+                      >
+                        <RotateCcw className="mr-1 size-3.5" />
+                        Reversar
+                      </Button>
                     )}
                   </DataCell>
                 </tr>
@@ -283,6 +245,21 @@ export function TransfersPanel() {
           </DataTable>
         )}
       </PanelCard>
-    </div>
+
+      <ReverseDialog
+        open={reversingTransferId !== null}
+        onOpenChange={(open) => !open && setReversingTransferId(null)}
+        title="Reversar transferencia"
+        description="Se registra la transferencia inversa entre las mismas cajas. La original se conserva."
+        pending={reverseTransfer.isPending}
+        onConfirm={(reason) =>
+          reversingTransferId !== null &&
+          reverseTransfer.mutate(
+            { id: reversingTransferId, reason },
+            { onSuccess: () => setReversingTransferId(null) },
+          )
+        }
+      />
+    </>
   );
 }

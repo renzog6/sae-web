@@ -2,7 +2,8 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Banknote, CheckCircle2 } from "lucide-react";
+import { Banknote, CheckCircle2, Plus } from "lucide-react";
+import { ConfirmDialog, FormDialogShell, ReverseDialog } from "./cash-box-dialogs";
 import { CompaniesService } from "@/lib/api/companies/companies.service";
 import { EmployeesService } from "@/lib/api/employees/employees.service";
 import {
@@ -32,6 +33,7 @@ import {
   SelectField,
   statusLabels,
   SubmitButton,
+  StatusBadge,
 } from "./treasury-ui";
 
 export function PaymentsPanel() {
@@ -66,6 +68,9 @@ export function PaymentsPanel() {
   const employees = (employeesResponse?.data ?? []) as TreasuryEmployee[];
   const openBoxes = cashBoxes.filter((box) => box.status === "OPEN");
   const [selectedBoxId, setSelectedBoxId] = useState<number>(0);
+  const [creating, setCreating] = useState(false);
+  const [paying, setPaying] = useState<PaymentOrder | null>(null);
+  const [reversing, setReversing] = useState<PaymentOrder | null>(null);
   const [purpose, setPurpose] =
     useState<CreatePaymentOrderDto["purpose"]>("EXPENSE");
   const [payeeType, setPayeeType] = useState<"COMPANY" | "EMPLOYEE">(
@@ -122,38 +127,22 @@ export function PaymentsPanel() {
           : undefined,
       concept: String(values.get("concept")).trim(),
     };
-    createOrder.mutate(dto, { onSuccess: () => form.reset() });
-  }
-
-  function confirmPayment(order: PaymentOrder) {
-    if (
-      window.confirm(
-        `¿Confirmás el pago de ${formatMoney(order.amount)} a ${order.payeeName}?`,
-      )
-    ) {
-      payOrder.mutate(order.id);
-    }
-  }
-
-  function confirmReversal(order: PaymentOrder) {
-    const reason = window.prompt(
-      "Confirmá que el dinero volvió a la caja e indicá el motivo de la reversa.",
-    );
-    if (!reason?.trim()) return;
-    if (
-      window.confirm(
-        `¿Registrar la devolución de ${formatMoney(order.amount)} a la caja y reversar el pago?`,
-      )
-    ) {
-      reverseOrder.mutate({ id: order.id, reason: reason.trim() });
-    }
+    createOrder.mutate(dto, {
+      onSuccess: () => {
+        form.reset();
+        setCreating(false);
+      },
+    });
   }
 
   return (
-    <div className="space-y-6">
-      <PanelCard
+    <>
+      <FormDialogShell
+        open={creating}
+        onOpenChange={setCreating}
         title="Nueva orden de pago"
-        description="El pago sólo se contabiliza al confirmarlo y requiere saldo disponible."
+        description="La orden queda pendiente: el dinero sale de la caja recién al confirmar el pago, y debe haber saldo."
+        className="sm:max-w-2xl"
       >
         {boxesError && <QueryErrorState error={boxesErrorDetail} />}
         {companiesQuery.isError && (
@@ -169,7 +158,7 @@ export function PaymentsPanel() {
           <EmptyState>Necesitás una caja abierta para emitir órdenes de pago.</EmptyState>
         ) : (
           <form
-            className="grid gap-4 md:grid-cols-2 xl:grid-cols-4"
+            className="grid gap-4 sm:grid-cols-2"
             onSubmit={submitOrder}
           >
             <SelectField
@@ -285,7 +274,7 @@ export function PaymentsPanel() {
                 ))}
               </SelectField>
             )}
-            <Field label="Concepto" htmlFor="payment-concept" className="md:col-span-2">
+            <Field label="Concepto" htmlFor="payment-concept" className="sm:col-span-2">
               <Input
                 id="payment-concept"
                 name="concept"
@@ -293,7 +282,7 @@ export function PaymentsPanel() {
                 required
               />
             </Field>
-            <div className="flex items-end">
+            <div className="flex items-end justify-end sm:col-span-2">
               <SubmitButton
                 disabled={
                   createOrder.isPending ||
@@ -311,11 +300,17 @@ export function PaymentsPanel() {
             </div>
           </form>
         )}
-      </PanelCard>
+      </FormDialogShell>
 
       <PanelCard
         title="Órdenes de pago"
         description="Las órdenes pendientes todavía no afectan el saldo de caja."
+        actions={
+          <Button size="sm" onClick={() => setCreating(true)}>
+            <Plus className="mr-1.5 size-4" />
+            Nueva orden de pago
+          </Button>
+        }
       >
         {ordersError ? (
           <QueryErrorState error={ordersErrorDetail} />
@@ -352,7 +347,11 @@ export function PaymentsPanel() {
                 <DataCell className="text-right font-medium tabular-nums">
                   {formatMoney(order.amount)}
                 </DataCell>
-                <DataCell>{statusLabels[order.status] ?? order.status}</DataCell>
+                <DataCell>
+                  <StatusBadge status={order.status}>
+                    {statusLabels[order.status] ?? order.status}
+                  </StatusBadge>
+                </DataCell>
                 <DataCell>
                   {order.advanceReconciliation ? (
                     <>
@@ -380,7 +379,7 @@ export function PaymentsPanel() {
                     <Button
                       type="button"
                       size="sm"
-                      onClick={() => confirmPayment(order)}
+                      onClick={() => setPaying(order)}
                       disabled={payOrder.isPending}
                     >
                       <CheckCircle2 className="mr-1 size-4" />
@@ -396,7 +395,7 @@ export function PaymentsPanel() {
                         type="button"
                         size="sm"
                         variant="outline"
-                        onClick={() => confirmReversal(order)}
+                        onClick={() => setReversing(order)}
                         disabled={reverseOrder.isPending}
                       >
                         Registrar devolución
@@ -415,6 +414,45 @@ export function PaymentsPanel() {
           </DataTable>
         )}
       </PanelCard>
-    </div>
+
+      <ConfirmDialog
+        open={paying !== null}
+        onOpenChange={(open) => !open && setPaying(null)}
+        title="Confirmar pago"
+        description={
+          paying && (
+            <>
+              Sale <strong>{formatMoney(paying.amount)}</strong> de la caja para{" "}
+              <strong>{paying.payeeName}</strong> ({paying.number}). Se emite el
+              recibo de egreso.
+            </>
+          )
+        }
+        confirmLabel="Pagar"
+        pending={payOrder.isPending}
+        onConfirm={() =>
+          paying &&
+          payOrder.mutate(paying.id, { onSuccess: () => setPaying(null) })
+        }
+      />
+      <ReverseDialog
+        open={reversing !== null}
+        onOpenChange={(open) => !open && setReversing(null)}
+        title="Registrar devolución"
+        description={
+          reversing
+            ? `Confirmá que ${formatMoney(reversing.amount)} volvieron a la caja: se registra el ingreso y el pago ${reversing.number} queda reversado.`
+            : ""
+        }
+        pending={reverseOrder.isPending}
+        onConfirm={(reason) =>
+          reversing &&
+          reverseOrder.mutate(
+            { id: reversing.id, reason },
+            { onSuccess: () => setReversing(null) },
+          )
+        }
+      />
+    </>
   );
 }

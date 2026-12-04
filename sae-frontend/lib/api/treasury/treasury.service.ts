@@ -79,6 +79,17 @@ export interface ReverseDto {
   reason: string;
 }
 
+function saveBlob(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export const TreasuryService = {
   async getCashBoxes() {
     return (
@@ -111,18 +122,38 @@ export const TreasuryService = {
       )
     ).data;
   },
+  /** PDF del recibo, para previsualizarlo o descargarlo */
+  async getMovementReceipt(id: number) {
+    const blob = await ApiClient.getBlob(`/treasury/movements/${id}/receipt`);
+    return new Blob([blob], { type: "application/pdf" });
+  },
   async downloadMovementReceipt(id: number, receiptNumber: string) {
-    const blob = await ApiClient.getBlob(
-      `/treasury/movements/${id}/receipt`,
+    saveBlob(await TreasuryService.getMovementReceipt(id), `${receiptNumber}.pdf`);
+  },
+  /** Recibos de varios movimientos unidos en un solo PDF (máx. 100) */
+  async downloadMovementReceipts(movementIds: number[]) {
+    const blob = await ApiClient.postBlob("/treasury/movements/receipts", {
+      movementIds,
+    });
+    saveBlob(
+      new Blob([blob], { type: "application/pdf" }),
+      `recibos-${movementIds.length}.pdf`,
     );
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${receiptNumber}.pdf`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
+  /** Planilla Excel de los movimientos de una caja; fechas YYYY-MM-DD inclusive */
+  async exportMovements(
+    cashBoxId: number,
+    range: { from?: string; to?: string },
+    fileName: string,
+  ) {
+    const params = new URLSearchParams();
+    if (range.from) params.set("from", range.from);
+    if (range.to) params.set("to", range.to);
+    const query = params.toString();
+    const blob = await ApiClient.getBlob(
+      `/treasury/cash-boxes/${cashBoxId}/movements/export${query ? `?${query}` : ""}`,
+    );
+    saveBlob(blob, fileName);
   },
   async getAvailableAdvances(cashBoxId: number) {
     return (

@@ -44,6 +44,7 @@ export function Header({ onMenuClick }: HeaderProps) {
     settings: "Configuración",
     profile: "Perfil",
     tires: "Neumáticos",
+    treasury: "Tesorería",
   };
 
   const segments = (pathname || "/")

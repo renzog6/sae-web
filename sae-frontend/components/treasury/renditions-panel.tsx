@@ -37,7 +37,9 @@ import {
   statusLabels,
   QueryErrorState,
   SubmitButton,
+  StatusBadge,
 } from "./treasury-ui";
+import { ConfirmDialog, FormDialogShell } from "./cash-box-dialogs";
 
 export function RenditionsPanel({ isAdmin }: { isAdmin: boolean }) {
   const {
@@ -67,6 +69,8 @@ export function RenditionsPanel({ isAdmin }: { isAdmin: boolean }) {
     ? ((employeesResponse?.data ?? []) as TreasuryEmployee[])
     : [];
   const [selectedRenditionId, setSelectedRenditionId] = useState(0);
+  const [creating, setCreating] = useState(false);
+  const [approving, setApproving] = useState(false);
   const [newCashBoxId, setNewCashBoxId] = useState(0);
   const [newAdvanceId, setNewAdvanceId] = useState(0);
   const [newEmployeeId, setNewEmployeeId] = useState(0);
@@ -111,9 +115,10 @@ export function RenditionsPanel({ isAdmin }: { isAdmin: boolean }) {
   const createRendition = useTreasuryAction<
     CreateCashRenditionDto,
     CashRendition
-  >(TreasuryService.createRendition, "Rendición creada", (created) =>
-    setSelectedRenditionId(created.id),
-  );
+  >(TreasuryService.createRendition, "Rendición creada", (created) => {
+    setSelectedRenditionId(created.id);
+    setCreating(false);
+  });
   const addItem = useTreasuryAction<
     { id: number; dto: CreateRenditionItemDto },
     unknown
@@ -149,13 +154,13 @@ export function RenditionsPanel({ isAdmin }: { isAdmin: boolean }) {
     event.preventDefault();
     const form = event.currentTarget;
     const values = new FormData(form);
+    // Valores tomados del estado: con un adelanto elegido el selector de
+    // empleado queda deshabilitado y el navegador no lo envía en el formulario
     createRendition.mutate(
       {
-        cashBoxId: Number(values.get("cashBoxId")),
-        employeeId: Number(values.get("employeeId")),
-        advancePaymentOrderId: values.get("advancePaymentOrderId")
-          ? Number(values.get("advancePaymentOrderId"))
-          : undefined,
+        cashBoxId: newCashBoxId,
+        employeeId: selectedAdvance?.payeeEmployeeId ?? newEmployeeId,
+        advancePaymentOrderId: newAdvanceId || undefined,
         description: String(values.get("description") ?? "").trim() || undefined,
       },
       {
@@ -198,14 +203,6 @@ export function RenditionsPanel({ isAdmin }: { isAdmin: boolean }) {
     );
   }
 
-  function confirmApprove() {
-    if (
-      rendition &&
-      window.confirm(`¿Aprobar la rendición ${rendition.number}?`)
-    ) {
-      approveRendition.mutate(rendition.id);
-    }
-  }
 
   function submitReturn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -225,11 +222,12 @@ export function RenditionsPanel({ isAdmin }: { isAdmin: boolean }) {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)]">
-        <PanelCard
-          title="Nueva rendición"
-          description="Asigná la rendición a la caja y al empleado custodio."
-        >
+      <FormDialogShell
+        open={creating}
+        onOpenChange={setCreating}
+        title="Nueva rendición"
+        description="Se crea como borrador: después cargás los gastos y la presentás para su aprobación."
+      >
           {boxesError && <QueryErrorState error={boxesErrorDetail} />}
           {isAdmin && employeesQuery.isError && (
             <QueryErrorState error={employeesQuery.error} />
@@ -336,10 +334,16 @@ export function RenditionsPanel({ isAdmin }: { isAdmin: boolean }) {
               Crear borrador
             </SubmitButton>
           </form>
-        </PanelCard>
+      </FormDialogShell>
 
         <PanelCard
-          title="Rendiciones recientes"
+          title="Rendiciones"
+          actions={
+            <Button size="sm" onClick={() => setCreating(true)}>
+              <Plus className="mr-1.5 size-4" />
+              Nueva rendición
+            </Button>
+          }
           description={
             isAdmin
               ? "Seleccioná una rendición para ver gastos y revisar su estado."
@@ -389,14 +393,18 @@ export function RenditionsPanel({ isAdmin }: { isAdmin: boolean }) {
                   <DataCell className="text-right tabular-nums">
                     {formatMoney(item.totalAmount)}
                   </DataCell>
-                  <DataCell>{statusLabels[item.status] ?? item.status}</DataCell>
+                  <DataCell>
+                    <StatusBadge status={item.status}>
+                      {statusLabels[item.status] ?? item.status}
+                    </StatusBadge>
+                  </DataCell>
                 </tr>
               ))}
             </DataTable>
           )}
         </PanelCard>
-      </div>
 
+      {selectedRenditionId > 0 && (
       <PanelCard
         title={rendition ? `Rendición ${rendition.number}` : "Detalle de rendición"}
         description={
@@ -423,9 +431,11 @@ export function RenditionsPanel({ isAdmin }: { isAdmin: boolean }) {
                       : rendition.totalAmount,
                   )}
                 </p>
-                <p className="text-sm text-muted-foreground">
-                  Estado: {statusLabels[rendition.status] ?? rendition.status}
-                </p>
+                <div className="mt-1">
+                  <StatusBadge status={rendition.status}>
+                    {statusLabels[rendition.status] ?? rendition.status}
+                  </StatusBadge>
+                </div>
                 {rendition.rejectionReason && (
                   <p className="mt-2 text-sm text-destructive">
                     Motivo del rechazo: {rendition.rejectionReason}
@@ -450,7 +460,7 @@ export function RenditionsPanel({ isAdmin }: { isAdmin: boolean }) {
                   <>
                     <Button
                       type="button"
-                      onClick={confirmApprove}
+                      onClick={() => setApproving(true)}
                       disabled={approveRendition.isPending}
                     >
                       <Check className="mr-2 size-4" />
@@ -691,6 +701,27 @@ export function RenditionsPanel({ isAdmin }: { isAdmin: boolean }) {
           </div>
         )}
       </PanelCard>
+      )}
+
+      <ConfirmDialog
+        open={approving && !!rendition}
+        onOpenChange={setApproving}
+        title={`Aprobar ${rendition?.number ?? "rendición"}`}
+        description={
+          rendition &&
+          (rendition.advancePaymentOrder
+            ? `Los gastos se concilian contra el adelanto ${rendition.advancePaymentOrder.number}; no vuelven a descontarse de la caja.`
+            : `Es un reembolso: sale ${formatMoney(rendition.totalAmount)} de la caja y se emite el recibo de egreso.`)
+        }
+        confirmLabel="Aprobar"
+        pending={approveRendition.isPending}
+        onConfirm={() =>
+          rendition &&
+          approveRendition.mutate(rendition.id, {
+            onSuccess: () => setApproving(false),
+          })
+        }
+      />
     </div>
   );
 }

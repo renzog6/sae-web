@@ -1,22 +1,29 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   ArrowDownLeft,
+  ArrowLeftRight,
   ArrowUpRight,
   Download,
+  FileSpreadsheet,
+  FileText,
+  Loader2,
   LockKeyhole,
+  Minus,
   Plus,
+  Search,
+  SlidersHorizontal,
+  Undo2,
+  Wallet,
 } from "lucide-react";
-import { EmployeesService } from "@/lib/api/employees/employees.service";
-import { CompaniesService } from "@/lib/api/companies/companies.service";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   TreasuryService,
-  type CloseCashBoxDto,
-  type CreateCashBoxDto,
-  type CreateCashMovementDto,
   type ReverseDto,
 } from "@/lib/api/treasury/treasury.service";
 import {
@@ -25,522 +32,609 @@ import {
   useTreasuryCategories,
   useTreasuryMovements,
 } from "@/lib/hooks/useTreasury";
-import type {
-  CashBox,
-  CashExpenseCategory,
-  CashMovement,
-  TreasuryCustodian,
-  TreasuryCompany,
-  TreasuryEmployee,
-} from "@/lib/types/domain/treasury";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import type { CashBox, CashMovement } from "@/lib/types/domain/treasury";
+import { cn } from "@/lib/utils";
 import {
-  DataCell,
-  DataTable,
+  CloseCashBoxDialog,
+  ExportMovementsDialog,
+  MovementDialog,
+  ReceiptPreviewDialog,
+  ReverseDialog,
+  type ManualMovementType,
+} from "./cash-box-dialogs";
+import {
+  companyName,
+  employeeName,
   EmptyState,
-  Field,
   formatDate,
   formatMoney,
   movementLabels,
-  PanelCard,
+  purposeLabels,
   QueryErrorState,
-  SelectField,
   StatusBadge,
-  SubmitButton,
 } from "./treasury-ui";
 
-function activeEmployee(employee: TreasuryEmployee) {
-  return employee.status === "ACTIVE";
+type MovementFilter = "all" | "INCOME" | "EXPENSE" | "TRANSFER" | "ADJUSTMENT";
+
+const movementFilters: Array<{ value: MovementFilter; label: string }> = [
+  { value: "all", label: "Todos" },
+  { value: "INCOME", label: "Ingresos" },
+  { value: "EXPENSE", label: "Egresos" },
+  { value: "TRANSFER", label: "Transferencias" },
+  { value: "ADJUSTMENT", label: "Ajustes" },
+];
+
+/** Signo con el que el movimiento afecta el saldo */
+function signedAmount(movement: CashMovement) {
+  const amount = Number(movement.amount);
+  return movement.type === "EXPENSE" || movement.type === "TRANSFER_OUT"
+    ? -Math.abs(amount)
+    : movement.type === "ADJUSTMENT"
+      ? amount
+      : Math.abs(amount);
 }
 
-export function CashBoxesPanel({ isAdmin }: { isAdmin: boolean }) {
+function hasReceipt(movement: CashMovement) {
+  return (
+    !!movement.receiptNumber &&
+    !movement.cashTransferId &&
+    ["INCOME", "EXPENSE", "ADJUSTMENT"].includes(movement.type)
+  );
+}
+
+function responsibleOf(box: CashBox) {
+  if (box.custodianEmployee) return employeeName(box.custodianEmployee);
+  if (box.responsibleUser)
+    return box.responsibleUser.name || box.responsibleUser.username;
+  return box.responsibleName || null;
+}
+
+export function CashBoxesPanel({
+  isAdmin,
+  selectedBoxId,
+  onSelectBox,
+  onCreateBox,
+}: {
+  isAdmin: boolean;
+  selectedBoxId: number;
+  onSelectBox: (id: number) => void;
+  onCreateBox: () => void;
+}) {
   const {
     data: cashBoxes = [],
     isLoading: boxesLoading,
     isError: boxesError,
     error: boxesErrorDetail,
   } = useTreasuryCashBoxes();
-  const {
-    data: categories = [],
-    isLoading: categoriesLoading,
-    isError: categoriesError,
-    error: categoriesErrorDetail,
-  } = useTreasuryCategories();
-  const companiesQuery = useQuery({
-    queryKey: ["companies", "treasury-select"],
-    queryFn: () => CompaniesService.getAllNoLimit(),
-    enabled: isAdmin,
-  });
-  const employeesQuery = useQuery({
-    queryKey: ["employees", "treasury-select"],
-    queryFn: () => EmployeesService.getAllNoLimit(),
-    enabled: isAdmin,
-  });
-  const custodiansQuery = useQuery({
-    queryKey: ["treasury", "custodians"],
-    queryFn: TreasuryService.getCustodians,
-    enabled: isAdmin,
-  });
-  const companiesResponse = companiesQuery.data;
-  const employeesResponse = employeesQuery.data;
-  const companies = (companiesResponse?.data ?? []) as TreasuryCompany[];
-  const employees = (employeesResponse?.data ?? []) as TreasuryEmployee[];
-  const custodians = (custodiansQuery.data ?? []) as TreasuryCustodian[];
-  const [selectedBoxId, setSelectedBoxId] = useState(0);
-  const [newCompanyId, setNewCompanyId] = useState(0);
-  const [newResponsibleUserId, setNewResponsibleUserId] = useState(0);
+  const [showClosed, setShowClosed] = useState(false);
+  const [boxSearch, setBoxSearch] = useState("");
+
   const selectedBox = cashBoxes.find((box) => box.id === selectedBoxId);
-  const {
-    data: movements = [],
-    isLoading: movementsLoading,
-    isError: movementsError,
-    error: movementsErrorDetail,
-  } = useTreasuryMovements(selectedBoxId);
-  const [movementType, setMovementType] =
-    useState<CreateCashMovementDto["type"]>("INCOME");
-  const [purpose, setPurpose] =
-    useState<NonNullable<CreateCashMovementDto["purpose"]>>("EXPENSE");
-  const [reversingMovementId, setReversingMovementId] = useState<number | null>(
-    null,
-  );
 
+  // Seleccionar la primera caja abierta al entrar
   useEffect(() => {
-    if (!selectedBoxId && cashBoxes.length > 0) {
-      setSelectedBoxId(cashBoxes.find((box) => box.status === "OPEN")?.id ?? cashBoxes[0].id);
+    if (!selectedBox && cashBoxes.length > 0) {
+      onSelectBox(
+        cashBoxes.find((box) => box.status === "OPEN")?.id ?? cashBoxes[0].id,
+      );
     }
-  }, [cashBoxes, selectedBoxId]);
+  }, [cashBoxes, selectedBox, onSelectBox]);
 
-  const openBoxes = useMemo(
-    () => cashBoxes.filter((box) => box.status === "OPEN"),
-    [cashBoxes],
-  );
-  const parentBoxes = openBoxes.filter(
-    (box) => box.companyId === newCompanyId,
-  );
-  const custodianEmployees = employees.filter(
-    (employee) =>
-      activeEmployee(employee) && employee.companyId === newCompanyId,
-  );
-  const companyCustodians = custodians.filter(
-    (custodian) => custodian.companyId === newCompanyId,
-  );
-  const createCashBox = useTreasuryAction<CreateCashBoxDto, CashBox>(
-    TreasuryService.createCashBox,
-    "Caja creada",
-  );
-  const createMovement = useTreasuryAction<
-    { cashBoxId: number; dto: CreateCashMovementDto },
-    CashMovement
-  >(
-    ({ cashBoxId, dto }) => TreasuryService.createMovement(cashBoxId, dto),
-    "Movimiento registrado",
-  );
-  const closeCashBox = useTreasuryAction<
-    { cashBoxId: number; dto: CloseCashBoxDto },
-    unknown
-  >(
-    ({ cashBoxId, dto }) => TreasuryService.closeCashBox(cashBoxId, dto),
-    "Caja cerrada",
-  );
-  const reverseMovement = useTreasuryAction<
-    { id: number; dto: ReverseDto },
-    unknown
-  >(
-    ({ id, dto }) => TreasuryService.reverseMovement(id, dto),
-    "Movimiento reversado",
-  );
-  const downloadReceipt = useMutation({
-    mutationFn: ({ id, number }: { id: number; number: string }) =>
-      TreasuryService.downloadMovementReceipt(id, number),
-    onError: (error) =>
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "No se pudo descargar el comprobante",
-      ),
-  });
+  const closedCount = cashBoxes.filter((box) => box.status === "CLOSED").length;
+  const visibleBoxes = useMemo(() => {
+    const term = boxSearch.trim().toLowerCase();
+    return cashBoxes
+      .filter((box) => showClosed || box.status === "OPEN" || box.id === selectedBoxId)
+      .filter(
+        (box) =>
+          !term ||
+          [box.name, companyName(box.company), responsibleOf(box) ?? ""]
+            .join(" ")
+            .toLowerCase()
+            .includes(term),
+      )
+      .sort(
+        (a, b) =>
+          Number(a.status === "CLOSED") - Number(b.status === "CLOSED") ||
+          Number(a.type !== "MAIN") - Number(b.type !== "MAIN") ||
+          a.name.localeCompare(b.name),
+      );
+  }, [cashBoxes, showClosed, boxSearch, selectedBoxId]);
 
-  function submitCashBox(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const values = new FormData(form);
-    const dto: CreateCashBoxDto = {
-      name: String(values.get("name")).trim(),
-      description: String(values.get("description") ?? "").trim() || undefined,
-      type: values.get("type") as CreateCashBoxDto["type"],
-      initialBalance: String(values.get("initialBalance")),
-      companyId: Number(values.get("companyId")),
-      parentId: values.get("parentId")
-        ? Number(values.get("parentId"))
-        : undefined,
-      custodianEmployeeId: values.get("custodianEmployeeId")
-        ? Number(values.get("custodianEmployeeId"))
-        : undefined,
-      responsibleUserId: values.get("responsibleUserId")
-        ? Number(values.get("responsibleUserId"))
-        : undefined,
-    };
-    createCashBox.mutate(dto, {
-      onSuccess: () => {
-        form.reset();
-        setNewCompanyId(0);
-        setNewResponsibleUserId(0);
-      },
-    });
-  }
+  if (boxesError) return <QueryErrorState error={boxesErrorDetail} />;
 
-  function submitMovement(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selectedBox) return;
-    const form = event.currentTarget;
-    const values = new FormData(form);
-    const dto: CreateCashMovementDto = {
-      type: movementType,
-      amount: String(values.get("amount")),
-      description: String(values.get("description") ?? "").trim() || undefined,
-      ...(movementType !== "ADJUSTMENT"
-        ? {
-            counterpartyName: String(
-              values.get("counterpartyName") ?? "",
-            ).trim(),
-            counterpartyDocument:
-              String(values.get("counterpartyDocument") ?? "").trim() ||
-              undefined,
-            counterpartyAddress:
-              String(values.get("counterpartyAddress") ?? "").trim() ||
-              undefined,
-          }
-        : {}),
-      ...(movementType === "EXPENSE"
-        ? {
-            purpose,
-            expenseCategoryCode:
-              String(values.get("expenseCategoryCode")) || undefined,
-          }
-        : {}),
-      movementDate: String(values.get("movementDate") ?? "") || undefined,
-    };
-    createMovement.mutate(
-      { cashBoxId: selectedBox.id, dto },
-      { onSuccess: () => form.reset() },
-    );
-  }
-
-  function submitClose(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selectedBox) return;
-    const form = event.currentTarget;
-    const values = new FormData(form);
-    closeCashBox.mutate(
-      {
-        cashBoxId: selectedBox.id,
-        dto: {
-          countedBalance: String(values.get("countedBalance")),
-          observations: String(values.get("observations") ?? "").trim() || undefined,
-        },
-      },
-      { onSuccess: () => form.reset() },
-    );
-  }
-
-  function submitReverse(
-    event: FormEvent<HTMLFormElement>,
-    movementId: number,
-  ) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const reason = new FormData(form).get("reason")?.toString().trim();
-    if (!reason) return;
-    reverseMovement.mutate(
-      { id: movementId, dto: { reason } },
-      {
-        onSuccess: () => {
-          setReversingMovementId(null);
-          form.reset();
-        },
-      },
+  if (!boxesLoading && cashBoxes.length === 0) {
+    return (
+      <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-16 text-center">
+        <div className="rounded-full bg-muted p-3">
+          <Wallet className="size-6 text-muted-foreground" />
+        </div>
+        <div>
+          <p className="font-medium">Todavía no hay cajas</p>
+          <p className="text-sm text-muted-foreground">
+            {isAdmin
+              ? "Creá la primera caja para empezar a registrar ingresos y egresos."
+              : "No tenés cajas asignadas. Pedile a un administrador que te asigne una."}
+          </p>
+        </div>
+        {isAdmin && (
+          <Button onClick={onCreateBox}>
+            <Plus className="mr-2 size-4" />
+            Nueva caja
+          </Button>
+        )}
+      </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(340px,0.7fr)]">
-        <PanelCard
-          title="Cajas registradas"
-          description="Saldos calculados desde los movimientos contabilizados."
-        >
-          {boxesError ? (
-            <QueryErrorState error={boxesErrorDetail} />
-          ) : boxesLoading ? (
-            <p className="text-sm text-muted-foreground">Cargando cajas…</p>
-          ) : cashBoxes.length === 0 ? (
-            <EmptyState>Todavía no hay cajas registradas.</EmptyState>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {cashBoxes.map((box) => (
+    <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
+      {/* Lista de cajas */}
+      <aside className="space-y-3">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={boxSearch}
+            onChange={(e) => setBoxSearch(e.target.value)}
+            placeholder="Buscar caja…"
+            className="h-9 pl-8"
+            aria-label="Buscar caja"
+          />
+        </div>
+        <div className="space-y-2">
+          {boxesLoading
+            ? Array.from({ length: 3 }).map((_, i) => (
+                <Skeleton key={i} className="h-20 w-full rounded-lg" />
+              ))
+            : visibleBoxes.map((box) => (
                 <button
                   type="button"
                   key={box.id}
-                  onClick={() => setSelectedBoxId(box.id)}
-                  className={`rounded-lg border p-4 text-left transition hover:border-primary/50 ${
-                    selectedBoxId === box.id
-                      ? "border-primary bg-primary/5"
-                      : "bg-background"
-                  }`}
+                  onClick={() => onSelectBox(box.id)}
+                  aria-current={selectedBoxId === box.id ? "true" : undefined}
+                  className={cn(
+                    "w-full rounded-lg border bg-card p-3 text-left transition-colors hover:border-primary/40",
+                    selectedBoxId === box.id && "border-primary ring-1 ring-primary",
+                    box.status === "CLOSED" && "opacity-70",
+                  )}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="font-semibold">{box.name}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {box.company?.businessName || box.company?.name || "Empresa"}
-                      </p>
-                    </div>
-                    <StatusBadge>
-                      {box.status === "OPEN" ? "Abierta" : "Cerrada"}
-                    </StatusBadge>
+                    <span className="min-w-0 truncate font-medium">{box.name}</span>
+                    {box.status === "CLOSED" ? (
+                      <StatusBadge status="CLOSED">Cerrada</StatusBadge>
+                    ) : (
+                      <span className="text-[11px] text-muted-foreground">
+                        {box.type === "MAIN" ? "Principal" : "Secundaria"}
+                      </span>
+                    )}
                   </div>
-                  <p className="mt-4 text-2xl font-semibold tabular-nums">
+                  <p className="mt-1 text-lg font-semibold tabular-nums">
                     {formatMoney(box.currentBalance)}
                   </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {box.type === "MAIN" ? "Principal" : "Secundaria"}
-                    {box.responsibleUser
-                      ? ` · ${box.responsibleUser.name || box.responsibleUser.username}`
-                      : box.responsibleName
-                        ? ` · ${box.responsibleName}`
-                        : ""}
+                  <p className="truncate text-xs text-muted-foreground">
+                    {[companyName(box.company), responsibleOf(box)]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </p>
                 </button>
               ))}
-            </div>
-          )}
-        </PanelCard>
-
-        {isAdmin && <PanelCard
-          title="Crear caja"
-          description="El saldo inicial queda registrado como base del libro."
-        >
-          {companiesQuery.isError && (
-            <QueryErrorState error={companiesQuery.error} />
-          )}
-          {employeesQuery.isError && (
-            <QueryErrorState error={employeesQuery.error} />
-          )}
-          {custodiansQuery.isError && (
-            <QueryErrorState error={custodiansQuery.error} />
-          )}
-          {companiesQuery.isLoading && (
-            <p className="mb-3 text-sm text-muted-foreground">
-              Cargando empresas…
+          {!boxesLoading && visibleBoxes.length === 0 && (
+            <p className="px-1 text-sm text-muted-foreground">
+              Ninguna caja coincide con la búsqueda.
             </p>
           )}
-          <form className="grid gap-3" onSubmit={submitCashBox}>
-            <Field label="Nombre" htmlFor="cashbox-name">
-              <Input id="cashbox-name" name="name" maxLength={255} required />
-            </Field>
-            {movementType !== "ADJUSTMENT" && (
+        </div>
+        {closedCount > 0 && (
+          <button
+            type="button"
+            className="px-1 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            onClick={() => setShowClosed((v) => !v)}
+          >
+            {showClosed
+              ? "Ocultar cajas cerradas"
+              : `Mostrar cajas cerradas (${closedCount})`}
+          </button>
+        )}
+      </aside>
+
+      {/* Detalle */}
+      {selectedBox ? (
+        <CashBoxDetail key={selectedBox.id} box={selectedBox} isAdmin={isAdmin} />
+      ) : (
+        <Skeleton className="h-96 w-full rounded-xl" />
+      )}
+    </div>
+  );
+}
+
+function CashBoxDetail({ box, isAdmin }: { box: CashBox; isAdmin: boolean }) {
+  const {
+    data: movements = [],
+    isLoading,
+    isError,
+    error,
+  } = useTreasuryMovements(box.id);
+  const { data: categories = [] } = useTreasuryCategories();
+  const categoryName = useMemo(
+    () => new Map(categories.map((c) => [c.code, c.name])),
+    [categories],
+  );
+  const [movementType, setMovementType] = useState<ManualMovementType | null>(null);
+  const [closing, setClosing] = useState(false);
+  const [reversing, setReversing] = useState<CashMovement | null>(null);
+  const [preview, setPreview] = useState<CashMovement | null>(null);
+  const [filter, setFilter] = useState<MovementFilter>("all");
+  const [search, setSearch] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [selected, setSelected] = useState<Set<number>>(() => new Set());
+
+  const reverseMovement = useTreasuryAction<{ id: number; dto: ReverseDto }, unknown>(
+    ({ id, dto }) => TreasuryService.reverseMovement(id, dto),
+    "Movimiento reversado",
+  );
+  const downloadReceipts = useMutation({
+    mutationFn: (ids: number[]) => TreasuryService.downloadMovementReceipts(ids),
+    onError: (err) =>
+      toast.error(err instanceof Error ? err.message : "No se pudieron descargar los recibos"),
+  });
+  const downloadReceipt = useMutation({
+    mutationFn: ({ id, number }: { id: number; number: string }) =>
+      TreasuryService.downloadMovementReceipt(id, number),
+    onError: (err) =>
+      toast.error(err instanceof Error ? err.message : "No se pudo descargar el recibo"),
+  });
+
+  const isOpen = box.status === "OPEN";
+  const visible = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return movements.filter((m) => {
+      if (filter === "TRANSFER" && !m.type.startsWith("TRANSFER")) return false;
+      if (filter !== "all" && filter !== "TRANSFER" && m.type !== filter) return false;
+      if (!term) return true;
+      return [
+        m.description,
+        m.counterpartyName,
+        m.receiptNumber,
+        m.paymentOrder?.number,
+        m.cashTransfer?.number,
+        m.createdBy?.username,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(term);
+    });
+  }, [movements, filter, search]);
+
+  // Selección para descargar recibos: sólo movimientos con recibo
+  const selectable = useMemo(() => visible.filter(hasReceipt), [visible]);
+  const selectedIds = useMemo(
+    () => movements.filter((m) => selected.has(m.id)).map((m) => m.id),
+    [movements, selected],
+  );
+  const allSelected =
+    selectable.length > 0 && selectable.every((m) => selected.has(m.id));
+  const someSelected = selectable.some((m) => selected.has(m.id));
+  const toggle = (id: number) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const toggleAll = () =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const m of selectable) {
+        if (allSelected) next.delete(m.id);
+        else next.add(m.id);
+      }
+      return next;
+    });
+
+  const totals = useMemo(() => {
+    let incoming = 0;
+    let outgoing = 0;
+    for (const m of visible) {
+      const value = signedAmount(m);
+      if (value >= 0) incoming += value;
+      else outgoing -= value;
+    }
+    return { incoming, outgoing };
+  }, [visible]);
+
+  const responsible = responsibleOf(box);
+
+  return (
+    <section className="min-w-0 space-y-4">
+      {/* Encabezado de la caja */}
+      <div className="rounded-xl border bg-card p-4 shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="truncate text-xl font-semibold">{box.name}</h2>
+              <StatusBadge status={box.status}>
+                {isOpen ? "Abierta" : "Cerrada"}
+              </StatusBadge>
+              <StatusBadge tone="info">
+                {box.type === "MAIN" ? "Principal" : "Secundaria"}
+              </StatusBadge>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {[
+                companyName(box.company),
+                responsible && `A cargo de ${responsible}`,
+                box.openedAt && `Abierta el ${formatDate(box.openedAt)}`,
+                box.closedAt && `Cerrada el ${formatDate(box.closedAt)}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+            {box.description && (
+              <p className="text-sm text-muted-foreground">{box.description}</p>
+            )}
+          </div>
+          <div className="text-right">
+            <p className="text-xs text-muted-foreground">Saldo</p>
+            <p className="text-3xl font-semibold tabular-nums tracking-tight">
+              {formatMoney(box.currentBalance)}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Inicial {formatMoney(box.initialBalance)}
+            </p>
+          </div>
+        </div>
+        {isOpen && (
+          <div className="mt-4 flex flex-wrap gap-2 border-t pt-4">
+            <Button size="sm" onClick={() => setMovementType("INCOME")}>
+              <ArrowDownLeft className="mr-1.5 size-4" />
+              Ingreso
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setMovementType("EXPENSE")}>
+              <ArrowUpRight className="mr-1.5 size-4" />
+              Egreso
+            </Button>
+            {isAdmin && (
               <>
-                <Field
-                  label={movementType === "INCOME" ? "Recibido de" : "Pagado a"}
-                  htmlFor="movement-counterparty"
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setMovementType("ADJUSTMENT")}
                 >
-                  <Input
-                    id="movement-counterparty"
-                    name="counterpartyName"
-                    maxLength={191}
-                    required
-                  />
-                </Field>
-                <Field
-                  label="CUIT / CUIL / DNI"
-                  htmlFor="movement-counterparty-document"
+                  <SlidersHorizontal className="mr-1.5 size-4" />
+                  Ajuste
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="ml-auto text-destructive hover:text-destructive"
+                  onClick={() => setClosing(true)}
                 >
-                  <Input
-                    id="movement-counterparty-document"
-                    name="counterpartyDocument"
-                    maxLength={191}
-                  />
-                </Field>
-                <Field
-                  label="Domicilio"
-                  htmlFor="movement-counterparty-address"
-                >
-                  <Input
-                    id="movement-counterparty-address"
-                    name="counterpartyAddress"
-                    maxLength={191}
-                  />
-                </Field>
+                  <LockKeyhole className="mr-1.5 size-4" />
+                  Cerrar caja
+                </Button>
               </>
             )}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <SelectField id="cashbox-type" name="type" label="Tipo" required>
-                <option value="MAIN">Principal</option>
-                <option value="SECONDARY">Secundaria</option>
-              </SelectField>
-              <Field label="Saldo inicial" htmlFor="cashbox-balance">
-                <Input
-                  id="cashbox-balance"
-                  name="initialBalance"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  defaultValue="0"
-                  required
-                />
-              </Field>
-            </div>
-            <SelectField
-              id="cashbox-company"
-              name="companyId"
-              label="Empresa"
-              required
-              value={newCompanyId || ""}
-              onChange={(event) => {
-                setNewCompanyId(Number(event.target.value));
-                setNewResponsibleUserId(0);
-              }}
-            >
-              <option value="" disabled>
-                Seleccioná una empresa
-              </option>
-              {companies.map((company) => (
-                <option key={company.id} value={company.id}>
-                  {company.businessName || company.name}
-                </option>
-              ))}
-            </SelectField>
-            <SelectField
-              id="cashbox-parent"
-              name="parentId"
-              label="Caja principal (opcional)"
-              defaultValue=""
-            >
-              <option value="">Sin caja padre</option>
-              {parentBoxes.map((box) => (
-                <option key={box.id} value={box.id}>
-                  {box.name}
-                </option>
-              ))}
-            </SelectField>
-            <SelectField
-              key={newCompanyId}
-              id="cashbox-custodian"
-              name="custodianEmployeeId"
-              label="Empleado custodio (opcional)"
-              defaultValue=""
-              required={newResponsibleUserId > 0}
-            >
-              <option value="">Sin custodio</option>
-              {custodianEmployees.map((employee) => (
-                <option key={employee.id} value={employee.id}>
-                  {employee.person.lastName}, {employee.person.firstName}
-                </option>
-              ))}
-            </SelectField>
-            <SelectField
-              id="cashbox-responsible-user"
-              name="responsibleUserId"
-              label="Usuario custodio (opcional)"
-              value={newResponsibleUserId || ""}
-              onChange={(event) =>
-                setNewResponsibleUserId(Number(event.target.value))
-              }
-            >
-              <option value="">Sin usuario asignado</option>
-              {companyCustodians.map((custodian) => (
-                <option key={custodian.id} value={custodian.id}>
-                  {custodian.name} ({custodian.username})
-                </option>
-              ))}
-            </SelectField>
-            <Field label="Descripción" htmlFor="cashbox-description">
-              <Input
-                id="cashbox-description"
-                name="description"
-                maxLength={191}
-              />
-            </Field>
-            <SubmitButton
-              disabled={
-                createCashBox.isPending ||
-                companiesQuery.isLoading ||
-                companiesQuery.isError ||
-                employeesQuery.isLoading ||
-                employeesQuery.isError ||
-                custodiansQuery.isLoading ||
-                custodiansQuery.isError
-              }
-            >
-              <Plus className="mr-2 size-4" />
-              Crear caja
-            </SubmitButton>
-          </form>
-        </PanelCard>}
+          </div>
+        )}
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <PanelCard
-          title={selectedBox ? `Movimientos · ${selectedBox.name}` : "Movimientos"}
-          description="Ingresos, egresos y ajustes quedan asociados al usuario que los registró."
-        >
-          {!selectedBox ? (
-            <EmptyState>Creá o seleccioná una caja para ver sus movimientos.</EmptyState>
-          ) : movementsError ? (
-            <QueryErrorState error={movementsErrorDetail} />
-          ) : movementsLoading ? (
-            <p className="text-sm text-muted-foreground">Cargando movimientos…</p>
-          ) : movements.length === 0 ? (
-            <EmptyState>Esta caja todavía no tiene movimientos.</EmptyState>
-          ) : (
-            <DataTable
-              headers={[
-                "Fecha",
-                "Tipo",
-                "Detalle",
-                "Registró",
-                "Comprobante",
-                "Importe",
-              ]}
+      {/* Movimientos */}
+      <div className="rounded-xl border bg-card shadow-sm">
+        <div className="flex flex-wrap items-center gap-2 border-b p-3">
+          <h3 className="mr-auto flex items-center gap-2 text-sm font-semibold">
+            Movimientos
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 px-2 text-xs font-normal"
+              onClick={() => setExporting(true)}
+              disabled={movements.length === 0}
             >
-              {movements.map((movement) => {
-                const canReverse =
-                  ["INCOME", "EXPENSE", "ADJUSTMENT"].includes(movement.type) &&
-                  !movement.paymentOrder &&
-                  !movement.cashTransfer &&
-                  movement.renditionItemId == null &&
-                  movement.reversalOfId == null &&
-                  !movement.reversals?.length;
-                return (
-                  <tr key={movement.id}>
-                    <DataCell>{formatDate(movement.movementDate)}</DataCell>
-                    <DataCell>
-                      <span className="inline-flex items-center gap-1">
-                        {movement.type === "INCOME" ? (
-                          <ArrowDownLeft className="size-4 text-emerald-600" />
-                        ) : (
-                          <ArrowUpRight className="size-4 text-rose-600" />
+              <FileSpreadsheet className="mr-1 size-3.5 text-emerald-700" />
+              Exportar Excel
+            </Button>
+          </h3>
+          <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Filtrar movimientos">
+            {movementFilters.map((f) => (
+              <button
+                key={f.value}
+                type="button"
+                role="radio"
+                aria-checked={filter === f.value}
+                onClick={() => setFilter(f.value)}
+                className={cn(
+                  "rounded-full border px-2.5 py-0.5 text-xs transition-colors",
+                  filter === f.value
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+          <div className="relative w-full sm:w-56">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Concepto, persona, recibo…"
+              className="h-8 pl-8 text-sm"
+              aria-label="Buscar movimiento"
+            />
+          </div>
+        </div>
+
+        {isError ? (
+          <div className="p-4">
+            <QueryErrorState error={error} />
+          </div>
+        ) : isLoading ? (
+          <div className="space-y-2 p-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-9 w-full" />
+            ))}
+          </div>
+        ) : movements.length === 0 ? (
+          <div className="p-4">
+            <EmptyState>
+              Esta caja todavía no tiene movimientos.
+              {isOpen && " Registrá un ingreso o un egreso para empezar."}
+            </EmptyState>
+          </div>
+        ) : (
+          <>
+            {selectedIds.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 border-b bg-primary/5 px-3 py-2 text-sm">
+                <span className="font-medium">
+                  {selectedIds.length} recibo{selectedIds.length === 1 ? "" : "s"} seleccionado
+                  {selectedIds.length === 1 ? "" : "s"}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-7"
+                  disabled={downloadReceipts.isPending || selectedIds.length > 100}
+                  onClick={() => downloadReceipts.mutate(selectedIds)}
+                >
+                  {downloadReceipts.isPending ? (
+                    <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                  ) : (
+                    <Download className="mr-1.5 size-3.5" />
+                  )}
+                  Descargar en un PDF
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7"
+                  onClick={() => setSelected(new Set())}
+                >
+                  Quitar selección
+                </Button>
+                {selectedIds.length > 100 && (
+                  <span className="text-xs text-destructive">Máximo 100 por descarga.</span>
+                )}
+              </div>
+            )}
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[720px] text-sm">
+                <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+                  <tr>
+                    <th className="w-9 py-2 pl-3 pr-0">
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-primary align-middle"
+                        aria-label="Seleccionar todos los recibos visibles"
+                        checked={allSelected}
+                        ref={(el) => {
+                          if (el) el.indeterminate = someSelected && !allSelected;
+                        }}
+                        onChange={toggleAll}
+                        disabled={selectable.length === 0}
+                      />
+                    </th>
+                    <th className="px-3 py-2 font-medium">Fecha</th>
+                    <th className="px-3 py-2 font-medium">Movimiento</th>
+                    <th className="px-3 py-2 font-medium">Detalle</th>
+                    <th className="px-3 py-2 font-medium">Recibo</th>
+                    <th className="px-3 py-2 text-right font-medium">Importe</th>
+                    {isAdmin && <th className="w-10 px-2 py-2" aria-label="Acciones" />}
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {visible.map((movement) => {
+                    const value = signedAmount(movement);
+                    const reversed = (movement.reversals?.length ?? 0) > 0;
+                    const canReverse =
+                      isAdmin &&
+                      isOpen &&
+                      ["INCOME", "EXPENSE", "ADJUSTMENT"].includes(movement.type) &&
+                      !movement.paymentOrder &&
+                      !movement.cashTransfer &&
+                      movement.renditionItemId == null &&
+                      movement.reversalOfId == null &&
+                      !reversed;
+                    const category =
+                      (movement.expenseCategoryCode &&
+                        categoryName.get(movement.expenseCategoryCode)) ||
+                      (movement.purpose && movement.purpose !== "EXPENSE"
+                        ? purposeLabels[movement.purpose]
+                        : null);
+                    return (
+                      <tr
+                        key={movement.id}
+                        className={cn(
+                          reversed && "text-muted-foreground",
+                          selected.has(movement.id) && "bg-primary/5",
                         )}
-                        {movementLabels[movement.type] ?? movement.type}
-                      </span>
-                    </DataCell>
-                    <DataCell>{movement.description || "—"}</DataCell>
-                    <DataCell>{movement.createdBy?.username || "—"}</DataCell>
-                    <DataCell>
-                      {movement.receiptNumber ? (
-                        <div className="flex items-center gap-2">
-                          <span>{movement.receiptNumber}</span>
-                          {!movement.cashTransferId &&
-                            movement.type !== "TRANSFER_IN" &&
-                            movement.type !== "TRANSFER_OUT" &&
-                            movement.type !== "OPENING_BALANCE" && (
+                      >
+                        <td className="py-2.5 pl-3 pr-0">
+                          {hasReceipt(movement) && (
+                            <input
+                              type="checkbox"
+                              className="size-4 accent-primary align-middle"
+                              aria-label={`Seleccionar recibo ${movement.receiptNumber}`}
+                              checked={selected.has(movement.id)}
+                              onChange={() => toggle(movement.id)}
+                            />
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">
+                          {formatDate(movement.movementDate)}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                            <MovementIcon type={movement.type} />
+                            {movementLabels[movement.type] ?? movement.type}
+                          </span>
+                          {(category || reversed || movement.reversalOfId) && (
+                            <div className="mt-1 flex flex-wrap gap-1">
+                              {category && <StatusBadge>{category}</StatusBadge>}
+                              {reversed && <StatusBadge tone="danger">Reversado</StatusBadge>}
+                              {movement.reversalOfId && (
+                                <StatusBadge tone="warning">Reversa</StatusBadge>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                        <td className="max-w-72 px-3 py-2.5">
+                          {movement.counterpartyName && (
+                            <p className="truncate font-medium">{movement.counterpartyName}</p>
+                          )}
+                          <p className="line-clamp-2 text-xs text-muted-foreground">
+                            {movement.description ||
+                              movement.paymentOrder?.number ||
+                              movement.cashTransfer?.number ||
+                              "—"}
+                          </p>
+                          {movement.createdBy && (
+                            <p className="text-[11px] text-muted-foreground/80">
+                              Registró {movement.createdBy.username}
+                            </p>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          {hasReceipt(movement) ? (
+                            <div className="flex items-center gap-0.5">
+                              <button
+                                type="button"
+                                onClick={() => setPreview(movement)}
+                                className="inline-flex items-center gap-1 whitespace-nowrap rounded font-mono text-xs text-primary hover:underline"
+                                title="Ver recibo"
+                              >
+                                <FileText className="size-3.5" />
+                                {movement.receiptNumber}
+                              </button>
                               <Button
                                 type="button"
                                 size="icon"
                                 variant="ghost"
+                                className="size-7"
                                 aria-label={`Descargar recibo ${movement.receiptNumber}`}
-                                title="Descargar recibo PDF"
                                 disabled={downloadReceipt.isPending}
                                 onClick={() =>
                                   downloadReceipt.mutate({
@@ -549,205 +643,133 @@ export function CashBoxesPanel({ isAdmin }: { isAdmin: boolean }) {
                                   })
                                 }
                               >
-                                <Download className="size-4" />
+                                <Download className="size-3.5" />
+                              </Button>
+                            </div>
+                          ) : (
+                            <span className="font-mono text-xs text-muted-foreground">
+                              {movement.cashTransfer?.number ??
+                                movement.paymentOrder?.number ??
+                                "—"}
+                            </span>
+                          )}
+                        </td>
+                        <td
+                          className={cn(
+                            "whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums",
+                            !reversed && (value < 0 ? "text-rose-600" : "text-emerald-700"),
+                            reversed && "line-through",
+                          )}
+                        >
+                          {value < 0 ? "− " : "+ "}
+                          {formatMoney(Math.abs(value))}
+                        </td>
+                        {isAdmin && (
+                          <td className="px-2 py-2.5">
+                            {canReverse && (
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                className="size-7 text-muted-foreground"
+                                aria-label="Reversar movimiento"
+                                title="Reversar"
+                                onClick={() => setReversing(movement)}
+                              >
+                                <Undo2 className="size-3.5" />
                               </Button>
                             )}
-                        </div>
-                      ) : (
-                        "—"
-                      )}
-                    </DataCell>
-                    <DataCell className="text-right font-medium tabular-nums">
-                      {formatMoney(movement.amount)}
-                      {isAdmin && canReverse && (
-                        <div>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="link"
-                            onClick={() =>
-                              setReversingMovementId(
-                                reversingMovementId === movement.id
-                                  ? null
-                                  : movement.id,
-                              )
-                            }
-                          >
-                            Reversar
-                          </Button>
-                          {reversingMovementId === movement.id && (
-                            <form
-                              className="mt-2 flex min-w-56 gap-2"
-                              onSubmit={(event) =>
-                                submitReverse(event, movement.id)
-                              }
-                            >
-                              <Input
-                                name="reason"
-                                placeholder="Motivo obligatorio"
-                                maxLength={191}
-                                required
-                              />
-                              <Button
-                                type="submit"
-                                size="sm"
-                                variant="destructive"
-                                disabled={reverseMovement.isPending}
-                              >
-                                Confirmar
-                              </Button>
-                            </form>
-                          )}
-                        </div>
-                      )}
-                    </DataCell>
-                  </tr>
-                );
-              })}
-            </DataTable>
-          )}
-        </PanelCard>
-
-        <div className="space-y-6">
-          <PanelCard
-            title="Registrar movimiento"
-            description={
-              selectedBox
-                ? `Saldo actual: ${formatMoney(selectedBox.currentBalance)}`
-                : "Seleccioná una caja abierta."
-            }
-          >
-            {categoriesError && (
-              <QueryErrorState error={categoriesErrorDetail} />
-            )}
-            <form className="grid gap-3" onSubmit={submitMovement}>
-              <SelectField
-                id="movement-type"
-                label="Tipo"
-                value={movementType}
-                onChange={(event) =>
-                  setMovementType(
-                    event.target.value as CreateCashMovementDto["type"],
-                  )
-                }
-                required
-              >
-                <option value="INCOME">Ingreso</option>
-                <option value="EXPENSE">Egreso</option>
-                {isAdmin && <option value="ADJUSTMENT">Ajuste</option>}
-              </SelectField>
-              <Field label="Importe" htmlFor="movement-amount">
-                <Input
-                  id="movement-amount"
-                  name="amount"
-                  type="number"
-                  min={movementType === "ADJUSTMENT" ? undefined : "0.01"}
-                  step="0.01"
-                  required
-                />
-              </Field>
-              {movementType === "EXPENSE" && (
-                <>
-                  <SelectField
-                    id="movement-purpose"
-                    name="purpose"
-                    label="Finalidad"
-                    value={purpose}
-                    onChange={(event) =>
-                      setPurpose(
-                        event.target
-                          .value as NonNullable<CreateCashMovementDto["purpose"]>,
-                      )
-                    }
-                    required
-                  >
-                    <option value="EXPENSE">Gasto</option>
-                    <option value="OTHER">Otros</option>
-                  </SelectField>
-                  {purpose === "EXPENSE" && (
-                    <SelectField
-                      id="movement-category"
-                      name="expenseCategoryCode"
-                      label="Categoría de gasto"
-                      defaultValue=""
-                      required
-                    >
-                      <option value="" disabled>
-                        Seleccioná una categoría
-                      </option>
-                      {categories.map((category: CashExpenseCategory) => (
-                        <option key={category.code} value={category.code}>
-                          {category.name}
-                        </option>
-                      ))}
-                    </SelectField>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                  {visible.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={isAdmin ? 7 : 6}
+                        className="px-3 py-8 text-center text-sm text-muted-foreground"
+                      >
+                        Ningún movimiento coincide con el filtro.
+                      </td>
+                    </tr>
                   )}
-                </>
-              )}
-              <Field label="Fecha" htmlFor="movement-date">
-                <Input id="movement-date" name="movementDate" type="date" />
-              </Field>
-              <Field label="Descripción" htmlFor="movement-description">
-                <Input
-                  id="movement-description"
-                  name="description"
-                  maxLength={191}
-                  required={
-                    movementType === "ADJUSTMENT" ||
-                    (movementType === "EXPENSE" && purpose === "OTHER")
-                  }
-                />
-              </Field>
-              <SubmitButton
-                disabled={
-                  !selectedBox ||
-                  selectedBox.status !== "OPEN" ||
-                  createMovement.isPending ||
-                  (movementType === "EXPENSE" &&
-                    purpose === "EXPENSE" &&
-                    (categoriesError || categoriesLoading))
-                }
-              >
-                Registrar movimiento
-              </SubmitButton>
-            </form>
-          </PanelCard>
-
-          {isAdmin && selectedBox?.status === "OPEN" && (
-            <PanelCard
-              title="Cerrar caja"
-              description="Se registra el saldo del sistema, el arqueo y su diferencia."
-            >
-              <form className="grid gap-3" onSubmit={submitClose}>
-                <Field label="Efectivo contado" htmlFor="counted-balance">
-                  <Input
-                    id="counted-balance"
-                    name="countedBalance"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    required
-                  />
-                </Field>
-                <Field label="Observaciones" htmlFor="closure-observations">
-                  <Input
-                    id="closure-observations"
-                    name="observations"
-                    maxLength={191}
-                  />
-                </Field>
-                <SubmitButton
-                  variant="destructive"
-                  disabled={closeCashBox.isPending}
-                >
-                  <LockKeyhole className="mr-2 size-4" />
-                  Cerrar caja
-                </SubmitButton>
-              </form>
-            </PanelCard>
-          )}
-        </div>
+                </tbody>
+              </table>
+            </div>
+            <div className="flex flex-wrap justify-end gap-x-6 gap-y-1 border-t px-3 py-2 text-xs text-muted-foreground">
+              <span>
+                {visible.length} movimiento{visible.length === 1 ? "" : "s"}
+                {movements.length >= 100 && " (los 100 más recientes)"}
+              </span>
+              <span>
+                Entradas{" "}
+                <span className="font-medium tabular-nums text-emerald-700">
+                  {formatMoney(totals.incoming)}
+                </span>
+              </span>
+              <span>
+                Salidas{" "}
+                <span className="font-medium tabular-nums text-rose-600">
+                  {formatMoney(totals.outgoing)}
+                </span>
+              </span>
+            </div>
+          </>
+        )}
       </div>
-    </div>
+
+      <MovementDialog
+        box={box}
+        type={movementType}
+        onOpenChange={(open) => !open && setMovementType(null)}
+        onCreated={(movement) => {
+          if (movement?.id && movement.receiptNumber) setPreview(movement);
+        }}
+      />
+      {isAdmin && (
+        <CloseCashBoxDialog box={box} open={closing} onOpenChange={setClosing} />
+      )}
+      <ReverseDialog
+        open={reversing !== null}
+        onOpenChange={(open) => !open && setReversing(null)}
+        title="Reversar movimiento"
+        description={
+          reversing
+            ? `Se registra un movimiento inverso de ${formatMoney(reversing.amount)} con su propio recibo. El original se conserva.`
+            : ""
+        }
+        pending={reverseMovement.isPending}
+        onConfirm={(reason) =>
+          reversing &&
+          reverseMovement.mutate(
+            { id: reversing.id, dto: { reason } },
+            { onSuccess: () => setReversing(null) },
+          )
+        }
+      />
+      <ExportMovementsDialog box={box} open={exporting} onOpenChange={setExporting} />
+      <ReceiptPreviewDialog
+        movement={preview}
+        onOpenChange={(open) => !open && setPreview(null)}
+      />
+    </section>
   );
+}
+
+function MovementIcon({ type }: { type: CashMovement["type"] }) {
+  const base = "size-4 shrink-0";
+  switch (type) {
+    case "INCOME":
+      return <ArrowDownLeft className={cn(base, "text-emerald-600")} />;
+    case "EXPENSE":
+      return <ArrowUpRight className={cn(base, "text-rose-600")} />;
+    case "TRANSFER_IN":
+    case "TRANSFER_OUT":
+      return <ArrowLeftRight className={cn(base, "text-sky-600")} />;
+    case "ADJUSTMENT":
+      return <SlidersHorizontal className={cn(base, "text-amber-600")} />;
+    default:
+      return <Minus className={cn(base, "text-muted-foreground")} />;
+  }
 }

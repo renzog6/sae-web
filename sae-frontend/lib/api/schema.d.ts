@@ -1934,6 +1934,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/treasury/cash-boxes/{id}/movements/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export cash box movements to Excel
+         * @description Movimientos entre `from` y `to` (inclusive, YYYY-MM-DD; ambos opcionales), con saldo al inicio del período, saldo corrido y totales.
+         */
+        get: operations["TreasuryController_exportCashBoxMovements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/treasury/movements/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Download several movement receipts merged into one PDF
+         * @description Hasta 100 movimientos; los recibos van en orden de fecha.
+         */
+        post: operations["TreasuryController_findMovementReceipts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/treasury/cash-boxes/{id}/advances": {
         parameters: {
             query?: never;
@@ -5006,6 +5046,10 @@ export interface components {
             isActive?: boolean;
         };
         CreateCashBoxDto: Record<string, never>;
+        MovementReceiptsDto: {
+            /** @description Movimientos cuyos recibos se descargan (máx. 100) */
+            movementIds: number[];
+        };
         CreateCashMovementDto: Record<string, never>;
         CloseCashBoxDto: Record<string, never>;
         CreateCashTransferDto: Record<string, never>;
@@ -10348,6 +10392,51 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TreasuryController_exportCashBoxMovements: {
+        parameters: {
+            query?: {
+                /** @description Desde (inclusive), YYYY-MM-DD */
+                from?: string;
+                /** @description Hasta (inclusive), YYYY-MM-DD */
+                to?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TreasuryController_findMovementReceipts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MovementReceiptsDto"];
+            };
+        };
+        responses: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

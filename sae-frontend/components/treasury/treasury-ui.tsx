@@ -60,19 +60,25 @@ export function SelectField({
 export function PanelCard({
   title,
   description,
+  actions,
   children,
   className,
 }: {
-  title: string;
-  description?: string;
+  title: ReactNode;
+  description?: ReactNode;
+  /** Botones a la derecha del título */
+  actions?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
   return (
     <Card className={className}>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        {description && <CardDescription>{description}</CardDescription>}
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
+        <div className="min-w-0 space-y-1.5">
+          <CardTitle className="text-base">{title}</CardTitle>
+          {description && <CardDescription>{description}</CardDescription>}
+        </div>
+        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
@@ -110,10 +116,10 @@ export function DataTable({
   return (
     <div className="overflow-x-auto rounded-lg border">
       <table className="w-full min-w-[640px] text-sm">
-        <thead className="bg-muted/50 text-left text-muted-foreground">
+        <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
           <tr>
             {headers.map((header) => (
-              <th className="px-3 py-2.5 font-medium" key={header}>
+              <th className="whitespace-nowrap px-3 py-2 font-medium" key={header}>
                 {header}
               </th>
             ))}
@@ -137,9 +143,48 @@ export function DataCell({
   );
 }
 
-export function StatusBadge({ children }: { children: ReactNode }) {
+const badgeTones = {
+  neutral: "bg-muted text-foreground ring-border",
+  success: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  warning: "bg-amber-50 text-amber-800 ring-amber-200",
+  danger: "bg-red-50 text-red-700 ring-red-200",
+  info: "bg-sky-50 text-sky-700 ring-sky-200",
+} as const;
+
+export type BadgeTone = keyof typeof badgeTones;
+
+/** Tono de cada estado de tesorería */
+export const statusTones: Record<string, BadgeTone> = {
+  OPEN: "success",
+  CLOSED: "neutral",
+  DRAFT: "neutral",
+  PENDING: "warning",
+  PAID: "success",
+  REVERSED: "danger",
+  CANCELLED: "neutral",
+  SUBMITTED: "info",
+  APPROVED: "success",
+  REJECTED: "danger",
+};
+
+export function StatusBadge({
+  children,
+  tone = "neutral",
+  status,
+}: {
+  children: ReactNode;
+  tone?: BadgeTone;
+  /** Si se indica, el tono sale de `statusTones` */
+  status?: string;
+}) {
+  const resolved = status ? (statusTones[status] ?? tone) : tone;
   return (
-    <span className="inline-flex rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
+    <span
+      className={cn(
+        "inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset",
+        badgeTones[resolved],
+      )}
+    >
       {children}
     </span>
   );
@@ -178,7 +223,7 @@ export function SubmitButton({
 
 export function formatMoney(value?: string | number | null) {
   const amount = Number(value ?? 0);
-  return new Intl.NumberFormat("es-AR", {
+  return "$ " + new Intl.NumberFormat("es-AR", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(Number.isFinite(amount) ? amount : 0);

@@ -56,9 +56,13 @@ SAE Frontend is a Next.js 16 App Router application using TypeScript 5.x, Tailwi
 - **💵 Treasury**: The authenticated `/treasury` workspace supports cash boxes,
   balances, income/expense movements, company/employee payments, transfers,
   advances, and employee expense renditions. ADMIN manages financial approvals;
-  USER can operate assigned boxes and submit renditions. Cash movement receipts
-  for income, expense, and adjustment entries are downloadable as internal PDFs
-  from the movement history; transfer receipts are outside this phase.
+  USER can operate assigned boxes and submit renditions. Creating a box, income,
+  expense, adjustment, closing, reversals, transfers, payment orders and
+  renditions each open their own dialog. Receipts (A4 sheet, receipt on the top half) are
+  previewed in the app right after recording a movement and can be downloaded
+  from the movement history. Several movements can be selected to download
+  their receipts as one PDF, and a box's movements export to Excel for a
+  chosen date range; transfer receipts are outside this phase.
 - **📞 Contacts**: Polymorphic system for companies and people (email, phone, WhatsApp, etc.)
 - **👤 People & Families**: Physical person management with family relationships
 - **📍 Locations**: Complete geographic system (countries, provinces, cities, addresses)

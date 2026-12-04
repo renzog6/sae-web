@@ -610,12 +610,10 @@ export class ApiClient {
       delete headers["Content-Type"];
     }
 
-    console.log("XXX >>> ", JSON.stringify(body));
-
     return this.requestBlob(this.buildUrl(path), {
       method: "POST",
       headers,
-      body: JSON.stringify(body),
+      body: isFormData ? body : JSON.stringify(body),
       signal: options.signal,
     });
   }

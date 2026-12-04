@@ -19,6 +19,10 @@ import { CashBoxesPanel } from "./cash-boxes-panel";
 import { PaymentsPanel } from "./payments-panel";
 import { RenditionsPanel } from "./renditions-panel";
 import { TransfersPanel } from "./transfers-panel";
+import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { CreateCashBoxDialog } from "./cash-box-dialogs";
 import {
   EmptyState,
   formatMoney,
@@ -62,8 +66,10 @@ export function TreasuryWorkspace() {
 }
 
 function TreasuryDashboard({ isAdmin }: { isAdmin: boolean }) {
-  const { data: cashBoxes = [], isError: boxesError, error: boxesErrorDetail } =
-    useTreasuryCashBoxes();
+  const {
+    data: cashBoxes = [],
+    isLoading: boxesLoading,
+  } = useTreasuryCashBoxes();
   const {
     data: paymentOrders = [],
     isError: paymentsError,
@@ -75,16 +81,14 @@ function TreasuryDashboard({ isAdmin }: { isAdmin: boolean }) {
     error: renditionsErrorDetail,
   } = useTreasuryRenditions();
   const [activeTab, setActiveTab] = useState<TreasuryTab>("cash-boxes");
+  const [selectedBoxId, setSelectedBoxId] = useState(0);
+  const [creatingBox, setCreatingBox] = useState(false);
 
+  const openBoxes = cashBoxes.filter((box) => box.status === "OPEN");
   const totalBalance = useMemo(
     () =>
-      cashBoxes
-        .filter((box) => box.status === "OPEN")
-        .reduce(
-        (sum, box) => sum + Number(box.currentBalance || 0),
-        0,
-        ),
-    [cashBoxes],
+      openBoxes.reduce((sum, box) => sum + Number(box.currentBalance || 0), 0),
+    [openBoxes],
   );
   const pendingPayments = paymentOrders.filter(
     (order) => order.status === "PENDING",
@@ -92,67 +96,95 @@ function TreasuryDashboard({ isAdmin }: { isAdmin: boolean }) {
   const pendingRenditions = renditions.filter(
     (rendition) => rendition.status === "SUBMITTED",
   ).length;
+  const badges: Partial<Record<TreasuryTab, number>> = {
+    payments: pendingPayments,
+    renditions: pendingRenditions,
+  };
 
   return (
-    <div className="mx-auto max-w-screen-2xl space-y-6">
-      <header className="space-y-1">
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Landmark className="size-4" />
-          Administración financiera
+    <div className="mx-auto max-w-screen-2xl space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-bold tracking-tight">Tesorería</h1>
+          <p className="text-sm text-muted-foreground">
+            Cajas, pagos, transferencias y rendiciones sobre un libro de
+            movimientos auditable.
+          </p>
         </div>
-        <h1 className="text-3xl font-semibold tracking-tight">Tesorería</h1>
-        <p className="text-sm text-muted-foreground">
-          Controlá cajas, pagos, transferencias y rendiciones desde un libro de
-          movimientos auditable.
-        </p>
+        {isAdmin && (
+          <Button onClick={() => setCreatingBox(true)}>
+            <Plus className="mr-1.5 size-4" />
+            Nueva caja
+          </Button>
+        )}
       </header>
 
-      {boxesError && <QueryErrorState error={boxesErrorDetail} />}
       {isAdmin && paymentsError && <QueryErrorState error={paymentsErrorDetail} />}
       {renditionsError && <QueryErrorState error={renditionsErrorDetail} />}
 
-      <section className={`grid gap-3 ${isAdmin ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <SummaryCard
           icon={<Wallet className="size-4" />}
-          label="Saldo total en cajas abiertas"
+          label="Saldo en cajas abiertas"
           value={formatMoney(totalBalance)}
+          loading={boxesLoading}
+        />
+        <SummaryCard
+          icon={<Landmark className="size-4" />}
+          label="Cajas abiertas"
+          value={String(openBoxes.length)}
+          detail={
+            cashBoxes.length > openBoxes.length
+              ? `${cashBoxes.length - openBoxes.length} cerrada(s)`
+              : undefined
+          }
+          loading={boxesLoading}
         />
         {isAdmin && (
           <SummaryCard
             icon={<Banknote className="size-4" />}
-            label="Órdenes pendientes"
+            label="Órdenes de pago pendientes"
             value={String(pendingPayments)}
+            highlight={pendingPayments > 0}
+            onClick={() => setActiveTab("payments")}
           />
         )}
         <SummaryCard
           icon={<ClipboardList className="size-4" />}
-          label={isAdmin ? "Rendiciones por revisar" : "Mis rendiciones pendientes"}
+          label={isAdmin ? "Rendiciones por revisar" : "Mis rendiciones presentadas"}
           value={String(pendingRenditions)}
+          highlight={isAdmin && pendingRenditions > 0}
+          onClick={() => setActiveTab("renditions")}
         />
       </section>
 
       <div className="border-b">
         <nav
-          className="-mb-px flex gap-2 overflow-x-auto"
+          className="-mb-px flex gap-1 overflow-x-auto"
           aria-label="Secciones de tesorería"
         >
           {tabs
             .filter(({ id }) => isAdmin || id === "cash-boxes" || id === "renditions")
             .map(({ id, label, icon: Icon }) => (
-            <button
-              type="button"
-              key={id}
-              onClick={() => setActiveTab(id)}
-              aria-current={activeTab === id ? "page" : undefined}
-              className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium transition ${
-                activeTab === id
-                  ? "border-primary text-primary"
-                  : "border-transparent text-muted-foreground hover:border-muted-foreground/30 hover:text-foreground"
-              }`}
-            >
-              <Icon className="size-4" />
-              {label}
-            </button>
+              <button
+                type="button"
+                key={id}
+                onClick={() => setActiveTab(id)}
+                aria-current={activeTab === id ? "page" : undefined}
+                className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition ${
+                  activeTab === id
+                    ? "border-primary text-foreground"
+                    : "border-transparent text-muted-foreground hover:border-muted-foreground/30 hover:text-foreground"
+                }`}
+              >
+                <Icon className="size-4" />
+                {label}
+                {!!badges[id] && (
+                  <span className="rounded-full bg-amber-100 px-1.5 text-[11px] font-semibold tabular-nums text-amber-800">
+                    {badges[id]}
+                  </span>
+                )}
+              </button>
             ))}
         </nav>
       </div>
@@ -163,11 +195,29 @@ function TreasuryDashboard({ isAdmin }: { isAdmin: boolean }) {
         </EmptyState>
       ) : (
         <>
-          {activeTab === "cash-boxes" && <CashBoxesPanel isAdmin={isAdmin} />}
+          {activeTab === "cash-boxes" && (
+            <CashBoxesPanel
+              isAdmin={isAdmin}
+              selectedBoxId={selectedBoxId}
+              onSelectBox={setSelectedBoxId}
+              onCreateBox={() => setCreatingBox(true)}
+            />
+          )}
           {isAdmin && activeTab === "transfers" && <TransfersPanel />}
           {isAdmin && activeTab === "payments" && <PaymentsPanel />}
           {activeTab === "renditions" && <RenditionsPanel isAdmin={isAdmin} />}
         </>
+      )}
+
+      {isAdmin && (
+        <CreateCashBoxDialog
+          open={creatingBox}
+          onOpenChange={setCreatingBox}
+          onCreated={(box) => {
+            setActiveTab("cash-boxes");
+            setSelectedBoxId(box.id);
+          }}
+        />
       )}
     </div>
   );
@@ -177,18 +227,48 @@ function SummaryCard({
   icon,
   label,
   value,
+  detail,
+  highlight,
+  loading,
+  onClick,
 }: {
   icon: React.ReactNode;
   label: string;
   value: string;
+  detail?: string;
+  highlight?: boolean;
+  loading?: boolean;
+  onClick?: () => void;
 }) {
-  return (
-    <div className="rounded-xl border bg-card p-4 shadow-sm">
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+  const content = (
+    <>
+      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
         {icon}
         {label}
       </div>
-      <p className="mt-3 text-2xl font-semibold tabular-nums">{value}</p>
-    </div>
+      {loading ? (
+        <Skeleton className="mt-2 h-7 w-24" />
+      ) : (
+        <p
+          className={`mt-1 whitespace-nowrap text-xl font-semibold tabular-nums sm:text-2xl ${
+            highlight ? "text-amber-700" : ""
+          }`}
+        >
+          {value}
+        </p>
+      )}
+      {detail && <p className="text-xs text-muted-foreground">{detail}</p>}
+    </>
+  );
+  return onClick ? (
+    <button
+      type="button"
+      onClick={onClick}
+      className="rounded-lg border bg-card p-3 text-left shadow-sm transition-colors hover:border-primary/40"
+    >
+      {content}
+    </button>
+  ) : (
+    <div className="rounded-lg border bg-card p-3 shadow-sm">{content}</div>
   );
 }
