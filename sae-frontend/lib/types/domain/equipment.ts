@@ -62,8 +62,11 @@ export interface EquipmentTireSummary {
   positionCount: number;
   /** Ejes sin medida de neumático definida */
   axlesWithoutSize: number;
-  /** Neumáticos montados (asignaciones abiertas) */
+  /** Neumáticos montados en ruedas (asignaciones abiertas, sin auxilios) */
   mountedCount: number;
+  /** Posiciones de auxilio (eje SPARE) y auxilios montados */
+  spareCount: number;
+  spareMountedCount: number;
 }
 
 // ===== Equipment Axle =====

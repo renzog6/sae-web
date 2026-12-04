@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toaster";
 import { axleTypeLabels } from "@/lib/constants/tire.constants";
+import { axleShortLabel, isSpareAxle } from "@/lib/utils/axle-layout";
 import { useEquipments } from "@/lib/hooks/useEquipments";
 import {
   useCopyAxleTireSizes,
@@ -138,7 +139,9 @@ export function AxleTireSizesPanel({ equipment, axles, isAdmin }: Props) {
 
   if (!sortedAxles.length) return null;
 
-  const missing = sortedAxles.filter((a) => a.tireSizeId == null).length;
+  const missing = sortedAxles.filter(
+    (a) => a.tireSizeId == null && !isSpareAxle(a.axleType)
+  ).length;
 
   return (
     <Card>
@@ -161,10 +164,11 @@ export function AxleTireSizesPanel({ equipment, axles, isAdmin }: Props) {
               className="flex flex-wrap items-center justify-between gap-2"
             >
               <span className="text-sm">
-                <span className="font-medium">Eje {axle.order}</span>{" "}
+                <span className="font-medium">{axleShortLabel(axle)}</span>{" "}
                 <span className="text-muted-foreground">
-                  · {axleTypeLabels[axle.axleType as AxleType] ?? axle.axleType}{" "}
-                  · {axle.wheelCount} ruedas
+                  {isSpareAxle(axle.axleType)
+                    ? `· ${axle.wheelCount} posición(es)`
+                    : `· ${axleTypeLabels[axle.axleType as AxleType] ?? axle.axleType} · ${axle.wheelCount} ruedas`}
                 </span>
               </span>
               <Select
@@ -179,7 +183,7 @@ export function AxleTireSizesPanel({ equipment, axles, isAdmin }: Props) {
               >
                 <SelectTrigger
                   className="h-8 w-44 font-mono text-xs"
-                  aria-label={`Medida del eje ${axle.order}`}
+                  aria-label={`Medida: ${axleShortLabel(axle)}`}
                 >
                   <SelectValue placeholder="Sin definir" />
                 </SelectTrigger>

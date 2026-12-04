@@ -36,7 +36,7 @@ import {
 import { axleTypeLabels } from "@/lib/constants/tire.constants";
 import { useTireSizeOptions } from "@/lib/hooks/useAxleTireSizes";
 import { AxleType } from "@/lib/types/shared/enums";
-import { buildAxleSlots } from "@/lib/utils/axle-layout";
+import { buildAxleSlots, isSpareAxle } from "@/lib/utils/axle-layout";
 import type { EquipmentType } from "@/lib/types/domain/equipment";
 import type {
   AxleTemplate,
@@ -50,7 +50,8 @@ const NO_SIZE = "none";
 
 interface AxleRow {
   axleType: AxleType;
-  wheels: 2 | 4;
+  /** 2 simples o 4 duales; en el eje de auxilios, 1 o 2 */
+  wheels: 1 | 2 | 4;
   description: string;
   /** id de TireSize como string, o NO_SIZE */
   tireSizeId: string;
@@ -78,14 +79,27 @@ const defaultRows = (): AxleRow[] => [
   },
 ];
 
-/** Estructura del formulario → payload (posiciones en orden físico). */
+/**
+ * Estructura del formulario → payload (posiciones en orden físico). El eje de
+ * auxilios va siempre al final y no consume número de eje.
+ */
 function toAxlesInput(rows: AxleRow[]): AxleTemplateAxleInput[] {
-  return rows.map((row, i) => ({
+  const ordered = [
+    ...rows.filter((r) => !isSpareAxle(r.axleType)),
+    ...rows.filter((r) => isSpareAxle(r.axleType)),
+  ];
+  return ordered.map((row, i) => ({
     axleType: row.axleType,
     description: row.description.trim() || undefined,
     tireSizeId: row.tireSizeId === NO_SIZE ? null : Number(row.tireSizeId),
     positions: buildAxleSlots(i + 1, row.axleType, row.wheels),
   }));
+}
+
+/** Número visible de cada fila: los ejes se numeran; el auxilio, no. */
+function rowLabel(rows: AxleRow[], i: number) {
+  if (isSpareAxle(rows[i].axleType)) return "Auxilio";
+  return `Eje ${rows.slice(0, i + 1).filter((r) => !isSpareAxle(r.axleType)).length}`;
 }
 
 export const AxleTemplateEditorDialog: React.FC<Props> = ({
@@ -132,7 +146,11 @@ export const AxleTemplateEditorDialog: React.FC<Props> = ({
           .sort((a, b) => a.order - b.order)
           .map((a) => ({
             axleType: a.axleType,
-            wheels: a.positions.length >= 4 ? 4 : 2,
+            wheels: isSpareAxle(a.axleType)
+              ? (Math.min(Math.max(a.positions.length, 1), 2) as 1 | 2)
+              : a.positions.length >= 4
+                ? 4
+                : 2,
             description: a.description ?? "",
             tireSizeId: a.tireSizeId ? String(a.tireSizeId) : NO_SIZE,
           }))
@@ -160,14 +178,20 @@ export const AxleTemplateEditorDialog: React.FC<Props> = ({
       slots: axle.positions.map((p) => ({
         id: `p-${i}-${p.positionKey}`,
         positionKey: p.positionKey,
-        positionNumber: ++n,
+        positionNumber: isSpareAxle(axle.axleType) ? null : ++n,
         side: p.side,
         isDual: !!p.isDual,
       })),
     }));
   }, [axlesInput, tireSizes]);
 
-  const wheelTotal = rows.reduce((acc, r) => acc + r.wheels, 0);
+  const wheelTotal = rows
+    .filter((r) => !isSpareAxle(r.axleType))
+    .reduce((acc, r) => acc + r.wheels, 0);
+  const spareTotal = rows
+    .filter((r) => isSpareAxle(r.axleType))
+    .reduce((acc, r) => acc + r.wheels, 0);
+  const hasSpareRow = spareTotal > 0;
   const codeValid = !code || /^[A-Z0-9_]+$/.test(code);
   const canSave = name.trim().length > 0 && rows.length > 0 && codeValid;
   const saving = createMutation.isPending || updateMutation.isPending;
@@ -296,6 +320,8 @@ export const AxleTemplateEditorDialog: React.FC<Props> = ({
               <div className="flex items-center justify-between">
                 <Label>
                   Ejes ({rows.length}/{MAX_AXLES}) · {wheelTotal} ruedas
+                  {hasSpareRow &&
+                    ` · ${spareTotal} auxilio${spareTotal > 1 ? "s" : ""}`}
                 </Label>
                 <Button
                   type="button"
@@ -307,7 +333,10 @@ export const AxleTemplateEditorDialog: React.FC<Props> = ({
                       ...prev,
                       {
                         axleType:
-                          prev[prev.length - 1]?.axleType ?? AxleType.TRAILER,
+                          [...prev]
+                            .reverse()
+                            .find((r) => !isSpareAxle(r.axleType))?.axleType ??
+                          AxleType.TRAILER,
                         wheels: 4,
                         description: "",
                         tireSizeId: NO_SIZE,
@@ -327,20 +356,35 @@ export const AxleTemplateEditorDialog: React.FC<Props> = ({
                     className="grid grid-cols-[auto_1fr_1fr_auto] items-center gap-2 rounded-lg border p-2 sm:grid-cols-[auto_1fr_1fr_1fr_auto]"
                   >
                     <span className="w-12 text-xs font-semibold text-gray-500">
-                      Eje {i + 1}
+                      {rowLabel(rows, i)}
                     </span>
                     <Select
                       value={row.axleType}
-                      onValueChange={(v) =>
-                        updateRow(i, { axleType: v as AxleType })
-                      }
+                      onValueChange={(v) => {
+                        const toSpare = isSpareAxle(v);
+                        updateRow(i, {
+                          axleType: v as AxleType,
+                          // El auxilio lleva 1 o 2; los ejes, 2 o 4
+                          ...(toSpare && row.wheels === 4 ? { wheels: 1 } : {}),
+                          ...(!toSpare && row.wheels === 1 ? { wheels: 2 } : {}),
+                        });
+                      }}
                     >
                       <SelectTrigger aria-label={`Tipo del eje ${i + 1}`}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         {Object.values(AxleType).map((t) => (
-                          <SelectItem key={t} value={t}>
+                          <SelectItem
+                            key={t}
+                            value={t}
+                            // Un solo eje de auxilios por plantilla
+                            disabled={
+                              isSpareAxle(t) &&
+                              hasSpareRow &&
+                              !isSpareAxle(row.axleType)
+                            }
+                          >
                             {axleTypeLabels[t]}
                           </SelectItem>
                         ))}
@@ -349,15 +393,24 @@ export const AxleTemplateEditorDialog: React.FC<Props> = ({
                     <Select
                       value={String(row.wheels)}
                       onValueChange={(v) =>
-                        updateRow(i, { wheels: v === "4" ? 4 : 2 })
+                        updateRow(i, { wheels: Number(v) as 1 | 2 | 4 })
                       }
                     >
-                      <SelectTrigger aria-label={`Ruedas del eje ${i + 1}`}>
+                      <SelectTrigger aria-label={`Ruedas: ${rowLabel(rows, i)}`}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="2">2 simples</SelectItem>
-                        <SelectItem value="4">4 duales</SelectItem>
+                        {isSpareAxle(row.axleType) ? (
+                          <>
+                            <SelectItem value="1">1 auxilio</SelectItem>
+                            <SelectItem value="2">2 auxilios</SelectItem>
+                          </>
+                        ) : (
+                          <>
+                            <SelectItem value="2">2 simples</SelectItem>
+                            <SelectItem value="4">4 duales</SelectItem>
+                          </>
+                        )}
                       </SelectContent>
                     </Select>
                     <Select

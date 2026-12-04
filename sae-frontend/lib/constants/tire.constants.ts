@@ -56,6 +56,8 @@ export const tirePositionLabels: Record<TirePosition, string> = {
   [TirePosition.E4ID]: "Eje 4 Izquierdo Externo",
   [TirePosition.E4DI]: "Eje 4 Derecho Interno",
   [TirePosition.E4DD]: "Eje 4 Derecho Externo",
+  [TirePosition.SP1]: "Auxilio 1",
+  [TirePosition.SP2]: "Auxilio 2",
   [TirePosition.SPARE]: "Rueda de auxilio",
   [TirePosition.UNKNOWN]: "Sin posición",
 } as const;
@@ -77,6 +79,7 @@ export const axleTypeLabels: Record<AxleType, string> = {
   [AxleType.DRIVE]: "Motriz",
   [AxleType.TRAILER]: "Remolque",
   [AxleType.TAG]: "Tag",
+  [AxleType.SPARE]: "Auxilio",
 } as const;
 
 // Tire side labels

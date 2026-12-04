@@ -105,7 +105,8 @@ export const EquipmentAxleConfigurator: React.FC<Props> = ({
     axleOrder: number,
     axleType: AxleType | "" = axleForm.axleType
   ): PositionForm[] => {
-    if (!wheelCount || wheelCount < 2) return [];
+    const minWheels = axleType === AxleType.SPARE ? 1 : 2;
+    if (!wheelCount || wheelCount < minWheels) return [];
     return buildAxleSlots(axleOrder, axleType, wheelCount).map((slot) => ({
       positionKey: slot.positionKey,
       side: slot.side,
@@ -139,7 +140,8 @@ export const EquipmentAxleConfigurator: React.FC<Props> = ({
         slots: positions.map((pos, index) => ({
           id: index + 1,
           positionKey: pos.positionKey || "?",
-          positionNumber: index + 1,
+          positionNumber:
+            axleForm.axleType === AxleType.SPARE ? null : index + 1,
           side: pos.side || TireSide.LEFT,
           isDual: pos.isDual,
         })),
@@ -351,6 +353,11 @@ export const EquipmentAxleConfigurator: React.FC<Props> = ({
                 onChange={(e) => handleWheelCountChange(e.target.value)}
                 required
               />
+              {axleForm.axleType === AxleType.SPARE && (
+                <p className="text-xs text-muted-foreground">
+                  Auxilios: 1 o 2. No se numeran con las ruedas ni suman km.
+                </p>
+              )}
             </div>
           </div>
 

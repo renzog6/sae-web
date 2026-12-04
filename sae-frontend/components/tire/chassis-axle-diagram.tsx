@@ -2,7 +2,7 @@
 "use client";
 
 import React, { useMemo } from "react";
-import { ChevronUp, Settings } from "lucide-react";
+import { ChevronUp, LifeBuoy, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   Tooltip,
@@ -12,7 +12,13 @@ import {
 } from "@/components/ui/tooltip";
 import { axleTypeLabels } from "@/lib/constants/tire.constants";
 import { AxleType } from "@/lib/types/shared/enums";
-import { slotSideOf, sortSlots } from "@/lib/utils/axle-layout";
+import {
+  isSpareAxle,
+  isSparePositionKey,
+  slotShortLabel,
+  slotSideOf,
+  sortSlots,
+} from "@/lib/utils/axle-layout";
 import type { EquipmentAxle } from "@/lib/types/domain/equipment";
 import type { TirePositionConfig } from "@/lib/types/domain/tire";
 import type { AxleTemplate } from "@/lib/types/domain/axle-template";
@@ -115,6 +121,10 @@ const AXLE_STYLES: Record<string, { bar: string; badge: string }> = {
     bar: "bg-slate-400",
     badge: "bg-slate-50 text-slate-700 ring-slate-200",
   },
+  [AxleType.SPARE]: {
+    bar: "bg-violet-400",
+    badge: "bg-violet-50 text-violet-700 ring-violet-200",
+  },
 };
 
 const HEALTH_STRIPE = {
@@ -151,7 +161,9 @@ const Wheel: React.FC<WheelProps> = ({
 }) => {
   const { w, h, text } = SIZES[size];
   const empty = operational && !state?.mounted;
-  const number = slot.positionNumber ?? undefined;
+  const spare = isSparePositionKey(slot.positionKey);
+  const number =
+    spare || slot.positionNumber != null ? slotShortLabel(slot) : undefined;
   const stripe = state?.mounted
     ? HEALTH_STRIPE[state.health ?? "ok"]
     : operational
@@ -206,7 +218,7 @@ const Wheel: React.FC<WheelProps> = ({
             "font-semibold",
             empty ? "fill-gray-400" : "fill-white"
           )}
-          style={{ fontSize: 12 }}
+          style={{ fontSize: spare ? 10 : 12 }}
         >
           {number}
         </text>
@@ -250,7 +262,9 @@ const Wheel: React.FC<WheelProps> = ({
   }
 
   const tooltipLines = [
-    `Pos. ${number ?? "-"} · ${slot.positionKey}${slot.isDual ? " (dual)" : ""}`,
+    spare
+      ? `Auxilio ${number} · ${slot.positionKey}`
+      : `Pos. ${number ?? "-"} · ${slot.positionKey}${slot.isDual ? " (dual)" : ""}`,
     ...(state?.mounted ? state.details ?? [] : ["Sin asignar"]),
   ];
 
@@ -308,9 +322,19 @@ export const ChassisAxleDiagram: React.FC<Props> = ({
   emptyMessage = "No hay ejes configurados",
   className,
 }) => {
+  // Los auxilios no van sobre el chasis: se dibujan aparte, detrás
+  const spareSlots = useMemo(
+    () =>
+      sortSlots(
+        axles.filter((a) => isSpareAxle(a.axleType)).flatMap((a) => a.slots)
+      ),
+    [axles]
+  );
+  const spareAxle = axles.find((a) => isSpareAxle(a.axleType));
+
   const rows = useMemo(
     () =>
-      axles.map((axle) => {
+      axles.filter((a) => !isSpareAxle(a.axleType)).map((axle) => {
         const sorted = sortSlots(axle.slots);
         return {
           axle,
@@ -322,8 +346,8 @@ export const ChassisAxleDiagram: React.FC<Props> = ({
   );
 
   const totalWheels = useMemo(
-    () => axles.reduce((acc, a) => acc + a.slots.length, 0),
-    [axles]
+    () => rows.reduce((acc, r) => acc + r.axle.slots.length, 0),
+    [rows]
   );
 
   if (isLoading) {
@@ -360,7 +384,9 @@ export const ChassisAxleDiagram: React.FC<Props> = ({
           className
         )}
         role="group"
-        aria-label={`Diagrama de chasis: ${axles.length} ejes, ${totalWheels} ruedas`}
+        aria-label={`Diagrama de chasis: ${rows.length} ejes, ${totalWheels} ruedas${
+          spareSlots.length ? `, ${spareSlots.length} auxilio(s)` : ""
+        }`}
       >
         {size === "md" && (
           <div className="mb-2 flex flex-col items-center text-[10px] font-semibold uppercase tracking-widest text-gray-400">
@@ -451,6 +477,43 @@ export const ChassisAxleDiagram: React.FC<Props> = ({
             })}
           </div>
         </div>
+
+        {spareSlots.length > 0 && (
+          <div
+            className={cn(
+              "mx-auto flex w-fit flex-col items-center rounded-lg border border-dashed border-violet-300 bg-violet-50/40",
+              size === "md" ? "mt-4 px-4 pb-2 pt-1.5" : "mt-1 px-1.5 py-1"
+            )}
+          >
+            {showLabels && (
+              <span className="mb-1 flex items-center gap-1 text-[10px] font-medium text-violet-700">
+                <LifeBuoy className="h-3 w-3" />
+                Auxilio{spareSlots.length > 1 ? "s" : ""}
+                {spareAxle?.tireSize && (
+                  <span className="font-mono font-semibold">
+                    · {spareAxle.tireSize}
+                  </span>
+                )}
+              </span>
+            )}
+            <div className={cn("flex items-start", sz.gap, size === "md" && "gap-3")}>
+              {spareSlots.map((slot) => (
+                <Wheel
+                  key={slot.id}
+                  slot={slot}
+                  size={size}
+                  operational={operational}
+                  state={getSlotState?.(slot)}
+                  selected={selectedSlotId === slot.id}
+                  tilt={0}
+                  onClick={
+                    onSelectSlot ? () => onSelectSlot(slot.id) : undefined
+                  }
+                />
+              ))}
+            </div>
+          </div>
+        )}
 
         {size === "md" && operational && (
           <div className="mt-4 flex flex-wrap items-center justify-center gap-4 text-[11px] text-gray-500">

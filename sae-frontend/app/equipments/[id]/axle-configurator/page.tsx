@@ -34,6 +34,8 @@ import {
 } from "@/components/tire/chassis-axle-diagram";
 import { EquipmentAxleConfigurator } from "@/components/equipment/equipment-axle-configurator";
 import { AxleTireSizesPanel } from "@/components/equipment/axle-tire-sizes-panel";
+import { SpareTiresPanel } from "@/components/equipment/spare-tires-panel";
+import { isSpareAxle } from "@/lib/utils/axle-layout";
 import {
   AxleTemplateCard,
   templateWheelCount,
@@ -119,7 +121,12 @@ export default function AxleConfiguratorPage() {
     (t) => t.id === equipment?.axleTemplateId
   );
   const hasAxles = axles.length > 0;
-  const totalWheels = positions.length;
+  const wheelAxleCount = axles.filter((a) => !isSpareAxle(a.axleType)).length;
+  const spareIds = new Set(
+    axles.filter((a) => isSpareAxle(a.axleType)).map((a) => a.id)
+  );
+  const totalWheels = positions.filter((p) => !spareIds.has(p.axleId)).length;
+  const totalSpares = positions.length - totalWheels;
 
   const applyTemplate = async () => {
     if (!selectedTemplate) return;
@@ -185,7 +192,9 @@ export default function AxleConfiguratorPage() {
               Configuración actual
               {hasAxles && (
                 <Badge variant="secondary">
-                  {axles.length} ejes · {totalWheels} ruedas
+                  {wheelAxleCount} ejes · {totalWheels} ruedas
+                  {totalSpares > 0 &&
+                    ` · ${totalSpares} auxilio${totalSpares > 1 ? "s" : ""}`}
                 </Badge>
               )}
             </CardTitle>
@@ -208,6 +217,11 @@ export default function AxleConfiguratorPage() {
         </Card>
         <AxleTireSizesPanel
           equipment={equipment}
+          axles={axles}
+          isAdmin={isAdmin}
+        />
+        <SpareTiresPanel
+          equipmentId={equipmentId}
           axles={axles}
           isAdmin={isAdmin}
         />

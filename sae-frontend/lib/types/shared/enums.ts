@@ -160,6 +160,8 @@ export enum TirePosition {
   E4ID = "E4ID", // Eje 4 Izquierdo Externo
   E4DI = "E4DI", // Eje 4 Derecho Interno
   E4DD = "E4DD", // Eje 4 Derecho Externo
+  SP1 = "SP1", // Auxilio 1
+  SP2 = "SP2", // Auxilio 2
   SPARE = "SPARE", // Rueda de auxilio
   UNKNOWN = "UNKNOWN", // Sin posición definida
 }
@@ -181,6 +183,7 @@ export enum AxleType {
   DRIVE = "DRIVE",
   TRAILER = "TRAILER",
   TAG = "TAG",
+  SPARE = "SPARE", // Auxilios: no ruedan ni se numeran
 }
 
 // Contact types

@@ -847,7 +847,7 @@ export interface paths {
         };
         /**
          * Fleet tire summary
-         * @description Active equipment with axle/position counts, mounted tires and axles without tire size. Only equipment with axles unless includeWithoutAxles=true.
+         * @description Active equipment with axle/position counts, mounted tires and axles without tire size; spare positions are counted apart (spareCount, spareMountedCount). Only equipment with axles unless includeWithoutAxles=true.
          */
         get: operations["EquipmentAxlesController_equipmentTireSummary"];
         put?: never;
@@ -873,6 +873,26 @@ export interface paths {
         put: operations["EquipmentAxlesController_setTireSizes"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/equipment-axles/equipment/{equipmentId}/spare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove the spare axle
+         * @description Deletes the spare axle (SPARE) of an equipment and its positions. Fails with 409 if a spare tire is mounted or the positions have assignment history.
+         */
+        delete: operations["EquipmentAxlesController_removeSpareAxle"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4483,11 +4503,11 @@ export interface components {
              */
             order: number;
             /**
-             * @description Type of axle (FRONT, DRIVE, TRAILER, TAG)
+             * @description Type of axle (FRONT, DRIVE, TRAILER, TAG, SPARE). SPARE holds 1-2 spare tires (SP1, SP2) that are not numbered and do not add km
              * @example DRIVE
              * @enum {string}
              */
-            axleType: "FRONT" | "DRIVE" | "TRAILER" | "TAG";
+            axleType: "FRONT" | "DRIVE" | "TRAILER" | "TAG" | "SPARE";
             /**
              * @description Number of wheels on this axle
              * @example 4
@@ -4544,11 +4564,11 @@ export interface components {
              */
             order?: number;
             /**
-             * @description Type of axle (FRONT, DRIVE, TRAILER, TAG)
+             * @description Type of axle (FRONT, DRIVE, TRAILER, TAG, SPARE). SPARE holds 1-2 spare tires (SP1, SP2) that are not numbered and do not add km
              * @example DRIVE
              * @enum {string}
              */
-            axleType?: "FRONT" | "DRIVE" | "TRAILER" | "TAG";
+            axleType?: "FRONT" | "DRIVE" | "TRAILER" | "TAG" | "SPARE";
             /**
              * @description Number of wheels on this axle
              * @example 4
@@ -4585,7 +4605,7 @@ export interface components {
              * @example E2ID
              * @enum {string}
              */
-            positionKey: "DI" | "DD" | "E1I" | "E1D" | "E2I" | "E2D" | "E3I" | "E3D" | "E4I" | "E4D" | "E1II" | "E1ID" | "E1DI" | "E1DD" | "E2II" | "E2ID" | "E2DI" | "E2DD" | "E3II" | "E3ID" | "E3DI" | "E3DD" | "E4II" | "E4ID" | "E4DI" | "E4DD" | "SPARE" | "UNKNOWN";
+            positionKey: "DI" | "DD" | "E1I" | "E1D" | "E2I" | "E2D" | "E3I" | "E3D" | "E4I" | "E4D" | "E1II" | "E1ID" | "E1DI" | "E1DD" | "E2II" | "E2ID" | "E2DI" | "E2DD" | "E3II" | "E3ID" | "E3DI" | "E3DD" | "E4II" | "E4ID" | "E4DI" | "E4DD" | "SP1" | "SP2" | "SPARE" | "UNKNOWN";
             /**
              * @example LEFT
              * @enum {string}
@@ -4602,7 +4622,7 @@ export interface components {
              * @example DRIVE
              * @enum {string}
              */
-            axleType: "FRONT" | "DRIVE" | "TRAILER" | "TAG";
+            axleType: "FRONT" | "DRIVE" | "TRAILER" | "TAG" | "SPARE";
             /** @example Motriz dual */
             description?: string;
             /**
@@ -5650,12 +5670,12 @@ export interface components {
              * @description From position
              * @enum {string}
              */
-            fromPosition?: "DI" | "DD" | "E1I" | "E1D" | "E2I" | "E2D" | "E3I" | "E3D" | "E4I" | "E4D" | "E1II" | "E1ID" | "E1DI" | "E1DD" | "E2II" | "E2ID" | "E2DI" | "E2DD" | "E3II" | "E3ID" | "E3DI" | "E3DD" | "E4II" | "E4ID" | "E4DI" | "E4DD" | "SPARE" | "UNKNOWN";
+            fromPosition?: "DI" | "DD" | "E1I" | "E1D" | "E2I" | "E2D" | "E3I" | "E3D" | "E4I" | "E4D" | "E1II" | "E1ID" | "E1DI" | "E1DD" | "E2II" | "E2ID" | "E2DI" | "E2DD" | "E3II" | "E3ID" | "E3DI" | "E3DD" | "E4II" | "E4ID" | "E4DI" | "E4DD" | "SP1" | "SP2" | "SPARE" | "UNKNOWN";
             /**
              * @description To position
              * @enum {string}
              */
-            toPosition?: "DI" | "DD" | "E1I" | "E1D" | "E2I" | "E2D" | "E3I" | "E3D" | "E4I" | "E4D" | "E1II" | "E1ID" | "E1DI" | "E1DD" | "E2II" | "E2ID" | "E2DI" | "E2DD" | "E3II" | "E3ID" | "E3DI" | "E3DD" | "E4II" | "E4ID" | "E4DI" | "E4DD" | "SPARE" | "UNKNOWN";
+            toPosition?: "DI" | "DD" | "E1I" | "E1D" | "E2I" | "E2D" | "E3I" | "E3D" | "E4I" | "E4D" | "E1II" | "E1ID" | "E1DI" | "E1DD" | "E2II" | "E2ID" | "E2DI" | "E2DD" | "E3II" | "E3ID" | "E3DI" | "E3DD" | "E4II" | "E4ID" | "E4DI" | "E4DD" | "SP1" | "SP2" | "SPARE" | "UNKNOWN";
             /**
              * @description Target TirePositionConfig ID (preferred over toPosition, which is resolved by key in the target equipment)
              * @example 42
@@ -5700,12 +5720,12 @@ export interface components {
              * @description From position
              * @enum {string}
              */
-            fromPosition?: "DI" | "DD" | "E1I" | "E1D" | "E2I" | "E2D" | "E3I" | "E3D" | "E4I" | "E4D" | "E1II" | "E1ID" | "E1DI" | "E1DD" | "E2II" | "E2ID" | "E2DI" | "E2DD" | "E3II" | "E3ID" | "E3DI" | "E3DD" | "E4II" | "E4ID" | "E4DI" | "E4DD" | "SPARE" | "UNKNOWN";
+            fromPosition?: "DI" | "DD" | "E1I" | "E1D" | "E2I" | "E2D" | "E3I" | "E3D" | "E4I" | "E4D" | "E1II" | "E1ID" | "E1DI" | "E1DD" | "E2II" | "E2ID" | "E2DI" | "E2DD" | "E3II" | "E3ID" | "E3DI" | "E3DD" | "E4II" | "E4ID" | "E4DI" | "E4DD" | "SP1" | "SP2" | "SPARE" | "UNKNOWN";
             /**
              * @description To position
              * @enum {string}
              */
-            toPosition?: "DI" | "DD" | "E1I" | "E1D" | "E2I" | "E2D" | "E3I" | "E3D" | "E4I" | "E4D" | "E1II" | "E1ID" | "E1DI" | "E1DD" | "E2II" | "E2ID" | "E2DI" | "E2DD" | "E3II" | "E3ID" | "E3DI" | "E3DD" | "E4II" | "E4ID" | "E4DI" | "E4DD" | "SPARE" | "UNKNOWN";
+            toPosition?: "DI" | "DD" | "E1I" | "E1D" | "E2I" | "E2D" | "E3I" | "E3D" | "E4I" | "E4D" | "E1II" | "E1ID" | "E1DI" | "E1DD" | "E2II" | "E2ID" | "E2DI" | "E2DD" | "E3II" | "E3ID" | "E3DI" | "E3DD" | "E4II" | "E4ID" | "E4DI" | "E4DD" | "SP1" | "SP2" | "SPARE" | "UNKNOWN";
             /**
              * Format: date-time
              * @description Rotation date
@@ -5918,7 +5938,7 @@ export interface components {
              */
             modelId: number;
             /** @enum {string} */
-            position?: "DI" | "DD" | "E1I" | "E1D" | "E2I" | "E2D" | "E3I" | "E3D" | "E4I" | "E4D" | "E1II" | "E1ID" | "E1DI" | "E1DD" | "E2II" | "E2ID" | "E2DI" | "E2DD" | "E3II" | "E3ID" | "E3DI" | "E3DD" | "E4II" | "E4ID" | "E4DI" | "E4DD" | "SPARE" | "UNKNOWN";
+            position?: "DI" | "DD" | "E1I" | "E1D" | "E2I" | "E2D" | "E3I" | "E3D" | "E4I" | "E4D" | "E1II" | "E1ID" | "E1DI" | "E1DD" | "E2II" | "E2ID" | "E2DI" | "E2DD" | "E3II" | "E3ID" | "E3DI" | "E3DD" | "E4II" | "E4ID" | "E4DI" | "E4DD" | "SP1" | "SP2" | "SPARE" | "UNKNOWN";
             /**
              * @default IN_STOCK
              * @enum {string}
@@ -5942,7 +5962,7 @@ export interface components {
              */
             modelId?: number;
             /** @enum {string} */
-            position?: "DI" | "DD" | "E1I" | "E1D" | "E2I" | "E2D" | "E3I" | "E3D" | "E4I" | "E4D" | "E1II" | "E1ID" | "E1DI" | "E1DD" | "E2II" | "E2ID" | "E2DI" | "E2DD" | "E3II" | "E3ID" | "E3DI" | "E3DD" | "E4II" | "E4ID" | "E4DI" | "E4DD" | "SPARE" | "UNKNOWN";
+            position?: "DI" | "DD" | "E1I" | "E1D" | "E2I" | "E2D" | "E3I" | "E3D" | "E4I" | "E4D" | "E1II" | "E1ID" | "E1DI" | "E1DD" | "E2II" | "E2ID" | "E2DI" | "E2DD" | "E3II" | "E3ID" | "E3DI" | "E3DD" | "E4II" | "E4ID" | "E4DI" | "E4DD" | "SP1" | "SP2" | "SPARE" | "UNKNOWN";
             /**
              * @default IN_STOCK
              * @enum {string}
@@ -8004,6 +8024,25 @@ export interface operations {
                 "application/json": components["schemas"]["SetAxleTireSizesDto"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EquipmentAxlesController_removeSpareAxle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                equipmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {

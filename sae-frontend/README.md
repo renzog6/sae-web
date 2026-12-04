@@ -76,6 +76,10 @@ SAE Frontend is a Next.js 16 App Router application using TypeScript 5.x, Tailwi
   ADMIN only). `/equipments/[id]/axle-configurator` applies a template to an
   equipment in one step, suggesting the ones matching its type, and keeps manual
   per-axle adjustment as a secondary tab.
+- **🛟 Spare Tires**: the axle configurator adds 1 or 2 spare positions (a
+  `SPARE` axle with `SP1`/`SP2`). The chassis diagram shows them as A1/A2 behind
+  the chassis; the assignments screen counts them apart from the wheels and
+  filters equipment with an empty spare.
 - **📏 Tire Sizes per Axle**: the axle configurator lets ADMIN set the tire size
   each axle uses (e.g. one size on the front and another on the rear) or copy them
   from another equipment, listing same-model equipment first. When mounting, the

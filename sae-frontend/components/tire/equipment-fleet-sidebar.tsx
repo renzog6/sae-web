@@ -4,6 +4,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  LifeBuoy,
   PanelLeftClose,
   PanelLeftOpen,
   Ruler,
@@ -18,13 +19,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { EquipmentTireSummary } from "@/lib/types/domain/equipment";
 
-export type FleetStatusFilter = "all" | "free" | "full" | "noSize";
+export type FleetStatusFilter = "all" | "free" | "full" | "noSize" | "noSpare";
 
 const STATUS_OPTIONS: Array<{ value: FleetStatusFilter; label: string }> = [
   { value: "all", label: "Todos" },
   { value: "free", label: "Libres" },
   { value: "full", label: "Completos" },
   { value: "noSize", label: "Sin medida" },
+  { value: "noSpare", label: "Sin auxilio" },
 ];
 
 const NO_TYPE = -1;
@@ -37,6 +39,9 @@ function matchesStatus(e: EquipmentTireSummary, status: FleetStatusFilter) {
       return e.positionCount > 0 && e.mountedCount >= e.positionCount;
     case "noSize":
       return e.axlesWithoutSize > 0;
+    case "noSpare":
+      // Tiene posiciones de auxilio, pero alguna vacía
+      return e.spareCount > 0 && e.spareMountedCount < e.spareCount;
     default:
       return true;
   }
@@ -267,7 +272,7 @@ export function EquipmentFleetSidebar({
 
         {/* Estado de ocupación */}
         <div
-          className="grid grid-cols-4 gap-0.5 rounded-md bg-muted p-0.5"
+          className="grid grid-cols-5 gap-0.5 rounded-md bg-muted p-0.5"
           role="radiogroup"
           aria-label="Filtrar por estado"
         >
@@ -279,7 +284,7 @@ export function EquipmentFleetSidebar({
               aria-checked={status === o.value}
               onClick={() => setStatus(o.value)}
               className={cn(
-                "rounded px-1 py-1 text-[11px] leading-tight transition-colors",
+                "rounded px-0.5 py-1 text-[10.5px] leading-tight transition-colors",
                 status === o.value
                   ? "bg-background font-medium text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
@@ -437,6 +442,20 @@ function FleetItem({
           <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
             {e.mountedCount}/{e.positionCount}
           </span>
+          {e.spareCount > 0 && (
+            <span
+              className={cn(
+                "shrink-0",
+                e.spareMountedCount < e.spareCount
+                  ? "text-amber-600"
+                  : "text-violet-500"
+              )}
+              title={`Auxilio ${e.spareMountedCount}/${e.spareCount}`}
+              aria-label={`Auxilio ${e.spareMountedCount} de ${e.spareCount}`}
+            >
+              <LifeBuoy className="h-3.5 w-3.5" />
+            </span>
+          )}
           {e.axlesWithoutSize > 0 && (
             <span
               className="shrink-0 text-amber-600"

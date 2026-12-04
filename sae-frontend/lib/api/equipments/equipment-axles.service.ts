@@ -94,6 +94,19 @@ class EquipmentAxlesServiceClass extends BaseApiService<
     );
   }
 
+  /** DELETE /equipment/:id/spare — quita el eje de auxilios sin historial (ADMIN) */
+  async removeSpareAxle(equipmentId: number) {
+    return ApiErrorHandler.handleApiCall(
+      () =>
+        ApiClient.delete<{ data: { equipmentId: number; removedAxleId: number } }>(
+          `${this.basePath}/equipment/${equipmentId}/spare`
+        ),
+      this.constructor.name,
+      "removeSpareAxle",
+      { equipmentId }
+    );
+  }
+
   /** PUT /equipment/:id/tire-sizes — medidas por eje en bloque (ADMIN) */
   async setTireSizes(
     equipmentId: number,

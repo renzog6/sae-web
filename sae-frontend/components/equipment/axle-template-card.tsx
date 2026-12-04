@@ -10,9 +10,19 @@ import {
   chassisFromTemplate,
 } from "@/components/tire/chassis-axle-diagram";
 import type { AxleTemplate } from "@/lib/types/domain/axle-template";
+import { isSpareAxle } from "@/lib/utils/axle-layout";
 
+/** Ruedas de la plantilla, sin contar los auxilios. */
 export function templateWheelCount(template: Pick<AxleTemplate, "axles">) {
-  return template.axles.reduce((acc, a) => acc + a.positions.length, 0);
+  return template.axles
+    .filter((a) => !isSpareAxle(a.axleType))
+    .reduce((acc, a) => acc + a.positions.length, 0);
+}
+
+export function templateSpareCount(template: Pick<AxleTemplate, "axles">) {
+  return template.axles
+    .filter((a) => isSpareAxle(a.axleType))
+    .reduce((acc, a) => acc + a.positions.length, 0);
 }
 
 interface Props {
@@ -33,6 +43,8 @@ export const AxleTemplateCard: React.FC<Props> = ({
 }) => {
   const chassis = useMemo(() => chassisFromTemplate(template), [template]);
   const wheels = templateWheelCount(template);
+  const spares = templateSpareCount(template);
+  const axleCount = template.axles.filter((a) => !isSpareAxle(a.axleType)).length;
   const inactive = !template.isActive || !!template.deletedAt;
 
   const body = (
@@ -51,7 +63,8 @@ export const AxleTemplateCard: React.FC<Props> = ({
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <Badge variant="secondary" className="text-[11px]">
-            {template.axles.length} ejes · {wheels} ruedas
+            {axleCount} ejes · {wheels} ruedas
+            {spares > 0 && ` · ${spares} aux.`}
           </Badge>
           {template.equipmentType && (
             <Badge variant="outline" className="text-[11px]">

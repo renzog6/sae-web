@@ -5,7 +5,14 @@ import { useState, useMemo, useCallback, useEffect } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { CircleDot, ListTree, Ruler, Settings2, Truck } from "lucide-react";
+import {
+  CircleDot,
+  LifeBuoy,
+  ListTree,
+  Ruler,
+  Settings2,
+  Truck,
+} from "lucide-react";
 
 import type { TirePositionConfig } from "@/lib/types/domain/tire";
 import type { EquipmentAxle } from "@/lib/types/domain/equipment";
@@ -27,6 +34,7 @@ import {
 } from "@/components/tire/chassis-axle-diagram";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { axleShortLabel, isSpareAxle } from "@/lib/utils/axle-layout";
 
 const COLLAPSED_KEY = "sae.tireAssignments.sidebarCollapsed";
 
@@ -151,9 +159,22 @@ export function TireAssignmentsContainer() {
 
   const isLoadingDetail =
     isLoadingAxles || isLoadingPositions || isLoadingAssignments;
-  const mounted = assignments.length;
-  const totalPositions = positions.length;
-  const missingSizes = axles.filter((a) => a.tireSizeId == null).length;
+  // Ruedas y auxilios por separado: un auxilio vacío no deja "libre" el equipo
+  const spareAxleIds = new Set(
+    axles.filter((a) => isSpareAxle(a.axleType)).map((a) => a.id)
+  );
+  const isSparePos = (p?: TirePositionConfig) =>
+    !!p && spareAxleIds.has(p.axleId);
+  const positionById = new Map(positions.map((p) => [p.id, p]));
+  const totalPositions = positions.filter((p) => !isSparePos(p)).length;
+  const totalSpares = positions.length - totalPositions;
+  const mountedSpares = assignments.filter((a) =>
+    isSparePos(positionById.get(a.positionConfigId))
+  ).length;
+  const mounted = assignments.length - mountedSpares;
+  const missingSizes = axles.filter(
+    (a) => a.tireSizeId == null && !isSpareAxle(a.axleType)
+  ).length;
 
   return (
     <div className="flex flex-col gap-4 md:flex-row md:items-start">
@@ -243,6 +264,20 @@ export function TireAssignmentsContainer() {
                         : `· ${totalPositions - mounted} libre(s)`}
                     </span>
                   </span>
+                  {totalSpares > 0 && (
+                    <span
+                      className={cn(
+                        "flex items-center gap-1.5",
+                        mountedSpares < totalSpares && "text-amber-700"
+                      )}
+                    >
+                      <LifeBuoy className="h-4 w-4" />
+                      Auxilio{" "}
+                      <span className="tabular-nums">
+                        {mountedSpares}/{totalSpares}
+                      </span>
+                    </span>
+                  )}
                   <span className="flex flex-wrap items-center gap-1.5">
                     <Ruler
                       className={cn(
@@ -261,11 +296,12 @@ export function TireAssignmentsContainer() {
                         )}
                         title={
                           a.tireSize
-                            ? `Eje ${a.order}: ${a.tireSize.mainCode}`
-                            : `Eje ${a.order} sin medida: se ofrece todo el stock`
+                            ? `${axleShortLabel(a)}: ${a.tireSize.mainCode}`
+                            : `${axleShortLabel(a)} sin medida: se ofrece todo el stock`
                         }
                       >
-                        E{a.order} {a.tireSize?.mainCode ?? "sin medida"}
+                        {isSpareAxle(a.axleType) ? "Aux" : `E${a.order}`}{" "}
+                        {a.tireSize?.mainCode ?? "sin medida"}
                       </span>
                     ))}
                   </span>

@@ -6,6 +6,27 @@
  */
 import { AxleType, TirePosition, TireSide } from "@/lib/types/shared/enums";
 
+/** Eje de auxilios: 1 o 2 posiciones (SP1, SP2) que no ruedan ni se numeran. */
+export const isSpareAxle = (axleType?: string | null) =>
+  axleType === AxleType.SPARE;
+
+export const isSparePositionKey = (key?: string | null) =>
+  key === TirePosition.SP1 || key === TirePosition.SP2;
+
+/** Etiqueta corta de una posición: su número (1..N) o A1/A2 para auxilios. */
+export function slotShortLabel(p: {
+  positionKey: string;
+  positionNumber?: number | null;
+}): string {
+  if (isSparePositionKey(p.positionKey)) return `A${p.positionKey.slice(2)}`;
+  return p.positionNumber != null ? String(p.positionNumber) : p.positionKey;
+}
+
+/** "Eje 2" o "Auxilio", para listas de ejes. */
+export function axleShortLabel(axle: { order: number; axleType: string }) {
+  return isSpareAxle(axle.axleType) ? "Auxilio" : `Eje ${axle.order}`;
+}
+
 export interface SlotLike {
   positionKey: string;
   side: string;
@@ -46,7 +67,8 @@ export function sortSlots<T extends SlotLike>(slots: T[]): T[] {
 
 /**
  * Genera las posiciones (en orden físico) para un eje según su número, tipo y
- * cantidad de ruedas. Ejes FRONT en posición 1 usan DI/DD.
+ * cantidad de ruedas. Ejes FRONT en posición 1 usan DI/DD; el eje de auxilios,
+ * SP1 y SP2.
  */
 export function buildAxleSlots(
   axleNumber: number,
@@ -55,6 +77,13 @@ export function buildAxleSlots(
 ): { positionKey: TirePosition; side: TireSide; isDual: boolean }[] {
   const n = axleNumber;
   const k = (s: string) => s as TirePosition;
+  if (axleType === AxleType.SPARE) {
+    const spares = [
+      { positionKey: TirePosition.SP1, side: TireSide.LEFT, isDual: false },
+      { positionKey: TirePosition.SP2, side: TireSide.RIGHT, isDual: false },
+    ];
+    return spares.slice(0, Math.min(Math.max(wheelCount, 1), 2));
+  }
   if (wheelCount >= 4) {
     return [
       { positionKey: k(`E${n}ID`), side: TireSide.LEFT, isDual: true },
