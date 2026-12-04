@@ -3842,6 +3842,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tires/stock/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tire stock vs fleet demand by size
+         * @description Per tire size: stock (new/recapped), under repair, in recap, mounted, and fleet demand from axle tire sizes (positions, mounted, free; spare positions apart), with coverage status, stock by model and equipment with free positions.
+         */
+        get: operations["TiresController_stockSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tires/{id}": {
         parameters: {
             query?: never;
@@ -14365,6 +14385,23 @@ export interface operations {
         responses: {
             /** @description Tire created successfully */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TiresController_stockSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

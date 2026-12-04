@@ -7,7 +7,12 @@ import { QueryBuilder } from "@/lib/api/queryBuilder";
 import { ApiErrorHandler } from "@/lib/utils/api-error-handler";
 import { createApiHooks } from "@/lib/hooks/createApiHooks";
 
-import { Tire, CreateTireDto, UpdateTireDto } from "@/lib/types/domain/tire";
+import type {
+  Tire,
+  CreateTireDto,
+  UpdateTireDto,
+  TireStockSummary,
+} from "@/lib/types/domain/tire";
 
 // Filtros específicos para listar neumáticos
 export interface TiresQueryParams extends BaseQueryParams {
@@ -34,6 +39,15 @@ class TiresServiceClass extends BaseApiService<
       this.constructor.name,
       "getAll",
       { filter }
+    );
+  }
+
+  /** GET /tires/stock/summary — stock frente a demanda de la flota por medida */
+  async getStockSummary(): Promise<TireStockSummary> {
+    return ApiErrorHandler.handleApiCall(
+      () => ApiClient.get<TireStockSummary>(`${this.basePath}/stock/summary`),
+      this.constructor.name,
+      "getStockSummary"
     );
   }
 }

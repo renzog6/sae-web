@@ -85,6 +85,10 @@ SAE Frontend is a Next.js 16 App Router application using TypeScript 5.x, Tailwi
   from another equipment, listing same-model equipment first. When mounting, the
   dialog offers only in-stock tires of the axle's size; "Mostrar otras medidas"
   allows exceptions, which show a warning after mounting.
+- **📦 Tire Stock** (`/tires/stock`): stock vs. fleet demand per size. KPIs
+  (in stock, in the shop, free positions, sizes short), search, coverage filter
+  (Faltante, Justo, Cubierto, Sin demanda) and an expandable row per size with
+  models, the tires in stock and the equipment with free positions.
 - **📋 History**: Incidents, maintenance, events, and complete auditing
 
 ### 🎨 Enterprise Professional UI
@@ -356,7 +360,7 @@ sae-frontend/
 │   └── tires/                         # Tire management
 │       ├── assignments/               # Tire assignments
 │       ├── inspections/               # Tire inspections
-│       └── stock/                     # Tire inventory
+│       └── stock/                     # Tire stock vs. fleet demand by size
 ├── components/                        # React components
 │   ├── ui/                            # shadcn/ui primitives
 │   ├── layouts/                       # Layout components

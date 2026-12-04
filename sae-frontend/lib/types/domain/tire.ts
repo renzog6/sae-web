@@ -389,3 +389,56 @@ export interface TireStats {
   averageKm: number;
   totalRecaps: number;
 }
+
+// ===== Stock frente a demanda (GET /tires/stock/summary) =====
+export type TireStockCoverage = "SHORTAGE" | "EXACT" | "COVERED" | "NO_DEMAND";
+
+export interface TireStockSizeRow {
+  sizeId: number;
+  mainCode: string;
+  aliases: string[];
+  /** En depósito (IN_STOCK), separado en nuevos y recapados */
+  stock: { total: number; new: number; recapped: number };
+  underRepair: number;
+  inRecap: number;
+  mounted: number;
+  /** Demanda según la medida de los ejes de equipos activos */
+  fleet: {
+    positions: number;
+    mounted: number;
+    free: number;
+    sparePositions: number;
+    spareFree: number;
+  };
+  coverage: TireStockCoverage;
+  /** Posiciones libres que el stock no cubre */
+  shortage: number;
+  models: Array<{
+    modelId: number;
+    brand: string | null;
+    name: string;
+    inStock: number;
+  }>;
+  equipmentNeeding: Array<{
+    id: number;
+    name: string | null;
+    licensePlate: string | null;
+    free: number;
+  }>;
+}
+
+export interface TireStockSummary {
+  data: TireStockSizeRow[];
+  totals: {
+    inStock: number;
+    inStockNew: number;
+    inStockRecapped: number;
+    underRepair: number;
+    inRecap: number;
+    mounted: number;
+    freePositions: number;
+    spareFree: number;
+    sizesWithShortage: number;
+    shortage: number;
+  };
+}
