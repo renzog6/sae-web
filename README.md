@@ -43,6 +43,12 @@ Las posiciones se numeran en orden físico y `/tires/assignments` muestra el
 chasis con el neumático montado en cada rueda para montar, inspeccionar, rotar y
 desmontar. El detalle está en [PLAN-EJES-NEUMATICOS.md](./PLAN-EJES-NEUMATICOS.md).
 
+Cada eje puede tener definida la medida de neumático que usa, por ejemplo una
+adelante y otra atrás. La medida se carga en el configurador o se copia de otro
+equipo del mismo modelo. Al asignar se ofrece sólo el stock de esa medida, y
+montar otra medida es posible, pero genera un aviso. Ver
+[PLAN-MEDIDAS-NEUMATICOS.md](./PLAN-MEDIDAS-NEUMATICOS.md).
+
 Para acceder desde otra máquina o en producción, `NEXT_PUBLIC_API_URL` debe usar
 una dirección del backend alcanzable desde el navegador (nunca `localhost` salvo
 que el navegador esté en el mismo servidor). Configurá también `CORS_ORIGINS` en

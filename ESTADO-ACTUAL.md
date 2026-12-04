@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 4 de diciembre de 2026
+**Última actualización:** 4 de diciembre de 2026 (medidas por eje)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -96,6 +96,19 @@ de desarrollo `3305`.
   - Pantallas `/equipments/axle-templates` y configurador de ejes por plantilla.
   - Nuevo diagrama de chasis `ChassisAxleDiagram`.
   - `/tires/assignments?equipmentId=` preselecciona el equipo.
+- Medidas de neumático por eje (ver `PLAN-MEDIDAS-NEUMATICOS.md`):
+  - `EquipmentAxle.tireSizeId` y `AxleTemplateAxle.tireSizeId`.
+  - Asignación de medidas en bloque y copia desde otro equipo.
+  - Filtro `GET /tires?sizeId=`.
+  - El diálogo de montaje muestra sólo el stock compatible, con la opción
+    "Mostrar otras medidas".
+  - Montar otra medida genera un aviso no bloqueante, que queda en el
+    `TireEvent`.
+- Herramientas para agentes:
+  - `CLAUDE.md` en la raíz con reglas, servidores, flujo de migraciones y
+    contrato API.
+  - `sae-backend/scripts/db-query.ts`, para consultas de sólo lectura a la
+    base de desarrollo.
 - Saneamiento del flujo de neumáticos:
   - Se eliminaron eventos duplicados y se registra el `userId`.
   - Montar valida el estado del neumático y que la posición esté libre.
@@ -125,7 +138,8 @@ de desarrollo `3305`.
   - `nest build` y `tsc --noEmit` correctos.
   - Se aplicaron las migraciones `20261203120000_add_axle_templates`,
     `20261203121000_unique_equipment_axle_order` y
-    `20261203130000_tire_event_text_columns`.
+    `20261203130000_tire_event_text_columns` y
+    `20261204120000_axle_tire_sizes`.
   - Jest (unit/e2e) falla por un error ESM preexistente, ajeno a este cambio.
 
 ### Frontend
@@ -139,6 +153,8 @@ de desarrollo `3305`.
   - Aplicación de plantillas a Camión, Camioneta, Acoplado, Semirremolque y
     Tractor.
   - Ciclo de neumáticos: montar con aviso dual, inspeccionar, rotar y desmontar.
+- Medidas por eje: definirlas y copiarlas entre equipos, filtrar el stock al
+  montar, aviso al montar otra medida y plantillas con medidas.
 
 ### CI
 
@@ -184,9 +200,11 @@ cambios recientes de tesorería.
 2. Unificar y simplificar la documentación duplicada de los subrepositorios.
 3. Corregir la configuración ESM de Jest en el backend: las suites unit/e2e
    fallan al cargar antes de ejecutar pruebas.
-4. Agregar pruebas automatizadas para plantillas de ejes y el ledger de
-   rotaciones de neumáticos.
-5. Decidir si se elimina la dependencia `next-themes`, actualmente sin uso después
+4. Agregar pruebas automatizadas para plantillas de ejes, el ledger de
+   rotaciones y las medidas por eje.
+5. Cargar las medidas por eje de los equipos reales. Mientras un eje no tenga
+   medida, la asignación muestra todo el stock.
+6. Decidir si se elimina la dependencia `next-themes`, actualmente sin uso después
    de retirar el proveedor que generaba un error de React en desarrollo.
 
 ## Documentación relacionada
@@ -197,6 +215,9 @@ cambios recientes de tesorería.
 - `PLAN-TESORERIA-CAJAS.md`: alcance, reglas y progreso del módulo de tesorería.
 - `PLAN-EJES-NEUMATICOS.md`: análisis, fases y verificación de plantillas de ejes
   y del flujo de neumáticos.
+- `PLAN-MEDIDAS-NEUMATICOS.md`: medidas de neumático por eje y filtro de stock en
+  la asignación.
+- `CLAUDE.md`: guía operativa para agentes de IA (Claude Code).
 
 ## Commits recientes
 
@@ -216,6 +237,12 @@ cambios recientes de tesorería.
 - `9cd7f2f` - interfaz de baja de empleados.
 - `7517070` - unificación de vistas de vacaciones y documentos del empleado.
 - `36521b1` - alineación de la interfaz con la política de borrado histórico.
+
+### Medidas por eje
+
+- Backend: `32970c2` - medidas de neumático por eje y filtro de stock;
+  `59ae6cf` - script de consultas de sólo lectura.
+- Frontend: `95178b7` - panel de medidas por eje y filtro en el montaje.
 
 ### Ejes y neumáticos
 
