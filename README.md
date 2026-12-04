@@ -60,6 +60,11 @@ equipo del mismo modelo. Al asignar se ofrece sólo el stock de esa medida, y
 montar otra medida es posible, pero genera un aviso. Ver
 [PLAN-MEDIDAS-NEUMATICOS.md](./PLAN-MEDIDAS-NEUMATICOS.md).
 
+`/tires/stock` compara el stock de cada medida con lo que pide la flota según
+la medida de sus ejes: cuánto hay en depósito y en taller, cuántas posiciones
+libres hay y dónde falta. Ver
+[PLAN-STOCK-NEUMATICOS.md](./PLAN-STOCK-NEUMATICOS.md).
+
 Para acceder desde otra máquina o en producción, `NEXT_PUBLIC_API_URL` debe usar
 una dirección del backend alcanzable desde el navegador (nunca `localhost` salvo
 que el navegador esté en el mismo servidor). Configurá también `CORS_ORIGINS` en

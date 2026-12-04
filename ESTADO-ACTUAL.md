@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 4 de diciembre de 2026 (auxilios)
+**Última actualización:** 4 de diciembre de 2026 (stock de neumáticos)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -117,6 +117,12 @@ de desarrollo `3305`.
   - Desmontar o rotar desde un auxilio no suma km.
   - Panel "Auxilios" en el configurador, tipo "Auxilio" en plantillas y ajuste
     manual, y ocupación del auxilio aparte en asignaciones.
+- Stock de neumáticos (ver `PLAN-STOCK-NEUMATICOS.md`):
+  - `GET /tires/stock/summary`: stock frente a demanda por medida, con pocas
+    consultas agregadas y sin el tope de 100 neumáticos.
+  - `/tires/stock` rediseñada: indicadores, búsqueda, filtro por cobertura
+    (Faltante, Justo, Cubierto, Sin demanda) y tabla por medida con detalle de
+    modelos, neumáticos y equipos con posiciones libres.
 - Herramientas para agentes:
   - `CLAUDE.md` en la raíz con reglas, servidores, flujo de migraciones y
     contrato API.
@@ -173,6 +179,8 @@ de desarrollo `3305`.
   al montar.
 - Auxilios: agregar y quitar, montar, rotar a una rueda y desmontar, con la
   regla de km verificada; validaciones de la API.
+- Stock de neumáticos: indicadores, coberturas, búsqueda, filtros y detalle
+  por medida, en escritorio y en celular, con datos de prueba ya borrados.
 
 ### CI
 
@@ -238,6 +246,7 @@ cambios recientes de tesorería.
 - `PLAN-ASIGNACIONES-NEUMATICOS.md`: columna de equipos y rediseño de
   `/tires/assignments`.
 - `PLAN-AUXILIOS-NEUMATICOS.md`: neumáticos auxiliares por equipo.
+- `PLAN-STOCK-NEUMATICOS.md`: pantalla de stock frente a demanda por medida.
 - `CLAUDE.md`: guía operativa para agentes de IA (Claude Code).
 
 ## Commits recientes
