@@ -33,6 +33,16 @@ comprobantes fiscales ni liquidaciones de sueldo; los comprobantes separados de
 transferencias quedan fuera de esta fase. El estado, las reglas y los pasos
 pendientes están en [PLAN-TESORERIA-CAJAS.md](./PLAN-TESORERIA-CAJAS.md).
 
+## Ejes y neumáticos
+
+Las configuraciones de ejes se administran como plantillas reutilizables en
+`/equipments/axle-templates` (camión, camioneta, acoplado, semirremolque,
+tractor) y se aplican a un equipo en un paso desde
+`/equipments/[id]/axle-configurator`; el ajuste manual por eje sigue disponible.
+Las posiciones se numeran en orden físico y `/tires/assignments` muestra el
+chasis con el neumático montado en cada rueda para montar, inspeccionar, rotar y
+desmontar. El detalle está en [PLAN-EJES-NEUMATICOS.md](./PLAN-EJES-NEUMATICOS.md).
+
 Para acceder desde otra máquina o en producción, `NEXT_PUBLIC_API_URL` debe usar
 una dirección del backend alcanzable desde el navegador (nunca `localhost` salvo
 que el navegador esté en el mismo servidor). Configurá también `CORS_ORIGINS` en

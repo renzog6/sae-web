@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 2 de diciembre de 2026
+**Última actualización:** 4 de diciembre de 2026
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -55,6 +55,10 @@ de desarrollo `3305`.
 - Tesorería se opera desde `/treasury`; el backend conserva movimientos
   contabilizados, sus reversas, conciliaciones y recibos PDF como parte del
   historial financiero.
+- Los ejes de un equipo se generan desde plantillas (`AxleTemplate`) o se
+  ajustan manualmente. Las posiciones tienen `positionNumber` en orden físico. Las
+  rotaciones siguen un ledger: cierran la asignación abierta y abren otra. Cada
+  operación de neumáticos registra un único `TireEvent` con el usuario.
 
 ## Trabajo completado
 
@@ -84,6 +88,23 @@ de desarrollo `3305`.
 - Recibos PDF internos de ingresos, egresos y ajustes; copias inmutables con
   SHA-256 en `cash_receipts` y descarga autorizada por caja. Los comprobantes PDF
   separados para transferencias no están incluidos en esta fase.
+- Plantillas de ejes y neumáticos (ver `PLAN-EJES-NEUMATICOS.md`):
+  - Modelo `AxleTemplate` con 7 plantillas base sembradas y un seed
+    independiente: `npx tsx prisma/seed-axle-templates.ts`.
+  - API `/axle-templates`: CRUD, duplicar, aplicar a un equipo y restaurar.
+    Las escrituras son sólo para ADMIN.
+  - Pantallas `/equipments/axle-templates` y configurador de ejes por plantilla.
+  - Nuevo diagrama de chasis `ChassisAxleDiagram`.
+  - `/tires/assignments?equipmentId=` preselecciona el equipo.
+- Saneamiento del flujo de neumáticos:
+  - Se eliminaron eventos duplicados y se registra el `userId`.
+  - Montar valida el estado del neumático y que la posición esté libre.
+  - Montar avisa si un par dual tiene medidas distintas.
+  - Rotación con ledger.
+  - Desmontar rechaza `kmAtEnd < kmAtStart`.
+  - Unicidad de ejes por `(equipmentId, order)` y de posiciones por
+    `(axleId, positionKey)`.
+  - `tire_events.description/metadata` pasan a `TEXT`.
 
 ## Verificaciones realizadas
 
@@ -100,6 +121,12 @@ de desarrollo `3305`.
   abrir puertos por `EACCES` del entorno Windows.
 - `/api/health`: responde `200` con MySQL local.
 - `/api/docs`: responde `200`.
+- Ejes y neumáticos:
+  - `nest build` y `tsc --noEmit` correctos.
+  - Se aplicaron las migraciones `20261203120000_add_axle_templates`,
+    `20261203121000_unique_equipment_axle_order` y
+    `20261203130000_tire_event_text_columns`.
+  - Jest (unit/e2e) falla por un error ESM preexistente, ajeno a este cambio.
 
 ### Frontend
 
@@ -107,6 +134,11 @@ de desarrollo `3305`.
 - `npm run lint`: correcto, con advertencias preexistentes no bloqueantes.
 - `npm run build`: correcto.
 - Listados probados contra el backend local con datos reales.
+- Ejes y neumáticos, probados en navegador contra el backend local:
+  - Plantillas: crear, editar, duplicar, eliminar y restaurar.
+  - Aplicación de plantillas a Camión, Camioneta, Acoplado, Semirremolque y
+    Tractor.
+  - Ciclo de neumáticos: montar con aviso dual, inspeccionar, rotar y desmontar.
 
 ### CI
 
@@ -150,7 +182,11 @@ cambios recientes de tesorería.
 
 1. Reducir advertencias de ESLint del frontend.
 2. Unificar y simplificar la documentación duplicada de los subrepositorios.
-3. Decidir si se elimina la dependencia `next-themes`, actualmente sin uso después
+3. Corregir la configuración ESM de Jest en el backend: las suites unit/e2e
+   fallan al cargar antes de ejecutar pruebas.
+4. Agregar pruebas automatizadas para plantillas de ejes y el ledger de
+   rotaciones de neumáticos.
+5. Decidir si se elimina la dependencia `next-themes`, actualmente sin uso después
    de retirar el proveedor que generaba un error de React en desarrollo.
 
 ## Documentación relacionada
@@ -159,6 +195,8 @@ cambios recientes de tesorería.
 - `sae-frontend/README.md`: instalación y operación del frontend.
 - `sae-frontend/docs/`: integración API, arquitectura, despliegue y troubleshooting.
 - `PLAN-TESORERIA-CAJAS.md`: alcance, reglas y progreso del módulo de tesorería.
+- `PLAN-EJES-NEUMATICOS.md`: análisis, fases y verificación de plantillas de ejes
+  y del flujo de neumáticos.
 
 ## Commits recientes
 
@@ -178,6 +216,13 @@ cambios recientes de tesorería.
 - `9cd7f2f` - interfaz de baja de empleados.
 - `7517070` - unificación de vistas de vacaciones y documentos del empleado.
 - `36521b1` - alineación de la interfaz con la política de borrado histórico.
+
+### Ejes y neumáticos
+
+- Backend: `653b59f` - plantillas de ejes y saneamiento del ciclo de neumáticos;
+  `1a0f76d` - documentación.
+- Frontend: `a2d16de` - plantillas de ejes, configurador y diagrama de chasis;
+  `649fd43` - documentación.
 
 ### Tesorería
 
