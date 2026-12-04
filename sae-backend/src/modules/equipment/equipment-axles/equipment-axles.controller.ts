@@ -18,6 +18,7 @@ import {
   ApiBody,
   ApiBearerAuth,
   ApiParam,
+  ApiQuery,
 } from "@nestjs/swagger";
 import { EquipmentAxlesService } from "./equipment-axles.service";
 import {
@@ -87,6 +88,21 @@ export class EquipmentAxlesController extends BaseController<EquipmentAxle> {
     @Body() dto: UpdateEquipmentAxleDto
   ) {
     return this.equipmentAxlesService.update(id, dto);
+  }
+
+  @Get("summary/equipment")
+  @ApiOperation({
+    summary: "Fleet tire summary",
+    description:
+      "Active equipment with axle/position counts, mounted tires and axles without tire size. Only equipment with axles unless includeWithoutAxles=true.",
+  })
+  @ApiQuery({ name: "includeWithoutAxles", required: false, type: Boolean })
+  equipmentTireSummary(
+    @Query("includeWithoutAxles") includeWithoutAxles?: string
+  ) {
+    return this.equipmentAxlesService.equipmentTireSummary(
+      includeWithoutAxles === "true"
+    );
   }
 
   @Put("equipment/:equipmentId/tire-sizes")

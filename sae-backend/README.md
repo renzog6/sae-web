@@ -714,6 +714,7 @@ posiciones. La asignación la usa para ofrecer sólo el stock compatible y para
 avisar al montar otra medida. Las plantillas también pueden llevar la medida
 por eje (`AxleTemplateAxle.tireSizeId`), que se copia al aplicarlas.
 
+- `GET /equipment-axles/summary/equipment?includeWithoutAxles=` - Equipos activos con ejes: tipo, modelo y marca, cantidad de ejes y posiciones, neumáticos montados y ejes sin medida. Lo usa la columna de equipos de `/tires/assignments`
 - `PUT /equipment-axles/equipment/:equipmentId/tire-sizes` - Asignar o limpiar medidas por eje en bloque `{ axles: [{ axleId, tireSizeId }] }` _(ADMIN)_
 - `POST /equipment-axles/equipment/:equipmentId/tire-sizes/copy-from/:sourceEquipmentId` - Copiar medidas de otro equipo; empareja ejes por orden, tipo y cantidad de ruedas y responde `{ data, copied, skipped }` _(ADMIN)_
 - `GET /tires?status=IN_STOCK&sizeId=` - Stock filtrado por la medida del modelo

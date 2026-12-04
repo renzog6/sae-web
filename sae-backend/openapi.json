@@ -3028,6 +3028,39 @@
         ]
       }
     },
+    "/api/equipment-axles/summary/equipment": {
+      "get": {
+        "description": "Active equipment with axle/position counts, mounted tires and axles without tire size. Only equipment with axles unless includeWithoutAxles=true.",
+        "operationId": "EquipmentAxlesController_equipmentTireSummary",
+        "parameters": [
+          {
+            "name": "includeWithoutAxles",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Fleet tire summary",
+        "tags": [
+          "equipment-axles"
+        ]
+      }
+    },
     "/api/equipment-axles/equipment/{equipmentId}/tire-sizes": {
       "put": {
         "description": "Sets (or clears with null) the tire size of several axles of an equipment.",

@@ -260,5 +260,83 @@ export class EquipmentAxlesService extends BaseService<EquipmentAxle> {
       skipped,
     };
   }
+
+  // --- Resumen de flota para la pantalla de asignación de neumáticos
+
+  /**
+   * Equipos activos con su ocupación de neumáticos, en pocas consultas:
+   * ejes (con cantidad de posiciones), asignaciones abiertas y datos del
+   * equipo. Por defecto sólo los que tienen ejes configurados.
+   */
+  async equipmentTireSummary(includeWithoutAxles = false) {
+    const [axles, openAssignments] = await Promise.all([
+      this.prisma.equipmentAxle.findMany({
+        select: {
+          equipmentId: true,
+          tireSizeId: true,
+          _count: { select: { tirePositions: true } },
+        },
+      }),
+      this.prisma.tireAssignment.findMany({
+        where: { endDate: null },
+        select: { positionConfig: { select: { axle: { select: { equipmentId: true } } } } },
+      }),
+    ]);
+
+    const stats = new Map<
+      number,
+      { axleCount: number; positionCount: number; axlesWithoutSize: number; mountedCount: number }
+    >();
+    const statsOf = (id: number) => {
+      let s = stats.get(id);
+      if (!s) {
+        s = { axleCount: 0, positionCount: 0, axlesWithoutSize: 0, mountedCount: 0 };
+        stats.set(id, s);
+      }
+      return s;
+    };
+    for (const a of axles) {
+      const s = statsOf(a.equipmentId);
+      s.axleCount++;
+      s.positionCount += a._count.tirePositions;
+      if (a.tireSizeId == null) s.axlesWithoutSize++;
+    }
+    for (const o of openAssignments) {
+      statsOf(o.positionConfig.axle.equipmentId).mountedCount++;
+    }
+
+    const equipment = await this.prisma.equipment.findMany({
+      where: {
+        isActive: true,
+        deletedAt: null,
+        status: "ACTIVE",
+        ...(includeWithoutAxles ? {} : { id: { in: [...stats.keys()] } }),
+      },
+      select: {
+        id: true,
+        name: true,
+        internalCode: true,
+        licensePlate: true,
+        year: true,
+        type: { select: { id: true, name: true } },
+        model: {
+          select: { id: true, name: true, brand: { select: { name: true } } },
+        },
+      },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+    });
+
+    return {
+      data: equipment.map((e) => ({
+        ...e,
+        ...(stats.get(e.id) ?? {
+          axleCount: 0,
+          positionCount: 0,
+          axlesWithoutSize: 0,
+          mountedCount: 0,
+        }),
+      })),
+    };
+  }
 }
 
