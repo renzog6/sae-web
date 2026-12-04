@@ -1478,8 +1478,6 @@ model CashReceipt {
   id             Int      @id @default(autoincrement())
   cashMovementId Int      @unique
   receiptNumber  String   @unique @db.VarChar(80)
-  content        Bytes    @db.LongBlob
-  sha256         String   @db.Char(64)
   createdAt      DateTime @default(now()) @db.DateTime(3)
 
   cashMovement CashMovement @relation(fields: [cashMovementId], references: [id], onDelete: Restrict, onUpdate: Cascade)

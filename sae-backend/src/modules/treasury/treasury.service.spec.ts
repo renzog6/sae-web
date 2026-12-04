@@ -1,5 +1,4 @@
 import { ConflictException, NotFoundException } from "@nestjs/common";
-import { createHash } from "crypto";
 import {
   CashMovementType,
   CashRenditionStatus,
@@ -9,6 +8,7 @@ import {
 import { PrismaService } from "@prisma/prisma.service";
 import { TreasuryService } from "./treasury.service";
 import { CashReceiptPdfService } from "./cash-receipt-pdf.service";
+import { CashMovementsExcelService } from "./cash-movements-excel.service";
 
 describe("TreasuryService", () => {
   const actor = { id: 7, companyId: 2, role: "ADMIN" };
@@ -105,7 +105,11 @@ describe("TreasuryService", () => {
     jest
       .spyOn(receiptPdf, "generate")
       .mockResolvedValue(Buffer.from("%PDF-test"));
-    service = new TreasuryService(prisma as PrismaService, receiptPdf);
+    service = new TreasuryService(
+      prisma as PrismaService,
+      receiptPdf,
+      new CashMovementsExcelService(),
+    );
   });
 
   it("reverses a transfer as an atomic pair of opposite movements", async () => {
@@ -593,68 +597,57 @@ describe("TreasuryService", () => {
         }),
       }),
     );
+    // Al registrar sólo se reserva el número; el PDF se arma al pedirlo
+    expect(receiptPdf.generate).not.toHaveBeenCalled();
+    expect(tx.cashReceipt.create).toHaveBeenCalledWith({
+      data: { cashMovementId: 101, receiptNumber: "REC-2026-00000101" },
+    });
+  });
+
+  it("generates the receipt on request only for a user who can access its cash box", async () => {
+    prisma.cashMovement.findUnique.mockResolvedValue({
+      id: 101,
+      type: CashMovementType.EXPENSE,
+      amount: new Prisma.Decimal("1500.5"),
+      movementDate: new Date("2026-12-02T00:00:00.000Z"),
+      description: "Compra de insumos",
+      purpose: null,
+      receiptNumber: "REC-2026-00000101",
+      counterpartyName: "Ferretería",
+      counterpartyDocument: "30-12345678-9",
+      counterpartyAddress: null,
+      cashBox: {
+        companyId: 2,
+        responsibleUserId: 9,
+        company: { name: "RCM", businessName: "RCM SA" },
+      },
+      receipt: { receiptNumber: "REC-2026-00000101" },
+      expenseCategory: { name: "Insumos" },
+      paymentOrder: null,
+      renditionItem: null,
+      renditionReturn: null,
+      reversalOf: null,
+    });
+
+    await expect(
+      service.findMovementReceipt(101, { id: 9, companyId: 2, role: "USER" }),
+    ).resolves.toEqual({
+      buffer: Buffer.from("%PDF-test"),
+      receiptNumber: "REC-2026-00000101",
+    });
     expect(receiptPdf.generate).toHaveBeenCalledWith(
       expect.objectContaining({
-        movementType: CashMovementType.INCOME,
-        counterpartyName: "Proveedor",
+        receiptNumber: "REC-2026-00000101",
+        movementType: CashMovementType.EXPENSE,
+        amount: "1500.50",
+        companyName: "RCM SA",
+        counterpartyName: "Ferretería",
+        categoryName: "Insumos",
       }),
     );
-    expect(tx.cashReceipt.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        cashMovementId: 101,
-        receiptNumber: "REC-2026-00000101",
-        sha256: expect.stringMatching(/^[a-f0-9]{64}$/),
-      }),
-    });
-  });
-
-  it("downloads a stored receipt only for a user who can access its cash box", async () => {
-    const content = Buffer.from("%PDF-test");
-    prisma.cashMovement.findUnique.mockResolvedValue({
-      id: 101,
-      receiptNumber: "REC-2026-00000101",
-      cashBox: { companyId: 2, responsibleUserId: 9 },
-      receipt: {
-        receiptNumber: "REC-2026-00000101",
-        content,
-        sha256: createHash("sha256").update(content).digest("hex"),
-      },
-    });
 
     await expect(
-      service.findMovementReceipt(101, {
-        id: 9,
-        companyId: 2,
-        role: "USER",
-      }),
-    ).resolves.toEqual({
-      buffer: content,
-      receiptNumber: "REC-2026-00000101",
-    });
-
-    await expect(
-      service.findMovementReceipt(101, {
-        id: 10,
-        companyId: 2,
-        role: "USER",
-      }),
+      service.findMovementReceipt(101, { id: 10, companyId: 2, role: "USER" }),
     ).rejects.toBeInstanceOf(NotFoundException);
-  });
-
-  it("rejects a receipt whose stored content fails the integrity check", async () => {
-    prisma.cashMovement.findUnique.mockResolvedValue({
-      id: 101,
-      receiptNumber: "REC-2026-00000101",
-      cashBox: { companyId: 2, responsibleUserId: 9 },
-      receipt: {
-        receiptNumber: "REC-2026-00000101",
-        content: Buffer.from("%PDF-tampered"),
-        sha256: "0".repeat(64),
-      },
-    });
-
-    await expect(service.findMovementReceipt(101, actor)).rejects.toThrow(
-      "El recibo almacenado no pasó la verificación de integridad",
-    );
   });
 });

@@ -1,257 +1,213 @@
-import { Injectable, InternalServerErrorException } from "@nestjs/common";
-import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb } from "pdf-lib";
-import { promises as fs } from "fs";
-import { join } from "path";
+import { Injectable, NotFoundException } from "@nestjs/common";
+import { existsSync, promises as fs } from "fs";
+import * as path from "path";
+import { PDFDocument, PDFFont, PDFTextField, StandardFonts } from "pdf-lib";
 
 export interface CashReceiptPdfInput {
   receiptNumber: string;
   movementDate: Date;
   movementType: "INCOME" | "EXPENSE" | "ADJUSTMENT";
   amount: string;
-  cashBoxName: string;
   companyName: string;
-  companyDocument: string;
   counterpartyName: string;
   counterpartyDocument?: string | null;
   counterpartyAddress?: string | null;
   description: string;
-  createdByName: string;
-  approvedByName: string;
+  /** Categoría o finalidad del egreso, si corresponde */
+  categoryName?: string | null;
 }
 
+/** Plantilla A4: el recibo en la mitad superior y la inferior en blanco. */
+export const CASH_RECEIPT_TEMPLATE = "template_recibo_caja.pdf";
+
+/** Campos que se escriben en negrita */
+const BOLD_FIELDS = new Set(["titulo", "numero", "contraparte", "empresa", "total"]);
+
+/**
+ * Recibo interno de caja. Completa los campos de
+ * `assets/template_recibo_caja.pdf` con los datos del movimiento y aplana el
+ * formulario, igual que la notificación de vacaciones. Se genera cada vez que
+ * se pide; la plantilla se rehace con `scripts/build-receipt-template.ts`.
+ */
 @Injectable()
 export class CashReceiptPdfService {
+  private templateBytes?: Buffer;
+
   async generate(input: CashReceiptPdfInput): Promise<Buffer> {
-    let template: Buffer;
-    try {
-      template = await fs.readFile(
-        join(process.cwd(), "assets", "template_recibo_caja.pdf"),
-      );
-    } catch (error) {
-      throw new InternalServerErrorException(
-        "No se pudo leer la plantilla de recibo de caja",
-        { cause: error },
-      );
-    }
-
-    let pdf: PDFDocument;
-    try {
-      pdf = await PDFDocument.load(template);
-    } catch (error) {
-      throw new InternalServerErrorException(
-        "La plantilla de recibo de caja no es un PDF válido",
-        { cause: error },
-      );
-    }
-
-    const page = pdf.getPage(0);
+    const pdf = await PDFDocument.load(await this.template());
+    const form = pdf.getForm();
     const regular = await pdf.embedFont(StandardFonts.Helvetica);
     const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-    const amount = new Intl.NumberFormat("es-AR", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(Number(input.amount));
-    const source =
+
+    const partyLabel =
       input.movementType === "INCOME"
-        ? input.counterpartyName
-        : input.companyName;
-    const recipient =
-      input.movementType === "ADJUSTMENT"
-        ? "Responsable de caja"
-        : input.counterpartyName;
-    const receivedLine =
-      input.movementType === "INCOME"
-        ? `RECIBIMOS DE: ${input.counterpartyName} · A FAVOR DE: ${input.companyName}`
-        : `RECIBÍ DE: ${source}`;
-    const title =
-      input.movementType === "INCOME"
-        ? "RECIBO DE INGRESO"
+        ? "RECIBIDO DE"
         : input.movementType === "EXPENSE"
-          ? "RECIBO DE EGRESO"
-          : "COMPROBANTE DE AJUSTE";
-    const color = rgb(0.12, 0.16, 0.22);
-
-    this.cover(page, { x: 45, y: 777, width: 360, height: 20 });
-    this.drawFitted(page, title, bold, {
-      x: 51,
-      y: 784,
-      maxWidth: 340,
-      size: 12,
-      color,
-    });
-
-    this.cover(page, { x: 45, y: 757, width: 270, height: 17 });
-    page.drawText(`N.º: ${input.receiptNumber}`, {
-      x: 51,
-      y: 765,
-      font: bold,
-      size: 9,
-      color,
-    });
-    this.cover(page, { x: 444, y: 757, width: 115, height: 17 });
-    page.drawText(this.formatDate(input.movementDate), {
-      x: 449,
-      y: 765,
-      font: regular,
-      size: 9,
-      color,
-    });
-
-    page.drawText(`Empresa: ${input.companyName}`, {
-      x: 51,
-      y: 743,
-      font: bold,
-      size: 8,
-      color,
-    });
-    page.drawText(
-      `CUIT: ${input.companyDocument || "—"}  ·  Caja: ${input.cashBoxName}`,
-      { x: 51, y: 730, font: regular, size: 8, color },
-    );
-
-    this.cover(page, { x: 96, y: 706, width: 238, height: 15 });
-    this.drawFitted(page, recipient, regular, {
-      x: 101,
-      y: 714,
-      maxWidth: 225,
-      size: 9,
-      color,
-    });
-    this.cover(page, { x: 435, y: 706, width: 120, height: 15 });
-    this.drawFitted(page, input.counterpartyDocument ?? "", regular, {
-      x: 438,
-      y: 714,
-      maxWidth: 112,
-      size: 8.5,
-      color,
-    });
-    this.cover(page, { x: 98, y: 687, width: 455, height: 15 });
-    this.drawFitted(page, input.counterpartyAddress ?? "", regular, {
-      x: 101,
-      y: 694,
-      maxWidth: 450,
-      size: 8.5,
-      color,
-    });
-
-    this.cover(page, { x: 45, y: 632, width: 505, height: 17 });
-    this.drawFitted(page, receivedLine, regular, {
-      x: 51,
-      y: 640,
-      maxWidth: 490,
-      size: 9.5,
-      color,
-    });
-
-    this.cover(page, { x: 50, y: 589, width: 500, height: 18 });
-    this.drawFitted(page, this.amountInWords(input.amount), regular, {
-      x: 51,
-      y: 596,
-      maxWidth: 490,
-      size: 8.5,
-      color,
-    });
-
-    this.cover(page, { x: 50, y: 536, width: 500, height: 31 });
-    page.drawText(input.description, {
-      x: 51,
-      y: 556,
-      font: regular,
-      size: 8.5,
-      maxWidth: 490,
-      lineHeight: 10,
-      color,
-    });
-
-    this.cover(page, { x: 420, y: 502, width: 125, height: 18 });
-    page.drawText(`$ ${amount}`, {
-      x: 423,
-      y: 510,
-      font: bold,
-      size: 10,
-      color,
-    });
-
-    this.cover(page, { x: 450, y: 28, width: 145, height: 12 });
-    page.drawText("SAE · Tesorería", {
-      x: 457,
-      y: 34,
-      font: regular,
-      size: 6.5,
-      color,
-    });
-    this.cover(page, { x: 100, y: 482, width: 200, height: 15 });
-    page.drawText(
+          ? "PAGADO A"
+          : "RESPONSABLE";
+    const companyLabel =
       input.movementType === "INCOME"
-        ? "FIRMA DEL CAJERO"
+        ? "RECIBIÓ"
         : input.movementType === "EXPENSE"
-          ? "FIRMA DEL RECEPTOR"
-          : "FIRMA DEL RESPONSABLE",
-      { x: 105, y: 490, font: regular, size: 8.5, color },
-    );
-    this.drawFitted(
-      page,
-      `Registro: ${input.createdByName} | Autorizacion: ${input.approvedByName}`,
-      regular,
-      {
-        x: 51,
-        y: 458,
-        maxWidth: 490,
-        size: 7.5,
-        color,
-      },
-    );
+          ? "RECIBÍ DE"
+          : "EMPRESA";
 
+    const values: Record<string, string> = {
+      titulo: this.title(input.movementType),
+      numero: input.receiptNumber,
+      fecha: this.formatDate(input.movementDate),
+      etiquetaContraparte: partyLabel,
+      contraparte: input.counterpartyName || "-",
+      documento: input.counterpartyDocument || "-",
+      domicilio: input.counterpartyAddress || "-",
+      empresa: `${companyLabel}: ${input.companyName}`,
+      sumaEnLetras: this.capitalize(this.amountInWords(input.amount)),
+      concepto: input.description || "-",
+      categoria: input.categoryName ? `Categoría: ${input.categoryName}` : "",
+      total: `$ ${this.formatAmount(input.amount)}`,
+    };
+
+    for (const [name, value] of Object.entries(values)) {
+      let field: PDFTextField;
+      try {
+        field = form.getTextField(name);
+      } catch {
+        // Campo que no está en la plantilla: se omite en vez de fallar
+        continue;
+      }
+      const font = BOLD_FIELDS.has(name) ? bold : regular;
+      this.fill(field, value, font);
+    }
+    form.flatten();
+
+    const title = this.title(input.movementType);
     pdf.setTitle(`${title} ${input.receiptNumber}`);
     pdf.setAuthor(input.companyName);
     pdf.setSubject("Comprobante interno de caja");
-    return Buffer.from(await pdf.save({ useObjectStreams: false }));
+    pdf.setCreator("SAE - Tesorería");
+    pdf.setProducer("SAE");
+    pdf.setCreationDate(input.movementDate);
+    return Buffer.from(await pdf.save());
   }
 
-  private cover(
-    page: PDFPage,
-    rect: { x: number; y: number; width: number; height: number },
-  ) {
-    page.drawRectangle({
-      ...rect,
-      color: rgb(1, 1, 1),
-      borderColor: rgb(1, 1, 1),
-    });
-  }
-
-  private drawFitted(
-    page: PDFPage,
-    text: string,
-    font: PDFFont,
-    options: {
-      x: number;
-      y: number;
-      maxWidth: number;
-      size: number;
-      color: ReturnType<typeof rgb>;
-    },
-  ) {
-    let value = text.trim();
-    let size = options.size;
-    while (size > 6 && font.widthOfTextAtSize(value, size) > options.maxWidth) {
-      size -= 0.5;
+  private async template() {
+    if (this.templateBytes) return this.templateBytes;
+    const templatePath = path.join(process.cwd(), "assets", CASH_RECEIPT_TEMPLATE);
+    if (!existsSync(templatePath)) {
+      throw new NotFoundException(`No se encontró la plantilla PDF en: ${templatePath}`);
     }
-    if (font.widthOfTextAtSize(value, size) > options.maxWidth) {
-      while (
-        value.length > 0 &&
-        font.widthOfTextAtSize(`${value}...`, size) > options.maxWidth
-      ) {
+    this.templateBytes = await fs.readFile(templatePath);
+    return this.templateBytes;
+  }
+
+  private title(type: CashReceiptPdfInput["movementType"]) {
+    return type === "INCOME"
+      ? "RECIBO"
+      : type === "EXPENSE"
+        ? "ORDEN DE PAGO / RECIBO"
+        : "COMPROBANTE DE AJUSTE";
+  }
+
+  /**
+   * Escribe el valor en el campo con su fuente: una línea se achica hasta
+   * entrar en el ancho y, si no alcanza, se corta; los campos multilínea se
+   * parten en las líneas que entran en el alto.
+   */
+  private fill(field: PDFTextField, raw: string, font: PDFFont) {
+    const widget = field.acroField.getWidgets()[0];
+    const { width, height } = widget.getRectangle();
+    const available = width - 4;
+    const size = this.fontSize(field);
+    let value = this.encodable(raw, font).replace(/\s+/g, " ").trim();
+
+    if (field.isMultiline()) {
+      const maxLines = Math.max(1, Math.floor((height - 2) / (size * 1.2)));
+      value = this.wrap(value, font, size, available, maxLines).join("\n");
+      field.setText(value);
+      field.updateAppearances(font);
+      return;
+    }
+
+    let fontSize = size;
+    const min = Math.max(6, size * 0.75);
+    while (fontSize > min && font.widthOfTextAtSize(value, fontSize) > available) {
+      fontSize -= 0.25;
+    }
+    if (font.widthOfTextAtSize(value, fontSize) > available) {
+      while (value && font.widthOfTextAtSize(`${value}…`, fontSize) > available) {
         value = value.slice(0, -1);
       }
-      value = `${value}...`;
+      value = `${value.trimEnd()}…`;
     }
-    page.drawText(value, {
-      x: options.x,
-      y: options.y,
-      font,
-      size,
-      color: options.color,
+    if (fontSize !== size) field.setFontSize(fontSize);
+    field.setText(value);
+    field.updateAppearances(font);
+  }
+
+  /** Tamaño de letra que la plantilla define en el campo (`/DA`) */
+  private fontSize(field: PDFTextField) {
+    const da = field.acroField.getDefaultAppearance() ?? "";
+    const match = /(\d+(?:\.\d+)?)\s+Tf/.exec(da);
+    return match ? Number(match[1]) : 10;
+  }
+
+  private wrap(value: string, font: PDFFont, size: number, maxWidth: number, maxLines: number) {
+    const words = value.split(" ");
+    const lines: string[] = [];
+    let current = "";
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (font.widthOfTextAtSize(candidate, size) <= maxWidth || !current) {
+        current = candidate;
+      } else {
+        lines.push(current);
+        current = word;
+      }
+    }
+    if (current) lines.push(current);
+    if (lines.length > maxLines) {
+      const kept = lines.slice(0, maxLines);
+      let last = kept[maxLines - 1];
+      while (last && font.widthOfTextAtSize(`${last}…`, size) > maxWidth) {
+        last = last.slice(0, -1);
+      }
+      kept[maxLines - 1] = `${last.trimEnd()}…`;
+      return kept;
+    }
+    return lines.map((line) => {
+      let value = line;
+      while (value.length > 1 && font.widthOfTextAtSize(value, size) > maxWidth) {
+        value = value.slice(0, -1);
+      }
+      return value === line ? line : `${value}…`;
     });
+  }
+
+  /** Las fuentes estándar usan WinAnsi: lo que no entra se aproxima o se quita. */
+  private encodable(raw: string, font: PDFFont) {
+    const supported = new Set(font.getCharacterSet());
+    let out = "";
+    for (const char of raw ?? "") {
+      const code = char.codePointAt(0)!;
+      if (supported.has(code)) {
+        out += char;
+        continue;
+      }
+      if (/\s/.test(char)) {
+        out += " ";
+        continue;
+      }
+      const base = char.normalize("NFD").replace(/[̀-ͯ]/g, "");
+      if ([...base].every((c) => supported.has(c.codePointAt(0)!))) out += base;
+    }
+    return out;
+  }
+
+  private formatAmount(value: string) {
+    const negative = value.trim().startsWith("-");
+    const [whole, cents = "00"] = value.trim().replace("-", "").split(".");
+    const grouped = whole.replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    return `${negative ? "-" : ""}${grouped},${cents.padEnd(2, "0").slice(0, 2)}`;
   }
 
   private formatDate(value: Date) {
@@ -261,6 +217,10 @@ export class CashReceiptPdfService {
       year: "numeric",
       timeZone: "UTC",
     }).format(value);
+  }
+
+  private capitalize(value: string) {
+    return value.charAt(0).toUpperCase() + value.slice(1);
   }
 
   private amountInWords(value: string) {
@@ -273,7 +233,13 @@ export class CashReceiptPdfService {
       whole === 1n
         ? "un"
         : pesos.replace(/veintiuno$/, "veintiún").replace(/uno$/, "un");
-    const amountLabel = whole === 1n ? "peso" : "pesos";
+    // «un millón de pesos», «dos millones de pesos»
+    const amountLabel =
+      whole === 1n
+        ? "peso"
+        : whole >= 1_000_000n && whole % 1_000_000n === 0n
+          ? "de pesos"
+          : "pesos";
     return `${negative ? "menos " : ""}${normalizedPesos} ${amountLabel} con ${cents}/100`;
   }
 
@@ -292,26 +258,29 @@ export class CashReceiptPdfService {
       if (index === 0) {
         parts.push(this.underThousand(group));
       } else if (index === 1) {
-        parts.push(group === 1 ? "mil" : `${this.underThousand(group)} mil`);
+        parts.push(group === 1 ? "mil" : `${this.thousandsPrefix(group)} mil`);
       } else if (index === 2) {
         parts.push(
-          group === 1
-            ? "un millón"
-            : `${this.underThousand(group)} millones`,
+          group === 1 ? "un millón" : `${this.thousandsPrefix(group)} millones`,
         );
       } else if (index === 3) {
         parts.push(
-          group === 1
-            ? "mil millones"
-            : `${this.underThousand(group)} mil millones`,
+          group === 1 ? "mil millones" : `${this.thousandsPrefix(group)} mil millones`,
         );
       } else {
         parts.push(
-          group === 1 ? "un billón" : `${this.underThousand(group)} billones`,
+          group === 1 ? "un billón" : `${this.thousandsPrefix(group)} billones`,
         );
       }
     }
     return parts.join(" ");
+  }
+
+  /** «veintiún mil», «treinta y un millones»: el uno se apocopa ante mil/millón. */
+  private thousandsPrefix(group: number) {
+    return this.underThousand(group)
+      .replace(/veintiuno$/, "veintiún")
+      .replace(/uno$/, "un");
   }
 
   private underThousand(value: number): string {

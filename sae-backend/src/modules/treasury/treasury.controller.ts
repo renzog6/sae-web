@@ -25,6 +25,8 @@ import { CreateCashTransferDto } from "./dto/create-cash-transfer.dto";
 import { CreatePaymentOrderDto } from "./dto/create-payment-order.dto";
 import { CreateRenditionItemDto } from "./dto/create-rendition-item.dto";
 import { ListCashMovementsQueryDto } from "./dto/list-cash-movements-query.dto";
+import { ExportCashMovementsQueryDto } from "./dto/export-cash-movements-query.dto";
+import { MovementReceiptsDto } from "./dto/movement-receipts.dto";
 import { ReverseCashMovementDto } from "./dto/reverse-cash-movement.dto";
 import { ReturnCashRenditionDto } from "./dto/return-cash-rendition.dto";
 import { TreasuryActor, TreasuryService } from "./treasury.service";
@@ -97,6 +99,66 @@ export class TreasuryController {
       .set({
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="${receiptNumber}.pdf"`,
+        "Content-Length": buffer.length,
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+      })
+      .end(buffer);
+  }
+
+  @Get("cash-boxes/:id/movements/export")
+  @Roles(Role.ADMIN, Role.USER)
+  @ApiOperation({
+    summary: "Export cash box movements to Excel",
+    description:
+      "Movimientos entre `from` y `to` (inclusive, YYYY-MM-DD; ambos opcionales), con saldo al inicio del período, saldo corrido y totales.",
+  })
+  @ApiProduces("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+  async exportCashBoxMovements(
+    @Param("id", ParseIntPipe) id: number,
+    @Query() query: ExportCashMovementsQueryDto,
+    @Req() req: { user: TreasuryActor },
+    @Res() res: Response,
+  ) {
+    const { buffer, fileName } = await this.treasuryService.exportCashBoxMovements(
+      id,
+      query,
+      req.user,
+    );
+    res
+      .status(200)
+      .set({
+        "Content-Type":
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "Content-Disposition": `attachment; filename="${fileName}"`,
+        "Content-Length": buffer.length,
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+      })
+      .end(buffer);
+  }
+
+  @Post("movements/receipts")
+  @Roles(Role.ADMIN, Role.USER)
+  @ApiOperation({
+    summary: "Download several movement receipts merged into one PDF",
+    description: "Hasta 100 movimientos; los recibos van en orden de fecha.",
+  })
+  @ApiProduces("application/pdf")
+  async findMovementReceipts(
+    @Body() dto: MovementReceiptsDto,
+    @Req() req: { user: TreasuryActor },
+    @Res() res: Response,
+  ) {
+    const { buffer, fileName } = await this.treasuryService.findMovementReceipts(
+      dto.movementIds,
+      req.user,
+    );
+    res
+      .status(200)
+      .set({
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="${fileName}"`,
         "Content-Length": buffer.length,
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",

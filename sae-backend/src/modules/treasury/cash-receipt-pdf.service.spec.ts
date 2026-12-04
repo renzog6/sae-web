@@ -1,4 +1,3 @@
-import { promises as fs } from "fs";
 import { PDFDocument } from "pdf-lib";
 import { CashReceiptPdfService } from "./cash-receipt-pdf.service";
 
@@ -11,21 +10,22 @@ describe("CashReceiptPdfService", () => {
       movementDate: new Date("2026-12-02T12:00:00.000Z"),
       movementType: "EXPENSE",
       amount: "1234.56",
-      cashBoxName: "Caja principal",
       companyName: "RCM SA",
-      companyDocument: "30-12345678-9",
       counterpartyName: "Proveedor de prueba",
       counterpartyDocument: "20-12345678-1",
       counterpartyAddress: "Villa Minetti, Santa Fe",
       description: "Pago de insumos",
-      createdByName: "Usuario operador",
-      approvedByName: "Usuario administrador",
     });
 
     const document = await PDFDocument.load(pdf);
     expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
     expect(document.getPageCount()).toBe(1);
-    expect(document.getTitle()).toBe("RECIBO DE EGRESO REC-2026-00000123");
+    expect(document.getTitle()).toBe("ORDEN DE PAGO / RECIBO REC-2026-00000123");
+    // Hoja A4 de la plantilla, con el formulario ya aplanado
+    const { width, height } = document.getPage(0).getSize();
+    expect(Math.round(width)).toBe(595);
+    expect(Math.round(height)).toBe(842);
+    expect(document.getForm().getFields()).toHaveLength(0);
     expect(document.getAuthor()).toBe("RCM SA");
   });
 
@@ -35,40 +35,38 @@ describe("CashReceiptPdfService", () => {
       movementDate: new Date("2026-12-02T12:00:00.000Z"),
       movementType: "INCOME",
       amount: "20.00",
-      cashBoxName: "Caja secundaria",
       companyName: "RCM SA",
-      companyDocument: "30-12345678-9",
       counterpartyName: "Cliente de prueba",
       description: "Devolución recibida",
-      createdByName: "Usuario operador",
-      approvedByName: "Usuario administrador",
     });
 
     const document = await PDFDocument.load(pdf);
-    expect(document.getTitle()).toBe("RECIBO DE INGRESO REC-2026-00000124");
+    expect(document.getTitle()).toBe("RECIBO REC-2026-00000124");
   });
 
-  it("reports an unavailable template instead of returning a fake receipt", async () => {
-    const readFile = jest
-      .spyOn(fs, "readFile")
-      .mockRejectedValueOnce(new Error("template missing"));
+  it("fills the template and tolerates characters the font cannot encode", async () => {
+    const pdf = await service.generate({
+      receiptNumber: "REC-2026-00000125",
+      movementDate: new Date("2026-12-02T12:00:00.000Z"),
+      movementType: "ADJUSTMENT",
+      amount: "-21000.00",
+      companyName: "RCM SA",
+      counterpartyName: "Arqueo → diferencia ✔",
+      description: "Ajuste por arqueo 🧾 ".repeat(20),
+      categoryName: "Otros",
+    });
 
-    await expect(
-      service.generate({
-        receiptNumber: "REC-2026-00000125",
-        movementDate: new Date("2026-12-02T12:00:00.000Z"),
-        movementType: "INCOME",
-        amount: "20.00",
-        cashBoxName: "Caja principal",
-        companyName: "RCM SA",
-        companyDocument: "30-12345678-9",
-        counterpartyName: "Cliente",
-        description: "Ingreso",
-        createdByName: "Operador",
-        approvedByName: "Administrador",
-      }),
-    ).rejects.toThrow("No se pudo leer la plantilla de recibo de caja");
+    const document = await PDFDocument.load(pdf, { throwOnInvalidObject: true });
+    expect(document.getPageCount()).toBe(1);
+    expect(document.getTitle()).toBe("COMPROBANTE DE AJUSTE REC-2026-00000125");
+  });
 
-    readFile.mockRestore();
+  it("writes amounts in Spanish words", () => {
+    const words = (value: string) =>
+      (service as unknown as { amountInWords(v: string): string }).amountInWords(value);
+    expect(words("21000.00")).toBe("veintiún mil pesos con 00/100");
+    expect(words("1.50")).toBe("un peso con 50/100");
+    expect(words("31000000.10")).toBe("treinta y un millones de pesos con 10/100");
+    expect(words("-100.00")).toBe("menos cien pesos con 00/100");
   });
 });

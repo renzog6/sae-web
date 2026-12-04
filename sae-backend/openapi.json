@@ -6470,6 +6470,87 @@
         ]
       }
     },
+    "/api/treasury/cash-boxes/{id}/movements/export": {
+      "get": {
+        "description": "Movimientos entre `from` y `to` (inclusive, YYYY-MM-DD; ambos opcionales), con saldo al inicio del período, saldo corrido y totales.",
+        "operationId": "TreasuryController_exportCashBoxMovements",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "Desde (inclusive), YYYY-MM-DD",
+            "schema": {
+              "example": "2026-12-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Hasta (inclusive), YYYY-MM-DD",
+            "schema": {
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Export cash box movements to Excel",
+        "tags": [
+          "treasury"
+        ]
+      }
+    },
+    "/api/treasury/movements/receipts": {
+      "post": {
+        "description": "Hasta 100 movimientos; los recibos van en orden de fecha.",
+        "operationId": "TreasuryController_findMovementReceipts",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovementReceiptsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Download several movement receipts merged into one PDF",
+        "tags": [
+          "treasury"
+        ]
+      }
+    },
     "/api/treasury/cash-boxes/{id}/advances": {
       "get": {
         "operationId": "TreasuryController_findAvailableAdvances",
@@ -14615,6 +14696,21 @@
       "CreateCashBoxDto": {
         "type": "object",
         "properties": {}
+      },
+      "MovementReceiptsDto": {
+        "type": "object",
+        "properties": {
+          "movementIds": {
+            "description": "Movimientos cuyos recibos se descargan (máx. 100)",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "movementIds"
+        ]
       },
       "CreateCashMovementDto": {
         "type": "object",

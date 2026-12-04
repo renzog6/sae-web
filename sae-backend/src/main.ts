@@ -2,6 +2,7 @@
 import { NestFactory } from "@nestjs/core";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
 import { ValidationPipe, ClassSerializerInterceptor } from "@nestjs/common";
+import { DecimalSerializerInterceptor } from "./common/interceptors/decimal-serializer.interceptor";
 import { ConfigService } from "@nestjs/config";
 import { Logger } from "@nestjs/common";
 import { AllExceptionsFilter } from "@common/filters/prisma-exception.filter";
@@ -66,7 +67,12 @@ async function bootstrap() {
   app.use(require("express").urlencoded({ limit: "50mb", extended: true }));
 
   // Configure global interceptors
-  app.useGlobalInterceptors(new ClassSerializerInterceptor(app.get(Reflector)));
+  // DecimalSerializerInterceptor va después: su map corre antes que el del
+  // serializador de clases y deja los Decimal como texto.
+  app.useGlobalInterceptors(
+    new ClassSerializerInterceptor(app.get(Reflector)),
+    new DecimalSerializerInterceptor(),
+  );
 
   // Configure Swagger documentation
   if (environment !== "production") {

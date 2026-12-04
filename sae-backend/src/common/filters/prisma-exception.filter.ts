@@ -51,6 +51,17 @@ export class AllExceptionsFilter extends BaseExceptionFilter {
       status = exception.getStatus();
       message = exception.message;
       errorDetails = exception.getResponse();
+      // ValidationPipe deja el detalle en `response.message` (lista) y el
+      // `message` de la excepción queda genérico ("Bad Request Exception")
+      const detail =
+        typeof errorDetails === "object" && errorDetails !== null
+          ? (errorDetails as { message?: unknown }).message
+          : undefined;
+      if (Array.isArray(detail) && detail.length > 0) {
+        message = `Datos inválidos: ${detail.join("; ")}`;
+      } else if (typeof detail === "string" && detail.trim()) {
+        message = detail;
+      }
     }
     // Loggear errores desconocidos
     else {

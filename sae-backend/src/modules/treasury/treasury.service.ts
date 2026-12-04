@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { createHash, randomUUID } from "crypto";
+import { randomUUID } from "crypto";
 import {
   CashMovementType,
   CashPaymentPurpose,
@@ -14,7 +14,12 @@ import {
   Role,
   Prisma,
 } from "../../../generated/prisma/client";
-import { CashReceiptPdfService } from "./cash-receipt-pdf.service";
+import { PDFDocument } from "pdf-lib";
+import {
+  CashReceiptPdfService,
+  type CashReceiptPdfInput,
+} from "./cash-receipt-pdf.service";
+import { CashMovementsExcelService } from "./cash-movements-excel.service";
 import { PrismaService } from "@prisma/prisma.service";
 import { CloseCashBoxDto } from "./dto/close-cash-box.dto";
 import { CreateCashBoxDto } from "./dto/create-cash-box.dto";
@@ -25,6 +30,22 @@ import { CreatePaymentOrderDto } from "./dto/create-payment-order.dto";
 import { CreateRenditionItemDto } from "./dto/create-rendition-item.dto";
 import { ReverseCashMovementDto } from "./dto/reverse-cash-movement.dto";
 import { ReturnCashRenditionDto } from "./dto/return-cash-rendition.dto";
+
+const RECEIPT_PURPOSE_LABELS: Record<CashPaymentPurpose, string> = {
+  EXPENSE: "Gasto",
+  EMPLOYEE_ADVANCE: "Adelanto a empleado",
+  SALARY: "Sueldo",
+  OTHER: "Otros",
+};
+
+const MOVEMENT_TYPE_LABELS: Record<CashMovementType, string> = {
+  INCOME: "Ingreso",
+  EXPENSE: "Egreso",
+  TRANSFER_IN: "Transferencia recibida",
+  TRANSFER_OUT: "Transferencia enviada",
+  OPENING_BALANCE: "Saldo inicial",
+  ADJUSTMENT: "Ajuste",
+};
 
 export interface TreasuryActor {
   id: number;
@@ -37,6 +58,7 @@ export class TreasuryService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly receiptPdf: CashReceiptPdfService,
+    private readonly movementsExcel: CashMovementsExcelService,
   ) {}
 
   async findCategories() {
@@ -232,9 +254,7 @@ export class TreasuryService {
       where: { id },
       include: {
         cashBox: { select: { companyId: true, responsibleUserId: true } },
-        receipt: {
-          select: { receiptNumber: true, content: true, sha256: true },
-        },
+        receipt: { select: { receiptNumber: true } },
       },
     });
     if (!movement) throw new NotFoundException("Movimiento no encontrado");
@@ -248,14 +268,157 @@ export class TreasuryService {
       );
     }
 
-    const buffer = Buffer.from(movement.receipt.content);
-    const sha256 = createHash("sha256").update(buffer).digest("hex");
-    if (sha256 !== movement.receipt.sha256) {
-      throw new ConflictException(
-        "El recibo almacenado no pasó la verificación de integridad",
-      );
-    }
+    const buffer = await this.receiptPdf.generate(
+      await this.buildReceiptInput(this.prisma, movement.id, movement.receiptNumber),
+    );
     return { buffer, receiptNumber: movement.receiptNumber };
+  }
+
+  /**
+   * Planilla de movimientos de una caja entre dos fechas (inclusive), con el
+   * saldo al inicio del período y el saldo corrido de cada movimiento.
+   */
+  async exportCashBoxMovements(
+    cashBoxId: number,
+    range: { from?: string; to?: string },
+    actor: TreasuryActor,
+  ) {
+    const box = await this.requireAccessibleCashBox(this.prisma, cashBoxId, actor);
+    const from = range.from ? new Date(`${range.from}T00:00:00.000Z`) : null;
+    const to = range.to ? new Date(`${range.to}T00:00:00.000Z`) : null;
+    if (from && to && from > to) {
+      throw new BadRequestException("La fecha desde no puede ser posterior a la fecha hasta");
+    }
+    const toExclusive = to ? new Date(to.getTime() + 24 * 60 * 60 * 1000) : null;
+
+    const [company, user, before, movements] = await Promise.all([
+      this.prisma.company.findUnique({
+        where: { id: box.companyId },
+        select: { name: true, businessName: true },
+      }),
+      this.prisma.user.findUnique({
+        where: { id: actor.id },
+        select: { name: true, username: true },
+      }),
+      from
+        ? this.prisma.cashMovement.groupBy({
+            by: ["type"],
+            where: { cashBoxId, movementDate: { lt: from } },
+            _sum: { amount: true },
+          })
+        : Promise.resolve([]),
+      this.prisma.cashMovement.findMany({
+        where: {
+          cashBoxId,
+          movementDate: {
+            ...(from ? { gte: from } : {}),
+            ...(toExclusive ? { lt: toExclusive } : {}),
+          },
+        },
+        include: {
+          expenseCategory: { select: { name: true } },
+          createdBy: { select: { username: true } },
+          reversals: { select: { id: true } },
+          paymentOrder: { select: { number: true, purpose: true } },
+          cashTransfer: { select: { number: true } },
+        },
+        orderBy: [{ movementDate: "asc" }, { id: "asc" }],
+      }),
+    ]);
+
+    const signed = (type: CashMovementType, amount: Prisma.Decimal) =>
+      type === CashMovementType.EXPENSE || type === CashMovementType.TRANSFER_OUT
+        ? amount.negated()
+        : amount;
+    let balance = new Prisma.Decimal(box.initialBalance);
+    for (const group of before) {
+      balance = balance.plus(signed(group.type, group._sum.amount ?? new Prisma.Decimal(0)));
+    }
+    const openingBalance = balance.toNumber();
+
+    const rows = movements.map((m) => {
+      const amount = signed(m.type, m.amount);
+      balance = balance.plus(amount);
+      const purpose = m.purpose ?? m.paymentOrder?.purpose;
+      return {
+        date: m.movementDate,
+        type: MOVEMENT_TYPE_LABELS[m.type],
+        number: m.receiptNumber ?? m.cashTransfer?.number ?? m.paymentOrder?.number ?? null,
+        counterparty: m.counterpartyName,
+        counterpartyDocument: m.counterpartyDocument,
+        description: m.description,
+        category:
+          m.expenseCategory?.name ??
+          (purpose && purpose !== CashPaymentPurpose.EXPENSE
+            ? RECEIPT_PURPOSE_LABELS[purpose]
+            : null),
+        createdBy: m.createdBy?.username ?? null,
+        amount: amount.toNumber(),
+        balance: balance.toNumber(),
+        status: m.reversals.length ? "Reversado" : m.reversalOfId ? "Reversa" : null,
+      };
+    });
+
+    const buffer = await this.movementsExcel.build({
+      cashBoxName: box.name,
+      companyName: company?.businessName ?? company?.name ?? "",
+      from,
+      to,
+      openingBalance,
+      rows,
+      generatedBy: user?.name ?? user?.username ?? "Usuario",
+    });
+    const slug = box.name
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-zA-Z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .toLowerCase();
+    const period = [range.from, range.to].filter(Boolean).join("_a_") || "completo";
+    return { buffer, fileName: `movimientos-${slug || "caja"}-${period}.xlsx` };
+  }
+
+  /**
+   * Une en un solo PDF los recibos de varios movimientos, en orden de fecha.
+   * Verifica el acceso a la caja de cada uno.
+   */
+  async findMovementReceipts(movementIds: number[], actor: TreasuryActor) {
+    const ids = [...new Set(movementIds)];
+    const movements = await this.prisma.cashMovement.findMany({
+      where: { id: { in: ids } },
+      include: {
+        cashBox: { select: { companyId: true, responsibleUserId: true } },
+        receipt: { select: { receiptNumber: true } },
+      },
+      orderBy: [{ movementDate: "asc" }, { id: "asc" }],
+    });
+    if (movements.length !== ids.length) {
+      throw new NotFoundException("Algún movimiento no existe");
+    }
+    const merged = await PDFDocument.create();
+    const numbers: string[] = [];
+    for (const movement of movements) {
+      this.assertCashBoxAccess(movement.cashBox, actor);
+      if (!movement.receipt || !movement.receiptNumber) {
+        throw new NotFoundException(
+          `El movimiento ${movement.id} no tiene recibo (las transferencias no emiten recibo)`,
+        );
+      }
+      const content = await this.receiptPdf.generate(
+        await this.buildReceiptInput(this.prisma, movement.id, movement.receiptNumber),
+      );
+      const source = await PDFDocument.load(content);
+      const pages = await merged.copyPages(source, source.getPageIndices());
+      pages.forEach((page) => merged.addPage(page));
+      numbers.push(movement.receiptNumber);
+    }
+    merged.setTitle(`Recibos de caja (${numbers.length})`);
+    merged.setSubject(numbers.join(", "));
+    merged.setCreator("SAE - Tesorería");
+    const buffer = Buffer.from(await merged.save());
+    const fileName =
+      numbers.length === 1 ? `${numbers[0]}.pdf` : `recibos-${numbers.length}.pdf`;
+    return { buffer, fileName };
   }
 
   async createMovement(
@@ -288,7 +451,12 @@ export class TreasuryService {
 
     this.validateMovementPurpose(dto.type, dto.purpose, dto.description);
     if (dto.type === CashMovementType.EXPENSE) {
-      await this.requireExpenseCategory(dto.expenseCategoryCode);
+      const category = await this.requireExpenseCategory(dto.expenseCategoryCode);
+      if (category.code === "OTHER" && !dto.description?.trim()) {
+        throw new BadRequestException(
+          "Un gasto de la categoría «Otros» requiere un concepto",
+        );
+      }
     } else if (dto.expenseCategoryCode) {
       throw new BadRequestException(
         "La categoría de gasto sólo corresponde a egresos",
@@ -1501,15 +1669,20 @@ export class TreasuryService {
       });
       if (pendingRenditions > 0) {
         throw new ConflictException(
-          "No se puede cerrar una caja con rendiciones pendientes",
+          `No se puede cerrar la caja: hay ${pendingRenditions === 1 ? "una rendición" : `${pendingRenditions} rendiciones`} en borrador o presentada${pendingRenditions === 1 ? "" : "s"}. Aprobala${pendingRenditions === 1 ? "" : "s"} o rechazala${pendingRenditions === 1 ? "" : "s"} en Rendiciones.`,
         );
       }
-      const pendingPaymentOrders = await tx.paymentOrder.count({
+      const pendingPaymentOrders = await tx.paymentOrder.findMany({
         where: { cashBoxId: id, status: PaymentOrderStatus.PENDING },
+        select: { payeeName: true, amount: true },
+        orderBy: { id: "asc" },
       });
-      if (pendingPaymentOrders > 0) {
+      if (pendingPaymentOrders.length > 0) {
+        const detail = pendingPaymentOrders
+          .map((order) => `${order.payeeName ?? "Sin destinatario"} ${this.formatPesos(order.amount)}`)
+          .join(", ");
         throw new ConflictException(
-          "No se puede cerrar una caja con órdenes de pago pendientes",
+          `No se puede cerrar la caja: hay órdenes de pago pendientes (${detail}). Pagalas o anulalas en Pagos.`,
         );
       }
       const advances = await tx.paymentOrder.findMany({
@@ -1518,9 +1691,10 @@ export class TreasuryService {
           status: PaymentOrderStatus.PAID,
           purpose: CashPaymentPurpose.EMPLOYEE_ADVANCE,
         },
-        select: { id: true },
+        select: { id: true, payeeName: true },
         orderBy: { id: "asc" },
       });
+      const unreconciled: string[] = [];
       for (const advance of advances) {
         await this.lockPaymentOrder(tx, advance.id);
         const reconciliation = await this.getAdvanceReconciliation(
@@ -1528,10 +1702,15 @@ export class TreasuryService {
           advance.id,
         );
         if (reconciliation.remainingAmount.gt(0)) {
-          throw new ConflictException(
-            "No se puede cerrar la caja mientras haya adelantos sin conciliar",
+          unreconciled.push(
+            `${advance.payeeName ?? "Sin destinatario"} ${this.formatPesos(reconciliation.remainingAmount)}`,
           );
         }
+      }
+      if (unreconciled.length > 0) {
+        throw new ConflictException(
+          `No se puede cerrar la caja: hay adelantos sin rendir (${unreconciled.join(", ")}). Registrá la rendición de los gastos o la devolución del saldo en Rendiciones.`,
+        );
       }
       const systemBalance = await this.calculateBalance(tx, box);
       const closure = await tx.cashBoxClosure.create({
@@ -1931,19 +2110,45 @@ export class TreasuryService {
       where: { id: movementId },
       data: { receiptNumber },
     });
-    const receiptSource = await tx.cashMovement.findUnique({
+    const source = await tx.cashMovement.findUnique({
+      where: { id: movementId },
+      select: { type: true },
+    });
+    if (!source) {
+      throw new NotFoundException("No se encontró el movimiento para generar el recibo");
+    }
+    if (
+      source.type !== CashMovementType.INCOME &&
+      source.type !== CashMovementType.EXPENSE &&
+      source.type !== CashMovementType.ADJUSTMENT
+    ) {
+      throw new ConflictException(
+        "No se genera un recibo individual para movimientos de transferencia o apertura",
+      );
+    }
+    // Sólo se reserva el número; el PDF se arma con la plantilla al pedirlo
+    await tx.cashReceipt.create({
+      data: { cashMovementId: movementId, receiptNumber },
+    });
+    return movement;
+  }
+
+  /**
+   * Datos que lleva el recibo de un movimiento. Se leen cada vez que se pide
+   * el PDF, que se arma completando `assets/template_recibo_caja.pdf`.
+   */
+  private async buildReceiptInput(
+    client: Prisma.TransactionClient | PrismaService,
+    movementId: number,
+    receiptNumber: string,
+  ): Promise<CashReceiptPdfInput> {
+    const receiptSource = await client.cashMovement.findUnique({
       where: { id: movementId },
       include: {
         cashBox: {
-          select: {
-            name: true,
-            company: {
-              select: { name: true, businessName: true, cuit: true },
-            },
-          },
+          select: { company: { select: { name: true, businessName: true } } },
         },
-        createdBy: { select: { name: true, username: true } },
-        approvedBy: { select: { name: true, username: true } },
+        expenseCategory: { select: { name: true } },
         paymentOrder: {
           select: {
             payeeName: true,
@@ -2063,14 +2268,12 @@ export class TreasuryService {
       (employee?.person.address
         ? this.formatReceiptAddress(employee.person.address)
         : undefined);
-    const content = await this.receiptPdf.generate({
+    return {
       receiptNumber,
       movementDate: receiptSource.movementDate,
       movementType: receiptSource.type,
       amount: receiptSource.amount.toFixed(2),
-      cashBoxName: receiptSource.cashBox.name,
       companyName,
-      companyDocument: receiptSource.cashBox.company.cuit,
       counterpartyName,
       counterpartyDocument,
       counterpartyAddress,
@@ -2078,24 +2281,19 @@ export class TreasuryService {
         receiptSource.description ??
         linkedOrder?.concept ??
         "Movimiento de caja",
-      createdByName:
-        receiptSource.createdBy?.name ??
-        receiptSource.createdBy?.username ??
-        "Usuario",
-      approvedByName:
-        receiptSource.approvedBy?.name ??
-        receiptSource.approvedBy?.username ??
-        "No requiere aprobación",
-    });
-    await tx.cashReceipt.create({
-      data: {
-        cashMovementId: movementId,
-        receiptNumber,
-        content: new Uint8Array(content),
-        sha256: createHash("sha256").update(content).digest("hex"),
-      },
-    });
-    return movement;
+      categoryName:
+        receiptSource.expenseCategory?.name ??
+        (receiptSource.purpose
+          ? RECEIPT_PURPOSE_LABELS[receiptSource.purpose]
+          : null),
+    };
+  }
+
+  private formatPesos(value: Prisma.Decimal | number | string) {
+    return `$ ${new Intl.NumberFormat("es-AR", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(Number(value))}`;
   }
 
   private formatReceiptAddress(

@@ -596,13 +596,19 @@ los movimientos; las transferencias actualizan ambas cajas atómicamente.
 - `POST /treasury/renditions/:id/return` - Registrar devolución de saldo
 - `POST /treasury/movements/:id/reverse` - Reversar movimiento manual (ADMIN)
 - `GET /treasury/movements/:id/receipt` - Descargar recibo PDF autorizado por caja
+- `GET /treasury/cash-boxes/:id/movements/export?from=&to=` - Excel de movimientos con saldo corrido (fechas `YYYY-MM-DD` inclusivas, opcionales)
+- `POST /treasury/movements/receipts` - Unir en un PDF los recibos de varios movimientos (`movementIds`, hasta 100)
 
 ADMIN administra cajas, pagos, transferencias, cierres y aprobaciones. USER sólo
 opera las cajas asignadas y prepara/presenta rendiciones. Los gastos ligados a un
 adelanto justifican el dinero ya pagado y no generan un segundo egreso; las
 rendiciones presentadas reservan saldo para evitar exceder el adelanto.
-Los recibos PDF son comprobantes internos, no fiscales; sus copias se conservan
-en `cash_receipts` con SHA-256. Las transferencias conservan su número `TR-*`
+Los recibos PDF son comprobantes internos, no fiscales. `cash_receipts` guarda
+el número y `CashReceiptPdfService` arma el PDF cada vez que se pide,
+completando y aplanando los campos de `assets/template_recibo_caja.pdf` (A4,
+recibo en la mitad superior), como la notificación de vacaciones. La
+plantilla se rehace con `npx tsx scripts/build-receipt-template.ts`. Los importes
+`Decimal` se devuelven como texto en toda la API (`DecimalSerializerInterceptor`). Las transferencias conservan su número `TR-*`
 pero no generan un recibo PDF independiente en esta fase.
 
 ### 📍 Ubicaciones (`/locations`)
