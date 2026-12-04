@@ -3,14 +3,10 @@ import { ConflictException, Injectable, NotFoundException } from "@nestjs/common
 import { PrismaService } from "@prisma/prisma.service";
 import { CreateTireRecapDto } from "./dto/create-tire-recap.dto";
 import { UpdateTireRecapDto } from "./dto/update-tire-recap.dto";
-import { TireAssignmentEventsService } from "@modules/tires/tire-assignments/tire-events.service";
 
 @Injectable()
 export class TireRecapsService {
-  constructor(
-    private prisma: PrismaService,
-    private events: TireAssignmentEventsService
-  ) {}
+  constructor(private prisma: PrismaService) {}
 
   async create(dto: CreateTireRecapDto, userId?: number) {
     const tire = await this.prisma.tire.findUnique({
@@ -57,7 +53,7 @@ export class TireRecapsService {
           tireId: dto.tireId,
           eventType: "RECAP",
           description: dto.notes ?? `Recapado N°${nextRecapNumber}`,
-          userId,
+          userId: userId ?? null,
           metadata: JSON.stringify({
             provider: dto.provider,
             cost: dto.cost,
@@ -71,20 +67,6 @@ export class TireRecapsService {
       return newRecap;
     });
 
-    // evento global adicional
-    await this.events.createEvent({
-      tireId: dto.tireId,
-      eventType: "RECAP",
-      userId,
-      description: dto.notes,
-      metadata: {
-        provider: dto.provider,
-        cost: dto.cost,
-        recapNumber: nextRecapNumber,
-        kmAtRecap: dto.kmAtRecap,
-        recapType: dto.recapType,
-      },
-    });
 
     return { data: recap };
   }

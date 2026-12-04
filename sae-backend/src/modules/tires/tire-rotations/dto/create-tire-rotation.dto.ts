@@ -45,6 +45,26 @@ export class CreateTireRotationDto {
   toPosition?: TirePosition;
 
   @ApiProperty({
+    example: 42,
+    description:
+      "Target TirePositionConfig ID (preferred over toPosition, which is resolved by key in the target equipment)",
+    required: false,
+  })
+  @IsOptional()
+  @IsInt()
+  toPositionConfigId?: number;
+
+  @ApiProperty({
+    example: 98000,
+    description:
+      "Odometer of the target equipment when mounting (inter-equipment rotation). Defaults to kmAtRotation for same-equipment rotations",
+    required: false,
+  })
+  @IsOptional()
+  @IsInt()
+  toKmAtStart?: number;
+
+  @ApiProperty({
     example: "2024-01-15T10:00:00Z",
     description: "Rotation date",
     required: false,

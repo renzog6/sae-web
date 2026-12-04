@@ -3,6 +3,7 @@ import { PrismaClient } from "../generated/prisma/client";
 import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 import fs from "fs";
 import path from "path";
+import { seedAxleTemplates } from "./seeds/axle-templates";
 
 const databaseUrl = new URL(process.env.DATABASE_URL!);
 const adapter = new PrismaMariaDb({
@@ -208,6 +209,8 @@ async function main() {
     (data) =>
       prisma.equipmentType.createMany({ data, skipDuplicates: true })
   );
+
+  await seedAxleTemplates(prisma);
 
   await safeCreateMany(
     "Equipment Models",

@@ -11,10 +11,12 @@ import {
 import { TireRecapsService } from "./tire-recaps.service";
 import { CreateTireRecapDto } from "./dto/create-tire-recap.dto";
 import { UpdateTireRecapDto } from "./dto/update-tire-recap.dto";
-import { ApiTags, ApiOperation } from "@nestjs/swagger";
+import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
+import { CurrentUserId } from "@common/decorators/current-user.decorator";
 
 @ApiTags("tire-recaps")
 @Controller("tires/recaps")
+@ApiBearerAuth()
 export class TireRecapsController {
   constructor(private readonly service: TireRecapsService) {}
 
@@ -24,8 +26,8 @@ export class TireRecapsController {
     description:
       "Creates a new tire recap record with automatic denormalization updates to the tire (recapCount, lastRecapAt, lastRecapId)",
   })
-  create(@Body() dto: CreateTireRecapDto) {
-    return this.service.create(dto);
+  create(@Body() dto: CreateTireRecapDto, @CurrentUserId() userId?: number) {
+    return this.service.create(dto, userId);
   }
 
   @Get()

@@ -1,101 +1,155 @@
-//filepath: sae-backend/src/tires/tire-rotations/tire-rotations.service.ts
-import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+//filepath: sae-backend/src/modules/tires/tire-rotations/tire-rotations.service.ts
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { PrismaService } from "@prisma/prisma.service";
 import { CreateTireRotationDto } from "./dto/create-tire-rotation.dto";
 import { UpdateTireRotationDto } from "./dto/update-tire-rotation.dto";
-import { TireAssignmentEventsService } from "@modules/tires/tire-assignments/tire-events.service";
+import { TirePosition } from "../../../../generated/prisma/client";
+
+const TIRE_POSITIONS = new Set<string>(Object.values(TirePosition));
+
+/** positionKey es un string libre: sólo se persiste en columnas enum si es válido. */
+function toTirePosition(key?: string | null): TirePosition | null {
+  return key && TIRE_POSITIONS.has(key) ? (key as TirePosition) : null;
+}
 
 @Injectable()
 export class TireRotationsService {
-  constructor(
-    private prisma: PrismaService,
-    private events: TireAssignmentEventsService
-  ) {}
+  constructor(private prisma: PrismaService) {}
 
+  /**
+   * Rotación con historial inmutable (ledger): en lugar de mover el
+   * TireAssignment abierto, se cierra en la posición de origen (acumulando km)
+   * y se abre uno nuevo en la posición destino. Así queda registrado cuántos km
+   * hizo el neumático en cada posición/equipo (base para CPK).
+   */
   async create(dto: CreateTireRotationDto, userId?: number) {
-    // Validar que el neumático existe
     const tire = await this.prisma.tire.findUnique({
       where: { id: dto.tireId },
     });
     if (!tire) throw new NotFoundException("Tire not found");
 
-    // Validar equipos si se especifican
-    if (dto.fromEquipmentId) {
-      const fromEquipment = await this.prisma.equipment.findUnique({
-        where: { id: dto.fromEquipmentId },
-      });
-      if (!fromEquipment)
-        throw new NotFoundException("From equipment not found");
-    }
+    const openAssignment = await this.prisma.tireAssignment.findFirst({
+      where: { tireId: dto.tireId, endDate: null },
+      include: { positionConfig: { include: { axle: true } } },
+    });
+    if (!openAssignment)
+      throw new BadRequestException(
+        "Tire is not mounted (no open assignment to rotate from)"
+      );
 
-    if (dto.toEquipmentId) {
+    const source = openAssignment.positionConfig;
+    const sourceEquipmentId = source.axle.equipmentId;
+    if (dto.fromEquipmentId && dto.fromEquipmentId !== sourceEquipmentId)
+      throw new BadRequestException(
+        `Tire is mounted on equipment ${sourceEquipmentId}, not ${dto.fromEquipmentId}`
+      );
+
+    const targetEquipmentId = dto.toEquipmentId ?? sourceEquipmentId;
+    const isInterEquipment = targetEquipmentId !== sourceEquipmentId;
+    if (isInterEquipment) {
       const toEquipment = await this.prisma.equipment.findUnique({
-        where: { id: dto.toEquipmentId },
+        where: { id: targetEquipmentId },
       });
       if (!toEquipment) throw new NotFoundException("To equipment not found");
     }
 
-    // Usar fecha proporcionada o fecha actual
+    // Resolver posición destino: preferir el id exacto; si no, por positionKey.
+    let target;
+    if (dto.toPositionConfigId) {
+      target = await this.prisma.tirePositionConfig.findUnique({
+        where: { id: dto.toPositionConfigId },
+        include: { axle: true },
+      });
+      if (target && target.axle.equipmentId !== targetEquipmentId)
+        throw new BadRequestException(
+          "Target position does not belong to the target equipment"
+        );
+    } else if (dto.toPosition) {
+      target = await this.prisma.tirePositionConfig.findFirst({
+        where: {
+          positionKey: dto.toPosition,
+          axle: { equipmentId: targetEquipmentId },
+        },
+        include: { axle: true },
+      });
+    } else {
+      throw new BadRequestException(
+        "toPositionConfigId or toPosition is required"
+      );
+    }
+    if (!target) throw new NotFoundException("Target position not found");
+    if (target.id === source.id)
+      throw new BadRequestException("Target position equals current position");
+
+    const occupied = await this.prisma.tireAssignment.findFirst({
+      where: { positionConfigId: target.id, endDate: null },
+    });
+    if (occupied)
+      throw new ConflictException(
+        `Position ${target.positionKey} already has a mounted tire`
+      );
+
     const rotationDate = dto.rotationDate
       ? new Date(dto.rotationDate)
       : new Date();
 
-    // Transacción: crear rotación, actualizar posición del neumático y crear evento
+    // km: el odómetro de origen cierra el tramo; en rotación inter-equipo el
+    // odómetro del destino es otro, por eso se acepta toKmAtStart aparte.
+    const kmAtEnd = dto.kmAtRotation ?? null;
+    const kmAtStart = isInterEquipment
+      ? (dto.toKmAtStart ?? null)
+      : (dto.toKmAtStart ?? dto.kmAtRotation ?? null);
+    const deltaKm =
+      openAssignment.kmAtStart != null && kmAtEnd != null
+        ? kmAtEnd - openAssignment.kmAtStart
+        : null;
+
+    const fromPosition = toTirePosition(source.positionKey);
+    const toPosition = toTirePosition(target.positionKey);
+
     const result = await this.prisma.$transaction(async (tx) => {
-      // Crear la rotación
+      await tx.tireAssignment.update({
+        where: { id: openAssignment.id },
+        data: { endDate: rotationDate, kmAtEnd },
+      });
+
+      const newAssignment = await tx.tireAssignment.create({
+        data: {
+          tireId: dto.tireId,
+          positionConfigId: target.id,
+          startDate: rotationDate,
+          kmAtStart,
+        },
+      });
+
+      await tx.tire.update({
+        where: { id: dto.tireId },
+        data: {
+          position: toPosition ?? "UNKNOWN",
+          ...(deltaKm != null && deltaKm > 0
+            ? { totalKm: { increment: deltaKm } }
+            : {}),
+        },
+      });
+
       const rotation = await tx.tireRotation.create({
         data: {
           tireId: dto.tireId,
-          fromEquipmentId: dto.fromEquipmentId,
-          toEquipmentId: dto.toEquipmentId,
-          fromPosition: dto.fromPosition,
-          toPosition: dto.toPosition,
-          rotationDate: rotationDate,
+          fromEquipmentId: sourceEquipmentId,
+          toEquipmentId: targetEquipmentId,
+          fromPosition,
+          toPosition,
+          rotationDate,
           kmAtRotation: dto.kmAtRotation,
         },
         include: { tire: true },
       });
 
-      // Actualizar la posición del neumático
-      await tx.tire.update({
-        where: { id: dto.tireId },
-        data: { position: dto.toPosition },
-      });
-
-      // ✅ ACTUALIZAR LA ASIGNACIÓN ABIERTA PARA QUE APUNTE A LA NUEVA POSICIÓN
-      const openAssignment = await tx.tireAssignment.findFirst({
-        where: {
-          tireId: dto.tireId,
-          endDate: null,
-        },
-      });
-
-      if (openAssignment) {
-        // Encontrar la nueva positionConfigId basada en toPosition
-        // Para rotaciones intra-equipo, buscar en el mismo equipo
-        // Para rotaciones inter-equipo, buscar en el equipo destino
-        const targetEquipmentId = dto.toEquipmentId || dto.fromEquipmentId;
-
-        if (targetEquipmentId) {
-          const newPositionConfig = await tx.tirePositionConfig.findFirst({
-            where: {
-              positionKey: dto.toPosition,
-              axle: {
-                equipmentId: targetEquipmentId,
-              },
-            },
-          });
-
-          if (newPositionConfig) {
-            await tx.tireAssignment.update({
-              where: { id: openAssignment.id },
-              data: { positionConfigId: newPositionConfig.id },
-            });
-          }
-        }
-      }
-
-      // Crear evento de rotación
       await tx.tireEvent.create({
         data: {
           tireId: dto.tireId,
@@ -104,35 +158,28 @@ export class TireRotationsService {
           userId: userId ?? null,
           description:
             dto.notes ??
-            `Rotated from ${dto.fromPosition} to ${dto.toPosition}${dto.fromEquipmentId && dto.toEquipmentId ? ` (equipment ${dto.fromEquipmentId} -> ${dto.toEquipmentId})` : ""}`,
+            `Rotated from ${source.positionKey} to ${target.positionKey}` +
+              (isInterEquipment
+                ? ` (equipment ${sourceEquipmentId} -> ${targetEquipmentId})`
+                : ""),
           metadata: JSON.stringify({
-            fromPosition: dto.fromPosition,
-            toPosition: dto.toPosition,
-            fromEquipmentId: dto.fromEquipmentId,
-            toEquipmentId: dto.toEquipmentId,
-            kmAtRotation: dto.kmAtRotation,
+            fromPosition: source.positionKey,
+            toPosition: target.positionKey,
+            fromPositionConfigId: source.id,
+            toPositionConfigId: target.id,
+            fromEquipmentId: sourceEquipmentId,
+            toEquipmentId: targetEquipmentId,
+            closedAssignmentId: openAssignment.id,
+            newAssignmentId: newAssignment.id,
+            kmAtRotation: dto.kmAtRotation ?? null,
+            kmAtStart,
+            deltaKm,
             rotationDate: rotationDate.toISOString(),
           }),
         },
       });
 
       return rotation;
-    });
-
-    // Crear evento centralizado (fuera de la transacción)
-    await this.events.createEvent({
-      tireId: dto.tireId,
-      eventType: "ROTATION",
-      userId,
-      description: dto.notes,
-      metadata: {
-        fromPosition: dto.fromPosition,
-        toPosition: dto.toPosition,
-        fromEquipmentId: dto.fromEquipmentId,
-        toEquipmentId: dto.toEquipmentId,
-        kmAtRotation: dto.kmAtRotation,
-        rotationDate: rotationDate.toISOString(),
-      },
     });
 
     return { data: result };

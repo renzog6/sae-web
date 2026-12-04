@@ -5,6 +5,7 @@ import { EquipmentController } from "./equipment.controller";
 import { PrismaModule } from "@prisma/prisma.module";
 import { HistoryModule } from "../history/history.module";
 import { EquipmentAxlesModule } from "./equipment-axles/equipment-axles.module";
+import { AxleTemplatesModule } from "./axle-templates/axle-templates.module";
 import { EquipmentCategoriesModule } from "./equipment-categories/equipment-categories.module";
 import { EquipmentMaintenanceModule } from "./equipment-maintenance/equipment-maintenance.module";
 import { EquipmentModelsModule } from "./equipment-models/equipment-models.module";
@@ -17,6 +18,7 @@ import { EquipmentTypesModule } from "./equipment-types/equipment-types.module";
     PrismaModule,
     forwardRef(() => HistoryModule),
     EquipmentAxlesModule,
+    AxleTemplatesModule,
     EquipmentCategoriesModule,
     EquipmentMaintenanceModule,
     EquipmentModelsModule,
@@ -28,6 +30,7 @@ import { EquipmentTypesModule } from "./equipment-types/equipment-types.module";
   exports: [
     EquipmentService,
     EquipmentAxlesModule,
+    AxleTemplatesModule,
     EquipmentCategoriesModule,
     EquipmentMaintenanceModule,
     EquipmentModelsModule,

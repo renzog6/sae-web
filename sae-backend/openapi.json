@@ -3145,6 +3145,312 @@
         ]
       }
     },
+    "/api/axle-templates": {
+      "get": {
+        "operationId": "AxleTemplatesController_findAll",
+        "parameters": [
+          {
+            "name": "deleted",
+            "required": false,
+            "in": "query",
+            "description": "Soft delete filter",
+            "schema": {
+              "default": "exclude",
+              "type": "string",
+              "enum": [
+                "exclude",
+                "only",
+                "include"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number (1-based)",
+            "schema": {
+              "minimum": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Items per page. If set to 0, pagination is disabled",
+            "schema": {
+              "minimum": 0,
+              "maximum": 9999,
+              "example": 10,
+              "type": "number"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Search query",
+            "schema": {
+              "example": "search term",
+              "type": "string"
+            }
+          },
+          {
+            "name": "equipmentTypeId",
+            "required": false,
+            "in": "query",
+            "description": "Filtrar por tipo de equipo sugerido",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List axle templates (with axles and positions)",
+        "tags": [
+          "axle-templates"
+        ]
+      },
+      "post": {
+        "operationId": "AxleTemplatesController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAxleTemplateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create an axle template",
+        "tags": [
+          "axle-templates"
+        ]
+      }
+    },
+    "/api/axle-templates/{id}": {
+      "get": {
+        "operationId": "AxleTemplatesController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get an axle template",
+        "tags": [
+          "axle-templates"
+        ]
+      },
+      "put": {
+        "description": "If `axles` is sent, the template structure is replaced.",
+        "operationId": "AxleTemplatesController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAxleTemplateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update an axle template",
+        "tags": [
+          "axle-templates"
+        ]
+      },
+      "delete": {
+        "operationId": "AxleTemplatesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Soft delete an axle template",
+        "tags": [
+          "axle-templates"
+        ]
+      }
+    },
+    "/api/axle-templates/{id}/duplicate": {
+      "post": {
+        "operationId": "AxleTemplatesController_duplicate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Duplicate an axle template",
+        "tags": [
+          "axle-templates"
+        ]
+      }
+    },
+    "/api/axle-templates/{id}/apply/{equipmentId}": {
+      "post": {
+        "description": "Creates the equipment axles and tire positions from the template in one transaction. Existing axles are only replaced with replaceExisting=true and when no position has assignment history.",
+        "operationId": "AxleTemplatesController_apply",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "equipmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyAxleTemplateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Apply an axle template to an equipment",
+        "tags": [
+          "axle-templates"
+        ]
+      }
+    },
+    "/api/axle-templates/{id}/restore": {
+      "patch": {
+        "operationId": "AxleTemplatesController_restore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Restore a soft-deleted axle template",
+        "tags": [
+          "axle-templates"
+        ]
+      }
+    },
     "/api/equipment-categories": {
       "post": {
         "description": "Creates a new equipment category with the provided name and details.",
@@ -10599,6 +10905,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "summary": "Mount a tire to an equipment (create assignment)",
         "tags": [
           "tire-assignments"
@@ -10624,6 +10935,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "summary": "Unmount a tire (close assignment)",
         "tags": [
           "tire-assignments"
@@ -10648,6 +10964,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "summary": "Get assignments history for a tire",
         "tags": [
           "tire-assignments"
@@ -10672,6 +10993,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "summary": "Get open assignments",
         "tags": [
           "tire-assignments"
@@ -10697,6 +11023,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "tags": [
           "tire-rotations"
         ]
@@ -10709,6 +11040,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "tags": [
           "tire-rotations"
         ]
@@ -10732,6 +11068,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "tags": [
           "tire-rotations"
         ]
@@ -10763,6 +11104,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "tags": [
           "tire-rotations"
         ]
@@ -10784,6 +11130,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "tags": [
           "tire-rotations"
         ]
@@ -10809,6 +11160,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "summary": "Register a new tire recap event",
         "tags": [
           "tire-recaps"
@@ -10822,6 +11178,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "summary": "Get all tire recap records",
         "tags": [
           "tire-recaps"
@@ -10846,6 +11207,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "summary": "Get recap history for a specific tire",
         "tags": [
           "tire-recaps"
@@ -10880,6 +11246,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "summary": "Update recap record",
         "tags": [
           "tire-recaps"
@@ -10902,6 +11273,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "summary": "Delete recap record",
         "tags": [
           "tire-recaps"
@@ -10927,6 +11303,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "tags": [
           "tire-inspections"
         ]
@@ -11032,6 +11413,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "tags": [
           "tire-inspections"
         ]
@@ -11055,6 +11441,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "tags": [
           "tire-inspections"
         ]
@@ -11086,6 +11477,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "tags": [
           "tire-inspections"
         ]
@@ -11107,6 +11503,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "tags": [
           "tire-inspections"
         ]
@@ -13277,6 +13678,167 @@
           }
         }
       },
+      "CreateAxleTemplatePositionDto": {
+        "type": "object",
+        "properties": {
+          "positionKey": {
+            "type": "string",
+            "enum": [
+              "DI",
+              "DD",
+              "E1I",
+              "E1D",
+              "E2I",
+              "E2D",
+              "E3I",
+              "E3D",
+              "E4I",
+              "E4D",
+              "E1II",
+              "E1ID",
+              "E1DI",
+              "E1DD",
+              "E2II",
+              "E2ID",
+              "E2DI",
+              "E2DD",
+              "E3II",
+              "E3ID",
+              "E3DI",
+              "E3DD",
+              "E4II",
+              "E4ID",
+              "E4DI",
+              "E4DD",
+              "SPARE",
+              "UNKNOWN"
+            ],
+            "example": "E2ID"
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "LEFT",
+              "RIGHT",
+              "INNER",
+              "OUTER"
+            ],
+            "example": "LEFT"
+          },
+          "isDual": {
+            "type": "boolean",
+            "example": true,
+            "default": false
+          }
+        },
+        "required": [
+          "positionKey",
+          "side"
+        ]
+      },
+      "CreateAxleTemplateAxleDto": {
+        "type": "object",
+        "properties": {
+          "axleType": {
+            "type": "string",
+            "enum": [
+              "FRONT",
+              "DRIVE",
+              "TRAILER",
+              "TAG"
+            ],
+            "example": "DRIVE"
+          },
+          "description": {
+            "type": "string",
+            "example": "Motriz dual"
+          },
+          "positions": {
+            "description": "Posiciones en orden físico de izquierda a derecha (Izq Ext, Izq Int, Der Int, Der Ext). wheelCount se deriva de su cantidad.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreateAxleTemplatePositionDto"
+            }
+          }
+        },
+        "required": [
+          "axleType",
+          "positions"
+        ]
+      },
+      "CreateAxleTemplateDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "CAMION_6X4"
+          },
+          "name": {
+            "type": "string",
+            "example": "Camión 6x4 (10 ruedas)"
+          },
+          "description": {
+            "type": "string"
+          },
+          "equipmentTypeId": {
+            "type": "number",
+            "example": 1,
+            "description": "Tipo de equipo para el que se sugiere la plantilla"
+          },
+          "axles": {
+            "description": "Ejes de adelante hacia atrás; el orden define Eje 1..N",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreateAxleTemplateAxleDto"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "axles"
+        ]
+      },
+      "UpdateAxleTemplateDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "CAMION_6X4"
+          },
+          "name": {
+            "type": "string",
+            "example": "Camión 6x4 (10 ruedas)"
+          },
+          "description": {
+            "type": "string"
+          },
+          "equipmentTypeId": {
+            "type": "number",
+            "example": 1,
+            "description": "Tipo de equipo para el que se sugiere la plantilla"
+          },
+          "axles": {
+            "description": "Ejes de adelante hacia atrás; el orden define Eje 1..N",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreateAxleTemplateAxleDto"
+            }
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ApplyAxleTemplateDto": {
+        "type": "object",
+        "properties": {
+          "replaceExisting": {
+            "type": "boolean",
+            "default": false,
+            "description": "Reemplazar los ejes actuales del equipo. Sólo se permite si ninguna de sus posiciones tiene historial de asignaciones."
+          }
+        }
+      },
       "CreateEquipmentCategoryDto": {
         "type": "object",
         "properties": {
@@ -14848,6 +15410,16 @@
               "UNKNOWN"
             ],
             "description": "To position"
+          },
+          "toPositionConfigId": {
+            "type": "number",
+            "example": 42,
+            "description": "Target TirePositionConfig ID (preferred over toPosition, which is resolved by key in the target equipment)"
+          },
+          "toKmAtStart": {
+            "type": "number",
+            "example": 98000,
+            "description": "Odometer of the target equipment when mounting (inter-equipment rotation). Defaults to kmAtRotation for same-equipment rotations"
           },
           "rotationDate": {
             "format": "date-time",

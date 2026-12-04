@@ -5,14 +5,10 @@ import { CreateTireInspectionDto } from "./dto/create-tire-inspection.dto";
 import { UpdateTireInspectionDto } from "./dto/update-tire-inspection.dto";
 import { TireInspectionsQueryDto } from "./dto/tire-inspections-query.dto";
 import { BaseResponseDto } from "@common/dto";
-import { TireAssignmentEventsService } from "@modules/tires/tire-assignments/tire-events.service";
 
 @Injectable()
 export class TireInspectionsService {
-  constructor(
-    private prisma: PrismaService,
-    private events: TireAssignmentEventsService
-  ) { }
+  constructor(private prisma: PrismaService) {}
 
   async create(createDto: CreateTireInspectionDto, userId?: number) {
     // Validar que el neumático existe
@@ -59,18 +55,6 @@ export class TireInspectionsService {
       return inspection;
     });
 
-    // Crear evento centralizado (fuera de la transacción)
-    await this.events.createEvent({
-      tireId: createDto.tireId,
-      eventType: "INSPECTION",
-      userId,
-      description: createDto.observation,
-      metadata: {
-        pressure: createDto.pressure,
-        treadDepth: createDto.treadDepth,
-        inspectionDate: inspectionDate.toISOString(),
-      },
-    });
 
     return { data: result };
   }

@@ -11,16 +11,18 @@ import {
 import { TireRotationsService } from "./tire-rotations.service";
 import { CreateTireRotationDto } from "./dto/create-tire-rotation.dto";
 import { UpdateTireRotationDto } from "./dto/update-tire-rotation.dto";
-import { ApiTags } from "@nestjs/swagger";
+import { ApiTags, ApiBearerAuth } from "@nestjs/swagger";
+import { CurrentUserId } from "@common/decorators/current-user.decorator";
 
 @ApiTags("tire-rotations")
 @Controller("tires/rotations")
+@ApiBearerAuth()
 export class TireRotationsController {
   constructor(private readonly service: TireRotationsService) {}
 
   @Post()
-  create(@Body() dto: CreateTireRotationDto) {
-    return this.service.create(dto);
+  create(@Body() dto: CreateTireRotationDto, @CurrentUserId() userId?: number) {
+    return this.service.create(dto, userId);
   }
 
   @Get()

@@ -8,6 +8,7 @@ import {
 import { EquipmentAxleQueryDto } from "./dto/equipment-axle-query.dto";
 import { BaseResponseDto } from "@common/dto";
 import { EquipmentAxle } from "./entity/equipment-axle.entity";
+import { renumberEquipmentPositions } from "./position-numbering";
 
 @Injectable()
 export class EquipmentAxlesService extends BaseService<EquipmentAxle> {
@@ -99,7 +100,11 @@ export class EquipmentAxlesService extends BaseService<EquipmentAxle> {
           },
         },
       },
-      orderBy: [{ axle: { order: "asc" } }, { positionKey: "asc" }],
+      orderBy: [
+        { axle: { order: "asc" } },
+        { positionNumber: "asc" },
+        { positionKey: "asc" },
+      ],
     });
   }
 
@@ -121,6 +126,9 @@ export class EquipmentAxlesService extends BaseService<EquipmentAxle> {
           })
         )
       );
+
+      // Mantener la numeración visible 1..N del equipo
+      await renumberEquipmentPositions(tx, dto.axle.equipmentId);
 
       // Return axle with positions
       return tx.equipmentAxle.findUnique({

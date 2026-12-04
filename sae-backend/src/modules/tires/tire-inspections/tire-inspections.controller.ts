@@ -13,16 +13,18 @@ import { TireInspectionsService } from "./tire-inspections.service";
 import { CreateTireInspectionDto } from "./dto/create-tire-inspection.dto";
 import { UpdateTireInspectionDto } from "./dto/update-tire-inspection.dto";
 import { TireInspectionsQueryDto } from "./dto/tire-inspections-query.dto";
-import { ApiTags } from "@nestjs/swagger";
+import { ApiTags, ApiBearerAuth } from "@nestjs/swagger";
+import { CurrentUserId } from "@common/decorators/current-user.decorator";
 
 @ApiTags("tire-inspections")
 @Controller("tires/inspections")
+@ApiBearerAuth()
 export class TireInspectionsController {
   constructor(private readonly service: TireInspectionsService) {}
 
   @Post()
-  create(@Body() dto: CreateTireInspectionDto) {
-    return this.service.create(dto);
+  create(@Body() dto: CreateTireInspectionDto, @CurrentUserId() userId?: number) {
+    return this.service.create(dto, userId);
   }
 
   @Get()
