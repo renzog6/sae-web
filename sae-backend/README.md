@@ -15,6 +15,7 @@ SAE Backend es una **API REST empresarial completa y profesional** desarrollada 
 - **🔗 Polimorfismo Avanzado**: Contactos y direcciones compartidas entre múltiples entidades con relaciones N:M
 - **🧪 Testing Exhaustivo**: Cobertura completa con Jest para unitarios, integración y e2e (>80% objetivo)
 - **🛞 Gestión de Neumáticos Especializada**: Módulo profesional para ciclo de vida completo con asignaciones, rotaciones, recapados e inspecciones
+- **🚛 Plantillas de Ejes**: Configuraciones reutilizables de ejes y posiciones (camión, camioneta, acoplado, semirremolque, tractor) aplicables a un equipo en un paso
 - **🔍 Sistema de Inspecciones Técnico**: Control periódico de equipos y neumáticos con métricas especializadas
 - **📈 Reportes Analíticos Empresariales**: Generación de reportes Excel, PDF, CSV, DOCX, métricas de rendimiento y business intelligence
 - **⚡ Performance Optimizada**: Consultas optimizadas, caching preparado y transacciones ACID
@@ -139,6 +140,9 @@ npm ci
 npm run prisma:generate
 npm run prisma:migrate
 npm run prisma:seed
+
+# Sólo las plantillas de ejes (idempotente, no toca el resto de datos)
+npx tsx prisma/seed-axle-templates.ts
 ```
 
 ### 4. Ejecutar la Aplicación
@@ -330,7 +334,8 @@ src/
 │   ├── equipment-categories/           # 📂 Categorías de equipos
 │   ├── equipment-types/                # 📂 Tipos de equipos
 │   ├── equipment-models/               # 📂 Modelos de equipos
-│   └── equipment-axles/                # 📂 Configuración de ejes
+│   ├── equipment-axles/                # 📂 Configuración de ejes y numeración física
+│   └── axle-templates/                 # 📂 Plantillas reutilizables de ejes
 ├── 📁 catalogs/                        # 🏷️ Catálogos del sistema
 │   ├── catalogs.module.ts              # 📦 Módulo catalogs
 │   ├── brands/                         # 🏷️ Marcas de equipos/neumáticos
@@ -675,6 +680,33 @@ pero no generan un recibo PDF independiente en esta fase.
 - `PATCH /equipment-models/:id` - Actualizar modelo
 - `DELETE /equipment-models/:id` - Eliminar modelo
 
+**Plantillas de ejes** (`/axle-templates`)
+
+Cada plantilla define ejes (`order`, `axleType`, `wheelCount`) y sus posiciones
+(`positionKey`, `side`, `isDual`). Al aplicarla se generan `EquipmentAxle` y
+`TirePositionConfig` del equipo en una transacción y se guarda
+`Equipment.axleTemplateId` como referencia de origen.
+
+- `GET /axle-templates` - Listar plantillas (filtro `equipmentTypeId`, `deleted`)
+- `GET /axle-templates/:id` - Obtener plantilla con ejes y posiciones
+- `POST /axle-templates` - Crear plantilla _(ADMIN)_
+- `PUT /axle-templates/:id` - Actualizar; si incluye `axles` reemplaza la estructura _(ADMIN)_
+- `POST /axle-templates/:id/duplicate` - Duplicar _(ADMIN)_
+- `POST /axle-templates/:id/apply/:equipmentId` - Aplicar a un equipo _(ADMIN)_
+- `DELETE /axle-templates/:id` - Eliminación lógica _(ADMIN)_
+- `PATCH /axle-templates/:id/restore` - Restaurar _(ADMIN)_
+
+Aplicar responde `409` si el equipo ya tiene ejes y no se envía
+`replaceExisting: true`, o si alguna de sus posiciones tiene asignaciones de
+neumáticos (abiertas o históricas); en ese caso se ajusta manualmente.
+El seed incluye 7 plantillas base: `CAMION_6X4`, `CAMION_4X2`, `CAMIONETA_4`,
+`ACOPLADO_2E_8`, `SEMI_3E_12`, `TRACTOR_4` y `TRACTOR_6_DUAL`.
+
+Las posiciones de cada equipo se numeran (`positionNumber`, 1..N) en orden
+físico: eje por eje y, dentro del eje, izquierda exterior → izquierda interior →
+derecha interior → derecha exterior. `EquipmentAxle` es único por
+`(equipmentId, order)` y `TirePositionConfig` por `(axleId, positionKey)`.
+
 **Endpoints Auxiliares:**
 
 - `GET /equipment/categories/all` - Todas las categorías
@@ -694,7 +726,7 @@ El módulo de neumáticos implementa un **sistema completo y profesional** de ge
 - **Inspecciones Técnicas**: Seguimiento de presión, profundidad de banda, cortes y estado general
 - **Reportes Analíticos Avanzados**: Vida útil promedio, costos por km, rankings de marcas, exportación Excel
 - **Eventos Auditables**: Timeline completo con metadata JSON y accountability de usuarios
-- **Configuración de Ejes**: Sistema flexible para diferentes tipos de chasis y configuraciones
+- **Configuración de Ejes**: Plantillas reutilizables (`AxleTemplate`) o ajuste manual por eje, con numeración física de posiciones
 - **Posiciones Dinámicas**: Enums especializados para posiciones en tractores, acoplados y duales
 
 #### 📊 Arquitectura de Datos
@@ -732,7 +764,10 @@ erDiagram
 | **TireStatus**         | Enum controla estados (IN_STOCK, IN_USE, RECAP, DISCARDED)     | -                               |
 | **TireEvent**          | Timeline de eventos con metadata JSON                          | Tire                            |
 | **EquipmentAxle**      | Configuración de ejes por equipo                               | Equipment, TirePositionConfig   |
-| **TirePositionConfig** | Configuración específica de posiciones por eje                 | EquipmentAxle, TireAssignment   |
+| **TirePositionConfig** | Posición por eje con `positionNumber` en orden físico          | EquipmentAxle, TireAssignment   |
+| **AxleTemplate**       | Plantilla reutilizable de ejes, opcionalmente por tipo         | EquipmentType, AxleTemplateAxle |
+| **AxleTemplateAxle**   | Eje de la plantilla (`order`, `axleType`, `wheelCount`)        | AxleTemplatePosition            |
+| **AxleTemplatePosition** | Posición de la plantilla (`positionKey`, `side`, `isDual`)   | AxleTemplateAxle                |
 
 ##### Enums del Sistema
 
@@ -757,18 +792,18 @@ erDiagram
 
 🧱 **Funcionalidades principales:**
 
-- `POST /api/tires/assignments/mount` → montar neumático con validación de posición
-- `PUT /api/tires/assignments/unmount/:id` → desmontar con cálculo automático de km
-- `GET /api/tires/assignments/:tireId` → historial completo paginado
-- `GET /api/tires/assignments/open` → asignaciones activas por equipo
-- `GET /api/tires/assignments/equipment/:equipmentId` → neumáticos montados en equipo
+- `POST /api/tires/assignments/mount` → montar neumático; responde `{ data, warnings }`
+- `PUT /api/tires/assignments/unmount` → desmontar (`assignmentId` en el cuerpo) con cálculo de km
+- `GET /api/tires/assignments/tire/:tireId` → historial de asignaciones del neumático
+- `GET /api/tires/assignments/open?equipmentId=` → asignaciones abiertas, opcionalmente por equipo
 
 💡 **Lógica de negocio avanzada:**
 
-- **Validaciones estrictas**: Verificación de existencia de neumático y equipo
+- **Validaciones estrictas**: al montar, el neumático debe estar activo, en `IN_STOCK` y sin asignación abierta, y la posición libre (`409` si está ocupada); al desmontar, `kmAtEnd` no puede ser menor que `kmAtStart`
+- **Avisos no bloqueantes**: si el compañero de un par dual tiene otra medida, el montaje se registra y `warnings` lo informa (también queda en la metadata del evento)
 - **Cálculo automático**: `deltaKm = kmAtEnd - kmAtStart` con acumulación en `totalKm`
 - **Estados consistentes**: Transición automática de estados del neumático
-- **Eventos auditables**: Registro automático en `TireEvent` con metadata completa
+- **Eventos auditables**: Un único `TireEvent` por operación, dentro de la transacción, con `userId` del usuario autenticado y metadata JSON (`description`/`metadata` son `TEXT`)
 - **Transacciones**: Operaciones críticas envueltas en transacciones de BD
 
 ##### 3. **TireRotationsModule** - Sistema de Rotaciones Avanzado
@@ -787,10 +822,10 @@ erDiagram
 
 - **Rotaciones intra-equipo**: Cambio de posición dentro del mismo vehículo
 - **Rotaciones inter-equipo**: Cambio entre diferentes equipos
-- **Validaciones**: Verificación de posiciones disponibles y estados consistentes
+- **Ledger de asignaciones**: Requiere una asignación abierta; la cierra con `kmAtEnd = kmAtRotation`, abre una nueva en la posición destino y acumula el delta en `totalKm`, todo en una transacción
+- **Destino**: Se indica con `toPositionConfigId` (preferido) o `toPosition` + `toEquipmentId`; se rechaza la misma posición o una ocupada. En rotaciones entre equipos, `toKmAtStart` es el odómetro del equipo destino
 - **Cálculo de km**: Registro de `kmAtRotation` para análisis de desgaste
-- **Eventos**: Generación automática de eventos en timeline
-- **Historial**: Mantiene relación con asignaciones activas
+- **Eventos**: Un `TireEvent` `ROTATION` con los ids de la asignación cerrada y la nueva
 
 ##### 4. **TireRecapsModule** - Gestión Profesional de Recapados
 
