@@ -1,7 +1,7 @@
 # Plan de implementación: cajas de efectivo y tesorería
 
 **Estado:** en progreso
-**Última actualización:** 2 de diciembre de 2026
+**Última actualización:** 4 de diciembre de 2026
 
 Este plan se actualizará conforme avance la implementación. Se marcarán con `[x]`
 únicamente los pasos realizados y verificados.
@@ -241,6 +241,80 @@ Los recibos PDF son comprobantes internos de caja, no comprobantes fiscales.
   de despliegue/rollback sin pérdida de movimientos.
 - [x] Actualizar los README de raíz, backend y frontend, además de
   `ESTADO-ACTUAL.md`; mantener documentada la ayuda del módulo como pendiente.
+
+### 6. Rediseño de la pantalla y del recibo (4 de diciembre de 2026)
+
+- [x] Rehacer `assets/template_recibo_caja.pdf`: la anterior tenía la tabla de
+  referencias rota (los visores estrictos fallaban al abrir el recibo), traía
+  «RCM SA» fijo y se completaba tapando zonas con rectángulos blancos. La
+  nueva es una hoja A4 con el recibo en la mitad superior y la inferior en
+  blanco, y campos de formulario (`titulo`, `numero`, `fecha`,
+  `etiquetaContraparte`, `contraparte`, `documento`, `domicilio`, `empresa`,
+  `sumaEnLetras`, `concepto`, `categoria`, `total`). Se rehace con
+  `npx tsx scripts/build-receipt-template.ts` o se edita a mano manteniendo
+  los nombres de los campos.
+- [x] El recibo se genera cada vez que se pide, completando y aplanando la
+  plantilla como la notificación de vacaciones. `cash_receipts` sólo guarda
+  el número; la migración `20261204130000_cash_receipts_generated_on_request`
+  quitó las columnas `content` y `sha256`.
+- [x] Contenido simplificado a pedido: título según el tipo («ORDEN DE PAGO /
+  RECIBO», «RECIBO», «COMPROBANTE DE AJUSTE»), número, fecha, contraparte con
+  CUIT y domicilio, empresa, importe en letras, concepto con categoría, total
+  y firma. Sin duplicado, caja, CUIT de la empresa, quién registró ni quién
+  autorizó (siguen guardados en el movimiento).
+- [x] Reemplazar los caracteres que la fuente del PDF no puede codificar
+  (emojis, flechas) en vez de fallar al registrar el movimiento.
+- [x] Corregir el importe en letras: «veintiún mil», «ciento un mil», «un millón
+  de pesos».
+- [x] Serializar los `Decimal` de Prisma como texto en toda la API
+  (`DecimalSerializerInterceptor`). `ClassSerializerInterceptor` los convertía
+  en `{ d, e, s }` y el saldo inicial se mostraba en cero.
+- [x] «Nueva caja» pasa a un botón del encabezado con su propio diálogo. Se
+  sacaron del alta de caja los campos «Recibido de», «CUIT / CUIL / DNI» y
+  «Domicilio», que estaban mal ubicados: corresponden al movimiento y no
+  llegaban nunca al recibo.
+- [x] Caja seleccionada con encabezado (saldo, estado, responsable) y acciones
+  Ingreso, Egreso, Ajuste y Cerrar caja, cada una en un diálogo. El egreso
+  muestra el saldo resultante y avisa si no alcanza.
+- [x] Movimientos con filtro por tipo, búsqueda, importes con signo, categoría,
+  estado de reversa y totales de entradas y salidas.
+- [x] Vista previa del recibo dentro de la app, que se abre sola al registrar
+  un movimiento, con «Descargar» y «Abrir para imprimir».
+- [x] Transferencias, órdenes de pago y rendiciones: el alta pasa a un diálogo;
+  las confirmaciones y reversas dejan `window.confirm`/`window.prompt` por
+  diálogos propios. Estados con color.
+- [x] Exportar a Excel los movimientos de una caja con rango de fechas
+  (`GET /treasury/cash-boxes/:id/movements/export?from=&to=`, fechas
+  inclusivas). Planilla con saldo inicial del período, saldo corrido por
+  movimiento, entradas, salidas y saldo final, filtros y encabezado fijo. En
+  la pantalla, diálogo con atajos (este mes, mes anterior, últimos 30 días,
+  este año, todo) y fechas a elección.
+- [x] Seleccionar varios movimientos y descargar sus recibos en un solo PDF
+  (`POST /treasury/movements/receipts`, hasta 100). Verifica acceso a cada
+  caja y genera cada recibo desde la plantilla; ordena por fecha.
+- [x] Corregir el egreso con finalidad «Otro»: el diálogo ocultaba la
+  categoría y el backend la exige en todo egreso (400). Se quitó el selector
+  de finalidad: todo egreso elige categoría, «Otros» queda al final y exige
+  concepto (también validado en el backend).
+- [x] Nueva categoría de gasto «Donaciones y colaboraciones» (`DONATION`),
+  migración `20261204160000_add_donation_expense_category`.
+- [x] Los avisos de éxito y error de tesorería no se veían: usan `toast` de
+  `sonner` y su `<Toaster />` no estaba montado. Se montó en `app/layout.tsx`
+  (también alcanza a reportes y sesión).
+- [x] Cerrar caja: el error queda dentro del diálogo y el backend dice qué lo
+  bloquea (adelantos sin rendir con empleado y saldo, órdenes pendientes o
+  rendiciones abiertas) y dónde resolverlo.
+- [x] Nueva rendición con adelanto daba 400: el selector de empleado queda
+  deshabilitado al elegir un adelanto y el navegador no lo enviaba
+  (`employeeId: 0`). El formulario ahora toma caja, adelanto y empleado del
+  estado.
+- [x] Los errores de validación llegaban como «Bad Request Exception»: el
+  filtro global (`AllExceptionsFilter`) ahora devuelve el detalle de
+  `ValidationPipe` («Datos inválidos: …»).
+- [ ] Ver arqueos anteriores y filtrar en pantalla los movimientos por fecha
+  (el Excel ya admite rango; sigue pendiente de la fase 4).
+- [ ] Autocompletar la contraparte con empleados y empresas, para no tipear
+  nombre, CUIT y domicilio.
 
 ## Criterios de aceptación
 

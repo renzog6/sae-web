@@ -27,8 +27,12 @@ ingresos y egresos, gestionar pagos a empresas/empleados, transferencias,
 adelantos y rendiciones. ADMIN administra y aprueba las operaciones financieras;
 USER opera sólo las cajas asignadas y presenta rendiciones.
 
-Los ingresos, egresos y ajustes generan recibos PDF internos numerados, guardados
-con verificación de integridad y descargables desde el historial. No son
+Los ingresos, egresos y ajustes generan recibos PDF internos numerados (hoja A4 con
+el recibo en la mitad superior), generados desde la plantilla
+`sae-backend/assets/template_recibo_caja.pdf` cada vez que se piden, que se ven
+dentro de la app y se descargan desde el historial; se pueden seleccionar
+varios movimientos y bajar sus recibos en un solo PDF. Los movimientos de una
+caja se exportan a Excel por rango de fechas, con saldo corrido. No son
 comprobantes fiscales ni liquidaciones de sueldo; los comprobantes separados de
 transferencias quedan fuera de esta fase. El estado, las reglas y los pasos
 pendientes están en [PLAN-TESORERIA-CAJAS.md](./PLAN-TESORERIA-CAJAS.md).

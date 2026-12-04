@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 4 de diciembre de 2026 (stock de neumáticos)
+**Última actualización:** 4 de diciembre de 2026 (tesorería)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -85,9 +85,27 @@ de desarrollo `3305`.
   rendiciones, devoluciones, reversas y cierres con arqueo.
 - Conciliación de adelantos con varias rendiciones, reservas para rendiciones
   presentadas y prevención del doble descuento de caja.
-- Recibos PDF internos de ingresos, egresos y ajustes; copias inmutables con
-  SHA-256 en `cash_receipts` y descarga autorizada por caja. Los comprobantes PDF
+- Recibos PDF internos de ingresos, egresos y ajustes, numerados en
+  `cash_receipts` y generados al pedirlos desde la plantilla; descarga
+  autorizada por caja. Los comprobantes PDF
   separados para transferencias no están incluidos en esta fase.
+- Rediseño de tesorería (fase 6 de `PLAN-TESORERIA-CAJAS.md`):
+  - Plantilla `assets/template_recibo_caja.pdf` rehecha: A4 con el recibo
+    arriba y campos de formulario que se completan en cada pedido.
+  - Los `Decimal` de Prisma se serializan como texto en toda la API.
+  - Alta de caja, movimientos, cierre, reversas, transferencias, órdenes y
+    rendiciones en diálogos; vista previa del recibo dentro de la app.
+  - Exportación a Excel de los movimientos de una caja por rango de fechas, con
+    saldo inicial, saldo corrido y totales.
+  - Selección de movimientos y descarga de sus recibos unidos en un PDF.
+  - Egresos: siempre con categoría (se quitó la finalidad «Otro», que dejaba
+    el egreso sin categoría y daba 400); nueva categoría «Donaciones y
+    colaboraciones».
+  - Los avisos (`sonner`) ahora se ven; el cierre de caja muestra en el
+    diálogo qué lo bloquea, por ejemplo un adelanto sin rendir.
+  - Nueva rendición sobre un adelanto: corregido el 400 por el empleado que no
+    se enviaba. Los errores de validación de toda la API muestran el detalle
+    en vez de «Bad Request Exception».
 - Plantillas de ejes y neumáticos (ver `PLAN-EJES-NEUMATICOS.md`):
   - Modelo `AxleTemplate` con 7 plantillas base sembradas y un seed
     independiente: `npx tsx prisma/seed-axle-templates.ts`.
@@ -181,6 +199,13 @@ de desarrollo `3305`.
   regla de km verificada; validaciones de la API.
 - Stock de neumáticos: indicadores, coberturas, búsqueda, filtros y detalle
   por medida, en escritorio y en celular, con datos de prueba ya borrados.
+- Tesorería: crear caja, registrar un egreso con su recibo, ver el recibo en la
+  app, reversarlo, y los diálogos de órdenes de pago y rendiciones; datos de
+  prueba borrados. El recibo se validó con `pypdf` en modo estricto.
+- Tesorería, exportación: Excel por rango (saldos de apertura y cierre
+  verificados contra la base), rango invertido rechazado con 400, PDF de varios
+  recibos (3 páginas) y errores 400/404; selección y diálogo de exportación
+  probados en el navegador. Datos de prueba borrados.
 
 ### CI
 
@@ -290,6 +315,13 @@ cambios recientes de tesorería.
   `1a0f76d` - documentación.
 - Frontend: `a2d16de` - plantillas de ejes, configurador y diagrama de chasis;
   `649fd43` - documentación.
+
+### Rediseño de tesorería
+
+- Backend: `79105dc` - recibos desde plantilla A4, exportación a Excel, unión
+  de recibos, categoría de donaciones y mensajes de error con detalle.
+- Frontend: `74f9dc8` - pantalla con diálogos, exportación, selección de
+  recibos, avisos visibles y correcciones de egreso y rendición.
 
 ### Tesorería
 
