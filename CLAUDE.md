@@ -80,6 +80,9 @@ los mensajes de commit, en inglés con Conventional Commits.
 - Equipo → `EquipmentAxle` (`order` único por equipo) → `TirePositionConfig`
   (`positionKey` único por eje, `positionNumber` 1..N en orden físico: izquierda
   exterior, izquierda interior, derecha interior, derecha exterior).
+- Auxilios: un eje `SPARE` por equipo con 1 o 2 posiciones (`SP1`, `SP2`), sin
+  `positionNumber`. Se montan y rotan como ruedas, pero cerrar un tramo en un
+  auxilio no suma km (`spare-axle.ts`).
 - `AxleTemplate`: plantillas de ejes aplicables a un equipo
   (`/axle-templates/:id/apply/:equipmentId`).
 - Neumáticos:

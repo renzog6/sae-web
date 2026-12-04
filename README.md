@@ -49,6 +49,11 @@ completos, sin medida) y la ocupación de cada equipo. La URL guarda el equipo
 elegido. Detalle en
 [PLAN-ASIGNACIONES-NEUMATICOS.md](./PLAN-ASIGNACIONES-NEUMATICOS.md).
 
+Un equipo puede llevar 1 o 2 auxilios: se agregan desde el configurador y se
+montan, rotan y desmontan como cualquier rueda, pero no se numeran con las
+ruedas ni suman km mientras están de auxilio. Ver
+[PLAN-AUXILIOS-NEUMATICOS.md](./PLAN-AUXILIOS-NEUMATICOS.md).
+
 Cada eje puede tener definida la medida de neumático que usa, por ejemplo una
 adelante y otra atrás. La medida se carga en el configurador o se copia de otro
 equipo del mismo modelo. Al asignar se ofrece sólo el stock de esa medida, y

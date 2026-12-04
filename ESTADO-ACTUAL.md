@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 4 de diciembre de 2026 (pantalla de asignaciones)
+**Última actualización:** 4 de diciembre de 2026 (auxilios)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -112,6 +112,11 @@ de desarrollo `3305`.
   - Encabezado del equipo con ocupación, medidas por eje y accesos al
     configurador y a sus neumáticos; `?equipmentId=` sincronizado.
   - El diálogo de montaje consulta el stock al abrirse.
+- Auxilios (ver `PLAN-AUXILIOS-NEUMATICOS.md`):
+  - Eje `SPARE` con 1 o 2 posiciones (`SP1`, `SP2`), sin número.
+  - Desmontar o rotar desde un auxilio no suma km.
+  - Panel "Auxilios" en el configurador, tipo "Auxilio" en plantillas y ajuste
+    manual, y ocupación del auxilio aparte en asignaciones.
 - Herramientas para agentes:
   - `CLAUDE.md` en la raíz con reglas, servidores, flujo de migraciones y
     contrato API.
@@ -166,6 +171,8 @@ de desarrollo `3305`.
 - Pantalla de asignaciones: búsqueda, filtros por tipo y estado, columna
   oculta y recordada, selección por URL y por teclado, y ocupación actualizada
   al montar.
+- Auxilios: agregar y quitar, montar, rotar a una rueda y desmontar, con la
+  regla de km verificada; validaciones de la API.
 
 ### CI
 
@@ -230,6 +237,7 @@ cambios recientes de tesorería.
   la asignación.
 - `PLAN-ASIGNACIONES-NEUMATICOS.md`: columna de equipos y rediseño de
   `/tires/assignments`.
+- `PLAN-AUXILIOS-NEUMATICOS.md`: neumáticos auxiliares por equipo.
 - `CLAUDE.md`: guía operativa para agentes de IA (Claude Code).
 
 ## Commits recientes
@@ -250,6 +258,11 @@ cambios recientes de tesorería.
 - `9cd7f2f` - interfaz de baja de empleados.
 - `7517070` - unificación de vistas de vacaciones y documentos del empleado.
 - `36521b1` - alineación de la interfaz con la política de borrado histórico.
+
+### Auxilios
+
+- Backend: `4d32cf5` - posiciones de auxilio (eje `SPARE`) sin km.
+- Frontend: `5dc8a37` - auxilios en el configurador, plantillas y asignaciones.
 
 ### Pantalla de asignaciones
 
