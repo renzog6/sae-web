@@ -12419,6 +12419,30 @@
         ]
       }
     },
+    "/api/tires/stock/summary": {
+      "get": {
+        "description": "Per tire size: stock (new/recapped), under repair, in recap, mounted, and fleet demand from axle tire sizes (positions, mounted, free; spare positions apart), with coverage status, stock by model and equipment with free positions.",
+        "operationId": "TiresController_stockSummary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Tire stock vs fleet demand by size",
+        "tags": [
+          "tires"
+        ]
+      }
+    },
     "/api/tires/{id}": {
       "put": {
         "operationId": "TiresController_update",

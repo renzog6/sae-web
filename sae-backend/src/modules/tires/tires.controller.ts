@@ -12,6 +12,7 @@ import {
   ParseIntPipe,
 } from "@nestjs/common";
 import { TiresService } from "./tires.service";
+import { TireStockService } from "./tire-stock.service";
 import { CreateTireDto } from "./dto/create-tire.dto";
 import { UpdateTireDto } from "./dto/update-tire.dto";
 import { TireQueryDto } from "./dto/tire-query.dto";
@@ -26,7 +27,10 @@ import { Roles, Role } from "@common/decorators/roles.decorator";
 @UseGuards(JwtAuthGuard, RolesGuard)
 @ApiBearerAuth()
 export class TiresController extends BaseController<Tire> {
-  constructor(private readonly tiresService: TiresService) {
+  constructor(
+    private readonly tiresService: TiresService,
+    private readonly tireStockService: TireStockService
+  ) {
     super(tiresService, Tire, "Tire");
   }
 
@@ -37,6 +41,16 @@ export class TiresController extends BaseController<Tire> {
   @ApiResponse({ status: 201, description: "Tire created successfully" })
   override create(@Body() dto: CreateTireDto) {
     return this.tiresService.create(dto);
+  }
+
+  @Get("stock/summary")
+  @ApiOperation({
+    summary: "Tire stock vs fleet demand by size",
+    description:
+      "Per tire size: stock (new/recapped), under repair, in recap, mounted, and fleet demand from axle tire sizes (positions, mounted, free; spare positions apart), with coverage status, stock by model and equipment with free positions.",
+  })
+  stockSummary() {
+    return this.tireStockService.summary();
   }
 
   @Get()

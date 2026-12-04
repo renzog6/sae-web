@@ -1,6 +1,7 @@
 // filepath: sae-backend/src/modules/tires/tires.module.ts
 import { Module } from "@nestjs/common";
 import { TiresService } from "./tires.service";
+import { TireStockService } from "./tire-stock.service";
 import { TiresController } from "./tires.controller";
 import { PrismaService } from "@prisma/prisma.service";
 import { TireAssignmentsModule } from "./tire-assignments/tire-assignments.module";
@@ -35,7 +36,7 @@ import { TirePositionsController } from "./tire-positions/tire-positions.control
     TirePositionsController,
     TiresController,
   ],
-  providers: [TiresService, PrismaService],
+  providers: [TiresService, TireStockService, PrismaService],
   exports: [TiresService],
   imports: [
     TireAssignmentsModule,

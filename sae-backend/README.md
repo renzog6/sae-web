@@ -727,6 +727,7 @@ por eje (`AxleTemplateAxle.tireSizeId`), que se copia al aplicarlas.
 - `PUT /equipment-axles/equipment/:equipmentId/tire-sizes` - Asignar o limpiar medidas por eje en bloque `{ axles: [{ axleId, tireSizeId }] }` _(ADMIN)_
 - `POST /equipment-axles/equipment/:equipmentId/tire-sizes/copy-from/:sourceEquipmentId` - Copiar medidas de otro equipo; empareja ejes por orden, tipo y cantidad de ruedas y responde `{ data, copied, skipped }` _(ADMIN)_
 - `GET /tires?status=IN_STOCK&sizeId=` - Stock filtrado por la medida del modelo
+- `GET /tires/stock/summary` - Stock frente a demanda por medida: en depósito (nuevos y recapados), en reparación, en recapado y montados; posiciones de la flota con esa medida, ocupadas y libres (auxilios aparte); cobertura (`SHORTAGE`, `EXACT`, `COVERED`, `NO_DEMAND`) y faltante; modelos en stock y equipos con posiciones libres. Incluye totales. Lo usa `/tires/stock`
 
 **Endpoints Auxiliares:**
 
