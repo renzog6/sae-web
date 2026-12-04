@@ -3028,6 +3028,90 @@
         ]
       }
     },
+    "/api/equipment-axles/equipment/{equipmentId}/tire-sizes": {
+      "put": {
+        "description": "Sets (or clears with null) the tire size of several axles of an equipment.",
+        "operationId": "EquipmentAxlesController_setTireSizes",
+        "parameters": [
+          {
+            "name": "equipmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAxleTireSizesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set tire sizes per axle",
+        "tags": [
+          "equipment-axles"
+        ]
+      }
+    },
+    "/api/equipment-axles/equipment/{equipmentId}/tire-sizes/copy-from/{sourceEquipmentId}": {
+      "post": {
+        "description": "Copies axle tire sizes matching axles by order, type and wheel count.",
+        "operationId": "EquipmentAxlesController_copyTireSizesFrom",
+        "parameters": [
+          {
+            "name": "equipmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "sourceEquipmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Copy tire sizes from another equipment",
+        "tags": [
+          "equipment-axles"
+        ]
+      }
+    },
     "/api/equipment-axles/positions/equipment/{equipmentId}": {
       "get": {
         "description": "Retrieves all tire positions for a specific equipment.",
@@ -12238,6 +12322,16 @@
                 "DISCARDED"
               ]
             }
+          },
+          {
+            "name": "sizeId",
+            "required": false,
+            "in": "query",
+            "description": "Filter tires whose model has this tire size",
+            "schema": {
+              "example": 3,
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -13577,6 +13671,12 @@
             "type": "string",
             "example": "Front steering axle",
             "description": "Optional description"
+          },
+          "tireSizeId": {
+            "type": "number",
+            "example": 3,
+            "description": "Tire size used by every position of this axle",
+            "nullable": true
           }
         },
         "required": [
@@ -13675,8 +13775,48 @@
             "type": "string",
             "example": "Front steering axle",
             "description": "Optional description"
+          },
+          "tireSizeId": {
+            "type": "number",
+            "example": 3,
+            "description": "Tire size used by every position of this axle",
+            "nullable": true
           }
         }
+      },
+      "AxleTireSizeItemDto": {
+        "type": "object",
+        "properties": {
+          "axleId": {
+            "type": "number",
+            "example": 12,
+            "description": "Equipment axle ID"
+          },
+          "tireSizeId": {
+            "type": "number",
+            "example": 3,
+            "description": "Tire size ID; null clears the axle size",
+            "nullable": true
+          }
+        },
+        "required": [
+          "axleId",
+          "tireSizeId"
+        ]
+      },
+      "SetAxleTireSizesDto": {
+        "type": "object",
+        "properties": {
+          "axles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AxleTireSizeItemDto"
+            }
+          }
+        },
+        "required": [
+          "axles"
+        ]
       },
       "CreateAxleTemplatePositionDto": {
         "type": "object",
@@ -13752,6 +13892,12 @@
           "description": {
             "type": "string",
             "example": "Motriz dual"
+          },
+          "tireSizeId": {
+            "type": "number",
+            "example": 3,
+            "nullable": true,
+            "description": "Medida sugerida para el eje; se copia al equipo al aplicar"
           },
           "positions": {
             "description": "Posiciones en orden físico de izquierda a derecha (Izq Ext, Izq Int, Der Int, Der Ext). wheelCount se deriva de su cantidad.",

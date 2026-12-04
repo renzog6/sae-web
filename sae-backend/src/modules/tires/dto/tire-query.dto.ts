@@ -1,6 +1,7 @@
 // filepath: sae-backend/src/modules/tires/dto/tire-query.dto.ts
 import { BaseQueryDto } from "@common/dto";
-import { IsEnum, IsOptional } from "class-validator";
+import { IsEnum, IsInt, IsOptional } from "class-validator";
+import { Type } from "class-transformer";
 import { ApiPropertyOptional } from "@nestjs/swagger";
 import { TireStatus } from "../../../../generated/prisma/client";
 
@@ -16,4 +17,13 @@ export class TireQueryDto extends BaseQueryDto {
   @IsOptional()
   @IsEnum(TireStatus)
   status?: TireStatus;
+
+  @ApiPropertyOptional({
+    description: "Filter tires whose model has this tire size",
+    example: 3,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  sizeId?: number;
 }

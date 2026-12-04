@@ -25,6 +25,7 @@ import {
   CreateEquipmentAxleWithPositionsDto,
 } from "./dto/create-equipment-axle.dto";
 import { UpdateEquipmentAxleDto } from "./dto/update-equipment-axle.dto";
+import { SetAxleTireSizesDto } from "./dto/set-axle-tire-sizes.dto";
 import { EquipmentAxleQueryDto } from "./dto/equipment-axle-query.dto";
 import { EquipmentAxle } from "./entity/equipment-axle.entity";
 import { JwtAuthGuard } from "@auth/guards/jwt-auth.guard";
@@ -86,6 +87,38 @@ export class EquipmentAxlesController extends BaseController<EquipmentAxle> {
     @Body() dto: UpdateEquipmentAxleDto
   ) {
     return this.equipmentAxlesService.update(id, dto);
+  }
+
+  @Put("equipment/:equipmentId/tire-sizes")
+  @Roles(Role.ADMIN)
+  @ApiOperation({
+    summary: "Set tire sizes per axle",
+    description:
+      "Sets (or clears with null) the tire size of several axles of an equipment.",
+  })
+  @ApiBody({ type: SetAxleTireSizesDto })
+  setTireSizes(
+    @Param("equipmentId", ParseIntPipe) equipmentId: number,
+    @Body() dto: SetAxleTireSizesDto
+  ) {
+    return this.equipmentAxlesService.setTireSizes(equipmentId, dto);
+  }
+
+  @Post("equipment/:equipmentId/tire-sizes/copy-from/:sourceEquipmentId")
+  @Roles(Role.ADMIN)
+  @ApiOperation({
+    summary: "Copy tire sizes from another equipment",
+    description:
+      "Copies axle tire sizes matching axles by order, type and wheel count.",
+  })
+  copyTireSizesFrom(
+    @Param("equipmentId", ParseIntPipe) equipmentId: number,
+    @Param("sourceEquipmentId", ParseIntPipe) sourceEquipmentId: number
+  ) {
+    return this.equipmentAxlesService.copyTireSizesFrom(
+      equipmentId,
+      sourceEquipmentId
+    );
   }
 
   @Get("positions/equipment/:equipmentId")

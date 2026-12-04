@@ -12,7 +12,7 @@ export class TirePositionsService {
     const position = await this.prisma.tirePositionConfig.create({
       data,
       include: {
-        axle: true,
+        axle: { include: { tireSize: { select: { id: true, mainCode: true } } } },
       },
     });
     return { data: position };
@@ -24,7 +24,7 @@ export class TirePositionsService {
     const positions = await this.prisma.tirePositionConfig.findMany({
       where,
       include: {
-        axle: true,
+        axle: { include: { tireSize: { select: { id: true, mainCode: true } } } },
       },
     });
 
@@ -43,7 +43,7 @@ export class TirePositionsService {
     const position = await this.prisma.tirePositionConfig.findUnique({
       where: { id },
       include: {
-        axle: true,
+        axle: { include: { tireSize: { select: { id: true, mainCode: true } } } },
       },
     });
 
@@ -58,7 +58,7 @@ export class TirePositionsService {
       where: { id },
       data,
       include: {
-        axle: true,
+        axle: { include: { tireSize: { select: { id: true, mainCode: true } } } },
       },
     });
     return { data: position };

@@ -63,6 +63,9 @@ export class TiresService extends BaseService<any> {
     if (query.status) {
       additionalWhere.status = query.status;
     }
+    if (query.sizeId) {
+      additionalWhere.model = { sizeId: query.sizeId };
+    }
 
     const include = {
       model: {

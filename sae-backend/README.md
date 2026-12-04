@@ -707,6 +707,17 @@ físico: eje por eje y, dentro del eje, izquierda exterior → izquierda interio
 derecha interior → derecha exterior. `EquipmentAxle` es único por
 `(equipmentId, order)` y `TirePositionConfig` por `(axleId, positionKey)`.
 
+**Medidas de neumático por eje** (`/equipment-axles`)
+
+Cada `EquipmentAxle` puede tener `tireSizeId`: la medida que usan todas sus
+posiciones. La asignación la usa para ofrecer sólo el stock compatible y para
+avisar al montar otra medida. Las plantillas también pueden llevar la medida
+por eje (`AxleTemplateAxle.tireSizeId`), que se copia al aplicarlas.
+
+- `PUT /equipment-axles/equipment/:equipmentId/tire-sizes` - Asignar o limpiar medidas por eje en bloque `{ axles: [{ axleId, tireSizeId }] }` _(ADMIN)_
+- `POST /equipment-axles/equipment/:equipmentId/tire-sizes/copy-from/:sourceEquipmentId` - Copiar medidas de otro equipo; empareja ejes por orden, tipo y cantidad de ruedas y responde `{ data, copied, skipped }` _(ADMIN)_
+- `GET /tires?status=IN_STOCK&sizeId=` - Stock filtrado por la medida del modelo
+
 **Endpoints Auxiliares:**
 
 - `GET /equipment/categories/all` - Todas las categorías
@@ -765,6 +776,7 @@ erDiagram
 | **TireEvent**          | Timeline de eventos con metadata JSON                          | Tire                            |
 | **EquipmentAxle**      | Configuración de ejes por equipo                               | Equipment, TirePositionConfig   |
 | **TirePositionConfig** | Posición por eje con `positionNumber` en orden físico          | EquipmentAxle, TireAssignment   |
+| **EquipmentAxle.tireSizeId** | Medida que usa el eje; filtra el stock al asignar   | TireSize                        |
 | **AxleTemplate**       | Plantilla reutilizable de ejes, opcionalmente por tipo         | EquipmentType, AxleTemplateAxle |
 | **AxleTemplateAxle**   | Eje de la plantilla (`order`, `axleType`, `wheelCount`)        | AxleTemplatePosition            |
 | **AxleTemplatePosition** | Posición de la plantilla (`positionKey`, `side`, `isDual`)   | AxleTemplateAxle                |
@@ -800,7 +812,7 @@ erDiagram
 💡 **Lógica de negocio avanzada:**
 
 - **Validaciones estrictas**: al montar, el neumático debe estar activo, en `IN_STOCK` y sin asignación abierta, y la posición libre (`409` si está ocupada); al desmontar, `kmAtEnd` no puede ser menor que `kmAtStart`
-- **Avisos no bloqueantes**: si el compañero de un par dual tiene otra medida, el montaje se registra y `warnings` lo informa (también queda en la metadata del evento)
+- **Avisos no bloqueantes**: si el neumático no es de la medida definida para el eje, o si el compañero de un par dual tiene otra medida, el montaje se registra y `warnings` lo informa (también queda en la metadata del evento)
 - **Cálculo automático**: `deltaKm = kmAtEnd - kmAtStart` con acumulación en `totalKm`
 - **Estados consistentes**: Transición automática de estados del neumático
 - **Eventos auditables**: Un único `TireEvent` por operación, dentro de la transacción, con `userId` del usuario autenticado y metadata JSON (`description`/`metadata` son `TEXT`)

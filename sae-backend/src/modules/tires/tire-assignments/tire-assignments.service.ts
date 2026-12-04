@@ -60,13 +60,14 @@ export class TireAssignmentsService {
     // validar existencia de tire
     const tire = await this.prisma.tire.findUnique({
       where: { id: dto.tireId },
+      include: { model: { include: { size: true } } },
     });
     if (!tire) throw new NotFoundException("Tire not found");
 
     // validar positionConfigId
     const positionConfig = await this.prisma.tirePositionConfig.findUnique({
       where: { id: dto.positionConfigId },
-      include: { axle: { include: { equipment: true } } },
+      include: { axle: { include: { equipment: true, tireSize: true } } },
     });
     if (!positionConfig)
       throw new NotFoundException("Position config not found");
@@ -100,6 +101,16 @@ export class TireAssignmentsService {
       dto.tireId,
       positionConfig
     );
+
+    // medida especificada para el eje (aviso no bloqueante)
+    const axleSize = positionConfig.axle.tireSize;
+    const tireSize = tire.model?.size;
+    if (axleSize && tireSize?.id !== axleSize.id) {
+      warnings.unshift(
+        `Medida distinta a la del eje ${positionConfig.axle.order}: ` +
+          `el neumático es ${tireSize?.mainCode ?? "sin medida"} y el eje usa ${axleSize.mainCode}`
+      );
+    }
 
     // usar fecha proporcionada o fecha actual
     const mountDate = dto.mountDate ? new Date(dto.mountDate) : new Date();

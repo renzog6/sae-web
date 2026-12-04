@@ -47,6 +47,15 @@ export class CreateAxleTemplateAxleDto {
   @MaxLength(191)
   description?: string;
 
+  @ApiPropertyOptional({
+    example: 3,
+    nullable: true,
+    description: "Medida sugerida para el eje; se copia al equipo al aplicar",
+  })
+  @IsOptional()
+  @IsInt()
+  tireSizeId?: number | null;
+
   @ApiProperty({
     type: [CreateAxleTemplatePositionDto],
     description:

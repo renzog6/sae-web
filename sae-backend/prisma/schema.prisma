@@ -906,8 +906,11 @@ model EquipmentAxle {
   axleType    AxleType
   wheelCount  Int
   description String?
+  // Medida de neumático que usa el eje (todas sus posiciones la heredan)
+  tireSizeId  Int?     @map("tire_size_id")
 
   equipment     Equipment            @relation(fields: [equipmentId], references: [id])
+  tireSize      TireSize?            @relation(fields: [tireSizeId], references: [id], onDelete: SetNull)
   tirePositions TirePositionConfig[]
 
   @@unique([equipmentId, order])
@@ -950,8 +953,11 @@ model AxleTemplateAxle {
   axleType    AxleType
   wheelCount  Int
   description String?
+  // Medida sugerida (opcional); se copia al eje del equipo al aplicar
+  tireSizeId  Int?     @map("tire_size_id")
 
   template  AxleTemplate           @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  tireSize  TireSize?              @relation(fields: [tireSizeId], references: [id], onDelete: SetNull)
   positions AxleTemplatePosition[]
 
   @@unique([templateId, order])
@@ -1190,8 +1196,10 @@ model TireSize {
   rimDiameter Decimal? @db.Decimal(4, 1) // 46
   information String? // Notas técnicas, 
 
-  aliases TireSizeAlias[]
-  models  TireModel[]
+  aliases           TireSizeAlias[]
+  models            TireModel[]
+  equipmentAxles    EquipmentAxle[]
+  axleTemplateAxles AxleTemplateAxle[]
 
   @@map("tire_sizes")
 }

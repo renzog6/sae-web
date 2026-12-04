@@ -47,6 +47,16 @@ export class CreateEquipmentAxleDto {
   @IsOptional()
   @IsString()
   description?: string;
+
+  @ApiProperty({
+    example: 3,
+    description: "Tire size used by every position of this axle",
+    required: false,
+    nullable: true,
+  })
+  @IsOptional()
+  @IsInt()
+  tireSizeId?: number | null;
 }
 
 export class CreateTirePositionDto {

@@ -21,7 +21,10 @@ const TEMPLATE_INCLUDE = {
   equipmentType: { select: { id: true, name: true } },
   axles: {
     orderBy: { order: "asc" },
-    include: { positions: { orderBy: { positionNumber: "asc" } } },
+    include: {
+      positions: { orderBy: { positionNumber: "asc" } },
+      tireSize: { select: { id: true, mainCode: true } },
+    },
   },
   _count: { select: { equipment: true } },
 } satisfies Prisma.AxleTemplateInclude;
@@ -85,6 +88,7 @@ export class AxleTemplatesService extends BaseService<any> {
       axleType: axle.axleType,
       wheelCount: axle.positions.length,
       description: axle.description ?? null,
+      tireSizeId: axle.tireSizeId ?? null,
       positions: {
         create: axle.positions.map((p) => ({
           positionKey: p.positionKey,
@@ -104,8 +108,25 @@ export class AxleTemplatesService extends BaseService<any> {
     if (!type) throw new NotFoundException("Equipment type not found");
   }
 
+  private async assertTireSizes(axles?: CreateAxleTemplateAxleDto[]) {
+    const ids = [
+      ...new Set(
+        (axles ?? [])
+          .map((a) => a.tireSizeId)
+          .filter((id): id is number => id != null)
+      ),
+    ];
+    if (!ids.length) return;
+    const found = await this.prisma.tireSize.count({
+      where: { id: { in: ids } },
+    });
+    if (found !== ids.length)
+      throw new NotFoundException("One or more tire sizes do not exist");
+  }
+
   override async create(dto: CreateAxleTemplateDto) {
     await this.assertEquipmentType(dto.equipmentTypeId);
+    await this.assertTireSizes(dto.axles);
     const template = await this.prisma.axleTemplate.create({
       data: {
         code: dto.code ?? null,
@@ -122,6 +143,7 @@ export class AxleTemplatesService extends BaseService<any> {
   override async update(id: number, dto: UpdateAxleTemplateDto) {
     await this.findOne(id);
     await this.assertEquipmentType(dto.equipmentTypeId);
+    await this.assertTireSizes(dto.axles);
 
     const template = await this.prisma.$transaction(async (tx) => {
       if (dto.axles) {
@@ -164,6 +186,7 @@ export class AxleTemplatesService extends BaseService<any> {
             axleType: axle.axleType,
             wheelCount: axle.wheelCount,
             description: axle.description,
+            tireSizeId: axle.tireSizeId,
             positions: {
               create: axle.positions.map((p: any) => ({
                 positionKey: p.positionKey,
@@ -245,6 +268,7 @@ export class AxleTemplatesService extends BaseService<any> {
             axleType: axle.axleType,
             wheelCount: axle.wheelCount,
             description: axle.description,
+            tireSizeId: axle.tireSizeId,
             tirePositions: {
               create: axle.positions.map((p: any) => ({
                 positionKey: p.positionKey,

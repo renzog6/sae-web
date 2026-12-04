@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { PrismaService } from "@prisma/prisma.service";
 import { BaseService } from "@common/services/base.service";
 import {
@@ -9,6 +13,11 @@ import { EquipmentAxleQueryDto } from "./dto/equipment-axle-query.dto";
 import { BaseResponseDto } from "@common/dto";
 import { EquipmentAxle } from "./entity/equipment-axle.entity";
 import { renumberEquipmentPositions } from "./position-numbering";
+import { SetAxleTireSizesDto } from "./dto/set-axle-tire-sizes.dto";
+
+const TIRE_SIZE_SELECT = {
+  select: { id: true, mainCode: true },
+} as const;
 
 @Injectable()
 export class EquipmentAxlesService extends BaseService<EquipmentAxle> {
@@ -25,11 +34,13 @@ export class EquipmentAxlesService extends BaseService<EquipmentAxle> {
   }
 
   async create(data: CreateEquipmentAxleDto) {
+    if (data.tireSizeId != null) await this.assertTireSizesExist([data.tireSizeId]);
     const axle = await this.prisma.equipmentAxle.create({
       data,
       include: {
         equipment: true,
         tirePositions: true,
+        tireSize: TIRE_SIZE_SELECT,
       },
     });
     return { data: axle };
@@ -49,6 +60,7 @@ export class EquipmentAxlesService extends BaseService<EquipmentAxle> {
     const include = {
       equipment: true,
       tirePositions: true,
+      tireSize: TIRE_SIZE_SELECT,
     };
 
     return super.findAll(query, additionalWhere, include);
@@ -66,12 +78,14 @@ export class EquipmentAxlesService extends BaseService<EquipmentAxle> {
   override async update(id: number, data: any) { // Type 'any' or DTO
     // BaseService signature: update(id, data)
     await this.findOne(id);
+    if (data?.tireSizeId != null) await this.assertTireSizesExist([data.tireSizeId]);
     const axle = await this.prisma.equipmentAxle.update({
       where: { id },
       data,
       include: {
         equipment: true,
         tirePositions: true,
+        tireSize: TIRE_SIZE_SELECT,
       },
     });
     return { data: axle };
@@ -81,6 +95,7 @@ export class EquipmentAxlesService extends BaseService<EquipmentAxle> {
     const include = {
       equipment: true,
       tirePositions: true,
+      tireSize: TIRE_SIZE_SELECT,
     };
     return super.findOne(id, include);
   }
@@ -97,6 +112,7 @@ export class EquipmentAxlesService extends BaseService<EquipmentAxle> {
         axle: {
           include: {
             equipment: true,
+            tireSize: TIRE_SIZE_SELECT,
           },
         },
       },
@@ -109,6 +125,8 @@ export class EquipmentAxlesService extends BaseService<EquipmentAxle> {
   }
 
   async createWithPositions(dto: CreateEquipmentAxleWithPositionsDto) {
+    if (dto.axle.tireSizeId != null)
+      await this.assertTireSizesExist([dto.axle.tireSizeId]);
     const result = await this.prisma.$transaction(async (tx) => {
       // Create the axle
       const axle = await tx.equipmentAxle.create({
@@ -136,10 +154,111 @@ export class EquipmentAxlesService extends BaseService<EquipmentAxle> {
         include: {
           tirePositions: true,
           equipment: true,
+          tireSize: TIRE_SIZE_SELECT,
         },
       });
     });
     return { data: result };
+  }
+
+  // --- Medidas de neumático por eje
+
+  private async assertTireSizesExist(ids: number[]) {
+    const unique = [...new Set(ids)];
+    if (!unique.length) return;
+    const found = await this.prisma.tireSize.count({
+      where: { id: { in: unique } },
+    });
+    if (found !== unique.length)
+      throw new BadRequestException("One or more tire sizes do not exist");
+  }
+
+  private axlesWithSizes(equipmentId: number) {
+    return this.prisma.equipmentAxle.findMany({
+      where: { equipmentId },
+      orderBy: { order: "asc" },
+      include: { tireSize: TIRE_SIZE_SELECT },
+    });
+  }
+
+  /** Asigna (o limpia) la medida de varios ejes del equipo en bloque */
+  async setTireSizes(equipmentId: number, dto: SetAxleTireSizesDto) {
+    const axles = await this.prisma.equipmentAxle.findMany({
+      where: { equipmentId },
+      select: { id: true },
+    });
+    if (!axles.length)
+      throw new NotFoundException("Equipment has no axles configured");
+    const own = new Set(axles.map((a) => a.id));
+    const foreign = dto.axles.filter((a) => !own.has(a.axleId));
+    if (foreign.length)
+      throw new BadRequestException(
+        `Axles ${foreign.map((a) => a.axleId).join(", ")} do not belong to equipment ${equipmentId}`
+      );
+    await this.assertTireSizesExist(
+      dto.axles
+        .map((a) => a.tireSizeId)
+        .filter((id): id is number => id != null)
+    );
+
+    await this.prisma.$transaction(
+      dto.axles.map((a) =>
+        this.prisma.equipmentAxle.update({
+          where: { id: a.axleId },
+          data: { tireSizeId: a.tireSizeId ?? null },
+        })
+      )
+    );
+    return { data: await this.axlesWithSizes(equipmentId) };
+  }
+
+  /**
+   * Copia las medidas de otro equipo emparejando ejes por orden; sólo copia
+   * cuando coinciden el tipo de eje y la cantidad de ruedas.
+   */
+  async copyTireSizesFrom(equipmentId: number, sourceEquipmentId: number) {
+    if (equipmentId === sourceEquipmentId)
+      throw new BadRequestException("Source and target equipment are the same");
+    const [target, source] = await Promise.all([
+      this.axlesWithSizes(equipmentId),
+      this.axlesWithSizes(sourceEquipmentId),
+    ]);
+    if (!target.length)
+      throw new NotFoundException("Equipment has no axles configured");
+    if (!source.length)
+      throw new NotFoundException("Source equipment has no axles configured");
+
+    const byOrder = new Map(source.map((a) => [a.order, a]));
+    const copied: number[] = [];
+    const skipped: { order: number; reason: string }[] = [];
+    const updates = [];
+    for (const axle of target) {
+      const src = byOrder.get(axle.order);
+      if (!src) {
+        skipped.push({ order: axle.order, reason: "missing in source" });
+      } else if (
+        src.axleType !== axle.axleType ||
+        src.wheelCount !== axle.wheelCount
+      ) {
+        skipped.push({ order: axle.order, reason: "axle type or wheels differ" });
+      } else if (src.tireSizeId == null) {
+        skipped.push({ order: axle.order, reason: "no size in source" });
+      } else {
+        copied.push(axle.order);
+        updates.push(
+          this.prisma.equipmentAxle.update({
+            where: { id: axle.id },
+            data: { tireSizeId: src.tireSizeId },
+          })
+        );
+      }
+    }
+    if (updates.length) await this.prisma.$transaction(updates);
+    return {
+      data: await this.axlesWithSizes(equipmentId),
+      copied,
+      skipped,
+    };
   }
 }
 
