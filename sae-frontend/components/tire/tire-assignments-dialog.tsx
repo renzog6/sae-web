@@ -36,7 +36,8 @@ import { Loader2, Truck, MapPin, Search } from "lucide-react";
 import { useToast } from "@/components/ui/toaster";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTires } from "@/lib/hooks/useTires";
-import { useEquipments } from "@/lib/hooks/useEquipments";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { TireAssignmentsService } from "@/lib/api/tires";
 import {
   mountTireSchema,
@@ -65,20 +66,18 @@ export function TireAssignmentsDialog({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
 
-  // Queries
+  const [showAllSizes, setShowAllSizes] = useState(false);
+
+  // Medida especificada para el eje de la posición (la heredan sus ruedas)
+  const requiredSize = selectedPosition?.axle?.tireSize ?? null;
+  const filterBySize = !!requiredSize && !showAllSizes;
+
+  // Stock disponible, filtrado en el backend por la medida del eje
   const { data: tiresData, isLoading: tiresLoading } = useTires({
     status: "IN_STOCK",
-    page: 1,
-    limit: 50,
+    limit: 0,
+    ...(filterBySize ? { sizeId: requiredSize!.id } : {}),
   });
-
-  const { useGetAll: useEquipmentList } = useEquipments();
-  const { data: equipmentData, isLoading: equipmentLoading } = useEquipmentList(
-    {
-      page: 1,
-      limit: 50,
-    }
-  );
 
   // Form
   const form = useForm<MountTireFormData>({
@@ -108,6 +107,7 @@ export function TireAssignmentsDialog({
     });
     setSelectedTireId(null);
     setSearchTerm("");
+    setShowAllSizes(false);
   }, [open, selectedPosition, selectedEquipment, form]);
 
   const onSubmit = async (data: MountTireFormData) => {
@@ -135,7 +135,7 @@ export function TireAssignmentsDialog({
       });
       if (warnings.length) {
         toast({
-          title: "Atención: medidas distintas en dual",
+          title: "Atención: revisá la medida",
           description: warnings.join(" · "),
           variant: "warning",
         });
@@ -159,7 +159,6 @@ export function TireAssignmentsDialog({
   };
 
   const availableTires = tiresData?.data || [];
-  const availableEquipment = equipmentData?.data || [];
 
   // Filter tires based on search term
   const filteredTires = availableTires.filter(
@@ -229,6 +228,41 @@ export function TireAssignmentsDialog({
 
             <Separator />
 
+            {/* Medida del eje: filtra el stock ofrecido */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed px-3 py-2 text-sm">
+              {requiredSize ? (
+                <span>
+                  Medida del eje:{" "}
+                  <span className="font-mono font-semibold">
+                    {requiredSize.mainCode}
+                  </span>
+                </span>
+              ) : (
+                <span className="text-muted-foreground">
+                  El eje no tiene medida definida: se muestra todo el stock.
+                </span>
+              )}
+              {requiredSize && (
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="show-all-sizes"
+                    checked={showAllSizes}
+                    onCheckedChange={(v) => {
+                      setShowAllSizes(v === true);
+                      setSelectedTireId(null);
+                      form.setValue("tireId", 0);
+                    }}
+                  />
+                  <Label
+                    htmlFor="show-all-sizes"
+                    className="text-xs font-normal"
+                  >
+                    Mostrar otras medidas
+                  </Label>
+                </div>
+              )}
+            </div>
+
             {/* Tire Selection with Search */}
             <FormField
               control={form.control}
@@ -274,7 +308,9 @@ export function TireAssignmentsDialog({
                         <div className="p-2 text-center text-muted-foreground">
                           {searchTerm
                             ? "No se encontraron neumáticos"
-                            : "No hay neumáticos disponibles"}
+                            : filterBySize
+                              ? `No hay neumáticos en stock de ${requiredSize!.mainCode}`
+                              : "No hay neumáticos disponibles"}
                         </div>
                       ) : (
                         filteredTires.map((tire: any) => (
@@ -284,7 +320,15 @@ export function TireAssignmentsDialog({
                                 #{tire.serialNumber} - {tire.model?.brand?.name}{" "}
                                 {tire.model?.name}
                               </span>
-                              <Badge variant="outline" className="ml-2">
+                              <Badge
+                                variant="outline"
+                                className={
+                                  requiredSize &&
+                                  tire.model?.size?.id !== requiredSize.id
+                                    ? "ml-2 border-amber-300 bg-amber-50 text-amber-800"
+                                    : "ml-2"
+                                }
+                              >
                                 {tire.model?.size?.mainCode}
                               </Badge>
                             </div>

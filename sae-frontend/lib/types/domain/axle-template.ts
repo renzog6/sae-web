@@ -1,6 +1,6 @@
 // filepath: sae-frontend/lib/types/domain/axle-template.ts
 import type { AxleType, TirePosition, TireSide } from "@/lib/types/shared/enums";
-import type { EquipmentAxle } from "@/lib/types/domain/equipment";
+import type { EquipmentAxle, TireSizeRef } from "@/lib/types/domain/equipment";
 import type { TirePositionConfig } from "@/lib/types/domain/tire";
 
 export interface AxleTemplatePosition {
@@ -19,6 +19,8 @@ export interface AxleTemplateAxle {
   axleType: AxleType;
   wheelCount: number;
   description?: string | null;
+  tireSizeId?: number | null;
+  tireSize?: TireSizeRef | null;
   positions: AxleTemplatePosition[];
 }
 
@@ -46,6 +48,8 @@ export interface AxleTemplatePositionInput {
 export interface AxleTemplateAxleInput {
   axleType: AxleType;
   description?: string;
+  /** Medida sugerida; se copia al equipo al aplicar */
+  tireSizeId?: number | null;
   /** Orden físico izquierda → derecha */
   positions: AxleTemplatePositionInput[];
 }

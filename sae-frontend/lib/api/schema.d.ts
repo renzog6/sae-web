@@ -838,6 +838,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/equipment-axles/equipment/{equipmentId}/tire-sizes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set tire sizes per axle
+         * @description Sets (or clears with null) the tire size of several axles of an equipment.
+         */
+        put: operations["EquipmentAxlesController_setTireSizes"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/equipment-axles/equipment/{equipmentId}/tire-sizes/copy-from/{sourceEquipmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy tire sizes from another equipment
+         * @description Copies axle tire sizes matching axles by order, type and wheel count.
+         */
+        post: operations["EquipmentAxlesController_copyTireSizesFrom"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/equipment-axles/positions/equipment/{equipmentId}": {
         parameters: {
             query?: never;
@@ -4438,6 +4478,11 @@ export interface components {
              * @example Front steering axle
              */
             description?: string;
+            /**
+             * @description Tire size used by every position of this axle
+             * @example 3
+             */
+            tireSizeId?: number | null;
         };
         CreateTirePositionDto: {
             /**
@@ -4494,6 +4539,26 @@ export interface components {
              * @example Front steering axle
              */
             description?: string;
+            /**
+             * @description Tire size used by every position of this axle
+             * @example 3
+             */
+            tireSizeId?: number | null;
+        };
+        AxleTireSizeItemDto: {
+            /**
+             * @description Equipment axle ID
+             * @example 12
+             */
+            axleId: number;
+            /**
+             * @description Tire size ID; null clears the axle size
+             * @example 3
+             */
+            tireSizeId: number | null;
+        };
+        SetAxleTireSizesDto: {
+            axles: components["schemas"]["AxleTireSizeItemDto"][];
         };
         CreateAxleTemplatePositionDto: {
             /**
@@ -4520,6 +4585,11 @@ export interface components {
             axleType: "FRONT" | "DRIVE" | "TRAILER" | "TAG";
             /** @example Motriz dual */
             description?: string;
+            /**
+             * @description Medida sugerida para el eje; se copia al equipo al aplicar
+             * @example 3
+             */
+            tireSizeId?: number | null;
             /** @description Posiciones en orden físico de izquierda a derecha (Izq Ext, Izq Int, Der Int, Der Ext). wheelCount se deriva de su cantidad. */
             positions: components["schemas"]["CreateAxleTemplatePositionDto"][];
         };
@@ -7874,6 +7944,49 @@ export interface operations {
             };
             /** @description Item not found with the specified ID */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EquipmentAxlesController_setTireSizes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                equipmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAxleTireSizesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EquipmentAxlesController_copyTireSizesFrom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                equipmentId: number;
+                sourceEquipmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14141,6 +14254,8 @@ export interface operations {
                 q?: string;
                 /** @description Filter tires by status */
                 status?: "IN_STOCK" | "IN_USE" | "UNDER_REPAIR" | "RECAP" | "DISCARDED";
+                /** @description Filter tires whose model has this tire size */
+                sizeId?: number;
             };
             header?: never;
             path?: never;

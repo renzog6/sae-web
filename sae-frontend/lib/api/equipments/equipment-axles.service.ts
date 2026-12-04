@@ -9,6 +9,8 @@ import {
   CreateEquipmentAxleDto,
   UpdateEquipmentAxleDto,
   CreateAxleWithPositionsDto,
+  SetAxleTireSizesDto,
+  CopyAxleTireSizesResult,
 } from "@/lib/types/domain/equipment";
 
 import { BaseQueryParams, PaginatedResponse } from "@/lib/types/core/api";
@@ -69,6 +71,42 @@ class EquipmentAxlesServiceClass extends BaseApiService<
       this.constructor.name,
       "getPositionsByEquipment",
       { equipmentId }
+    );
+  }
+
+  /** PUT /equipment/:id/tire-sizes — medidas por eje en bloque (ADMIN) */
+  async setTireSizes(
+    equipmentId: number,
+    dto: SetAxleTireSizesDto
+  ): Promise<EquipmentAxle[]> {
+    return ApiErrorHandler.handleApiCall(
+      async () => {
+        const res = await ApiClient.put<{ data: EquipmentAxle[] }>(
+          `${this.basePath}/equipment/${equipmentId}/tire-sizes`,
+          dto
+        );
+        return res.data;
+      },
+      this.constructor.name,
+      "setTireSizes",
+      { equipmentId, dto }
+    );
+  }
+
+  /** POST …/tire-sizes/copy-from/:sourceId — copia medidas de otro equipo */
+  async copyTireSizesFrom(
+    equipmentId: number,
+    sourceEquipmentId: number
+  ): Promise<CopyAxleTireSizesResult> {
+    return ApiErrorHandler.handleApiCall(
+      () =>
+        ApiClient.post<CopyAxleTireSizesResult>(
+          `${this.basePath}/equipment/${equipmentId}/tire-sizes/copy-from/${sourceEquipmentId}`,
+          {}
+        ),
+      this.constructor.name,
+      "copyTireSizesFrom",
+      { equipmentId, sourceEquipmentId }
     );
   }
 }

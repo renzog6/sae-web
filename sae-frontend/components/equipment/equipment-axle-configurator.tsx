@@ -27,6 +27,7 @@ import {
   type ChassisAxle,
 } from "@/components/tire/chassis-axle-diagram";
 import { buildAxleSlots } from "@/lib/utils/axle-layout";
+import { useTireSizeOptions } from "@/lib/hooks/useAxleTireSizes";
 import { EquipmentSelector } from "@/components/equipment/equipment-selector";
 import { useEquipments, useEquipmentAxles } from "@/lib/hooks/useEquipments";
 import { axleTypeLabels } from "@/lib/constants";
@@ -62,7 +63,9 @@ export const EquipmentAxleConfigurator: React.FC<Props> = ({
     axleType: "" as AxleType | "",
     wheelCount: "",
     description: "",
+    tireSizeId: "",
   });
+  const { data: tireSizes = [] } = useTireSizeOptions();
 
   const [positions, setPositions] = useState<PositionForm[]>([]);
   const [showPreview, setShowPreview] = useState(false);
@@ -130,6 +133,9 @@ export const EquipmentAxleConfigurator: React.FC<Props> = ({
         order: parseInt(axleForm.order) || 0,
         axleType: axleForm.axleType || AxleType.DRIVE,
         description: axleForm.description,
+        tireSize:
+          tireSizes.find((s) => String(s.id) === axleForm.tireSizeId)
+            ?.mainCode ?? null,
         slots: positions.map((pos, index) => ({
           id: index + 1,
           positionKey: pos.positionKey || "?",
@@ -139,7 +145,7 @@ export const EquipmentAxleConfigurator: React.FC<Props> = ({
         })),
       },
     ],
-    [axleForm, positions]
+    [axleForm, positions, tireSizes]
   );
 
   const handleSubmit = async () => {
@@ -151,6 +157,7 @@ export const EquipmentAxleConfigurator: React.FC<Props> = ({
           axleType: axleForm.axleType as AxleType,
           wheelCount: parseInt(axleForm.wheelCount),
           description: axleForm.description,
+          tireSizeId: axleForm.tireSizeId ? Number(axleForm.tireSizeId) : null,
         },
         positions: positions.map((pos) => ({
           positionKey: pos.positionKey,
@@ -165,6 +172,7 @@ export const EquipmentAxleConfigurator: React.FC<Props> = ({
         axleType: "" as AxleType | "",
         wheelCount: "",
         description: "",
+        tireSizeId: "",
       });
       setPositions([]);
 
@@ -344,6 +352,38 @@ export const EquipmentAxleConfigurator: React.FC<Props> = ({
                 required
               />
             </div>
+          </div>
+
+          <div className="mt-6 space-y-2">
+            <Label htmlFor="tireSizeId">Medida de neumático</Label>
+            <Select
+              value={axleForm.tireSizeId || "none"}
+              onValueChange={(value) =>
+                setAxleForm((prev) => ({
+                  ...prev,
+                  tireSizeId: value === "none" ? "" : value,
+                }))
+              }
+            >
+              <SelectTrigger id="tireSizeId" className="font-mono">
+                <SelectValue placeholder="Sin definir" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Sin definir</SelectItem>
+                {tireSizes.map((size) => (
+                  <SelectItem
+                    key={size.id}
+                    value={String(size.id)}
+                    className="font-mono"
+                  >
+                    {size.mainCode}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              Al asignar neumáticos se ofrece el stock de esta medida.
+            </p>
           </div>
 
           <div className="mt-6 space-y-2">

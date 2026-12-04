@@ -13,6 +13,8 @@ import { Tire, CreateTireDto, UpdateTireDto } from "@/lib/types/domain/tire";
 export interface TiresQueryParams extends BaseQueryParams {
   brandId?: number;
   status?: string;
+  /** Medida del modelo del neumático */
+  sizeId?: number;
   q?: string;
 }
 

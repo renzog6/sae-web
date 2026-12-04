@@ -33,6 +33,7 @@ import {
   chassisFromEquipment,
 } from "@/components/tire/chassis-axle-diagram";
 import { EquipmentAxleConfigurator } from "@/components/equipment/equipment-axle-configurator";
+import { AxleTireSizesPanel } from "@/components/equipment/axle-tire-sizes-panel";
 import {
   AxleTemplateCard,
   templateWheelCount,
@@ -176,8 +177,9 @@ export default function AxleConfiguratorPage() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-5">
-        {/* Configuración actual */}
-        <Card className="lg:col-span-2">
+        {/* Configuración actual + medidas por eje */}
+        <div className="space-y-6 lg:col-span-2">
+        <Card>
           <CardHeader className="pb-3">
             <CardTitle className="flex flex-wrap items-center gap-2 text-base">
               Configuración actual
@@ -204,6 +206,12 @@ export default function AxleConfiguratorPage() {
             />
           </CardContent>
         </Card>
+        <AxleTireSizesPanel
+          equipment={equipment}
+          axles={axles}
+          isAdmin={isAdmin}
+        />
+        </div>
 
         {/* Plantillas / ajuste manual */}
         <Card className="lg:col-span-3">

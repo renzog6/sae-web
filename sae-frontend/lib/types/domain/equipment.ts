@@ -15,6 +15,8 @@ export interface CreateEquipmentAxleDto {
   axleType: AxleType; // Enum
   wheelCount: number;
   description?: string;
+  /** Medida de neumático que usa el eje */
+  tireSizeId?: number | null;
 }
 
 export interface UpdateEquipmentAxleDto
@@ -30,6 +32,23 @@ export interface CreateAxleWithPositionsDto {
   }>;
 }
 
+/** Referencia mínima a una medida de neumático */
+export interface TireSizeRef {
+  id: number;
+  mainCode: string;
+}
+
+export interface SetAxleTireSizesDto {
+  axles: Array<{ axleId: number; tireSizeId: number | null }>;
+}
+
+export interface CopyAxleTireSizesResult {
+  data: EquipmentAxle[];
+  /** Órdenes de eje copiados */
+  copied: number[];
+  skipped: Array<{ order: number; reason: string }>;
+}
+
 // ===== Equipment Axle =====
 export interface EquipmentAxle {
   id: number;
@@ -38,6 +57,9 @@ export interface EquipmentAxle {
   axleType: AxleType;
   wheelCount: number;
   description?: string | null;
+  /** Medida de neumático que usa el eje (la heredan sus posiciones) */
+  tireSizeId?: number | null;
+  tireSize?: TireSizeRef | null;
   createdAt: string;
   updatedAt: string;
 

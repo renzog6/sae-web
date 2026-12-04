@@ -33,6 +33,8 @@ export interface ChassisAxle {
   order: number;
   axleType: AxleType | string;
   description?: string | null;
+  /** Medida de neumático del eje (p. ej. "265/65R17") */
+  tireSize?: string | null;
   slots: ChassisSlot[];
 }
 
@@ -59,6 +61,7 @@ export function chassisFromEquipment(
       order: axle.order,
       axleType: axle.axleType,
       description: axle.description,
+      tireSize: axle.tireSize?.mainCode ?? null,
       slots: positions
         .filter((p) => p.axleId === axle.id)
         .map((p) => ({
@@ -82,6 +85,7 @@ export function chassisFromTemplate(
       order: axle.order,
       axleType: axle.axleType,
       description: axle.description,
+      tireSize: axle.tireSize?.mainCode ?? null,
       slots: axle.positions.map((p, i) => ({
         id: `t-${axle.order}-${p.id ?? i}`,
         positionKey: p.positionKey,
@@ -418,6 +422,11 @@ export const ChassisAxleDiagram: React.FC<Props> = ({
                         )}
                       >
                         {label}
+                        {axle.tireSize && (
+                          <span className="ml-1 font-mono font-semibold">
+                            · {axle.tireSize}
+                          </span>
+                        )}
                       </span>
                     </div>
                   )}

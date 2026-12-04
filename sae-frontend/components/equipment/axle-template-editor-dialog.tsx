@@ -34,6 +34,7 @@ import {
   useUpdateAxleTemplate,
 } from "@/lib/hooks/useAxleTemplates";
 import { axleTypeLabels } from "@/lib/constants/tire.constants";
+import { useTireSizeOptions } from "@/lib/hooks/useAxleTireSizes";
 import { AxleType } from "@/lib/types/shared/enums";
 import { buildAxleSlots } from "@/lib/utils/axle-layout";
 import type { EquipmentType } from "@/lib/types/domain/equipment";
@@ -45,11 +46,14 @@ import type {
 /** Las claves de posición del sistema cubren hasta 4 ejes (E1..E4). */
 const MAX_AXLES = 4;
 const NO_TYPE = "none";
+const NO_SIZE = "none";
 
 interface AxleRow {
   axleType: AxleType;
   wheels: 2 | 4;
   description: string;
+  /** id de TireSize como string, o NO_SIZE */
+  tireSizeId: string;
 }
 
 interface Props {
@@ -60,8 +64,18 @@ interface Props {
 }
 
 const defaultRows = (): AxleRow[] => [
-  { axleType: AxleType.FRONT, wheels: 2, description: "Delantero direccional" },
-  { axleType: AxleType.DRIVE, wheels: 4, description: "Motriz dual" },
+  {
+    axleType: AxleType.FRONT,
+    wheels: 2,
+    description: "Delantero direccional",
+    tireSizeId: NO_SIZE,
+  },
+  {
+    axleType: AxleType.DRIVE,
+    wheels: 4,
+    description: "Motriz dual",
+    tireSizeId: NO_SIZE,
+  },
 ];
 
 /** Estructura del formulario → payload (posiciones en orden físico). */
@@ -69,6 +83,7 @@ function toAxlesInput(rows: AxleRow[]): AxleTemplateAxleInput[] {
   return rows.map((row, i) => ({
     axleType: row.axleType,
     description: row.description.trim() || undefined,
+    tireSizeId: row.tireSizeId === NO_SIZE ? null : Number(row.tireSizeId),
     positions: buildAxleSlots(i + 1, row.axleType, row.wheels),
   }));
 }
@@ -88,6 +103,7 @@ export const AxleTemplateEditorDialog: React.FC<Props> = ({
   const [description, setDescription] = useState("");
   const [equipmentTypeId, setEquipmentTypeId] = useState<string>(NO_TYPE);
   const [rows, setRows] = useState<AxleRow[]>(defaultRows);
+  const { data: tireSizes = [] } = useTireSizeOptions();
 
   const { data: typesRes } = useQuery({
     queryKey: ["equipmentTypes", "all"],
@@ -118,6 +134,7 @@ export const AxleTemplateEditorDialog: React.FC<Props> = ({
             axleType: a.axleType,
             wheels: a.positions.length >= 4 ? 4 : 2,
             description: a.description ?? "",
+            tireSizeId: a.tireSizeId ? String(a.tireSizeId) : NO_SIZE,
           }))
       );
     } else {
@@ -138,6 +155,8 @@ export const AxleTemplateEditorDialog: React.FC<Props> = ({
       order: i + 1,
       axleType: axle.axleType,
       description: axle.description,
+      tireSize:
+        tireSizes.find((s) => s.id === axle.tireSizeId)?.mainCode ?? null,
       slots: axle.positions.map((p) => ({
         id: `p-${i}-${p.positionKey}`,
         positionKey: p.positionKey,
@@ -146,7 +165,7 @@ export const AxleTemplateEditorDialog: React.FC<Props> = ({
         isDual: !!p.isDual,
       })),
     }));
-  }, [axlesInput]);
+  }, [axlesInput, tireSizes]);
 
   const wheelTotal = rows.reduce((acc, r) => acc + r.wheels, 0);
   const codeValid = !code || /^[A-Z0-9_]+$/.test(code);
@@ -291,6 +310,7 @@ export const AxleTemplateEditorDialog: React.FC<Props> = ({
                           prev[prev.length - 1]?.axleType ?? AxleType.TRAILER,
                         wheels: 4,
                         description: "",
+                        tireSizeId: NO_SIZE,
                       },
                     ])
                   }
@@ -304,7 +324,7 @@ export const AxleTemplateEditorDialog: React.FC<Props> = ({
                 {rows.map((row, i) => (
                   <li
                     key={i}
-                    className="grid grid-cols-[auto_1fr_1fr_auto] items-center gap-2 rounded-lg border p-2 sm:grid-cols-[auto_9rem_8rem_1fr_auto]"
+                    className="grid grid-cols-[auto_1fr_1fr_auto] items-center gap-2 rounded-lg border p-2 sm:grid-cols-[auto_1fr_1fr_1fr_auto]"
                   >
                     <span className="w-12 text-xs font-semibold text-gray-500">
                       Eje {i + 1}
@@ -340,6 +360,29 @@ export const AxleTemplateEditorDialog: React.FC<Props> = ({
                         <SelectItem value="4">4 duales</SelectItem>
                       </SelectContent>
                     </Select>
+                    <Select
+                      value={row.tireSizeId}
+                      onValueChange={(v) => updateRow(i, { tireSizeId: v })}
+                    >
+                      <SelectTrigger
+                        aria-label={`Medida del eje ${i + 1}`}
+                        className="font-mono text-xs"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={NO_SIZE}>Sin medida</SelectItem>
+                        {tireSizes.map((size) => (
+                          <SelectItem
+                            key={size.id}
+                            value={String(size.id)}
+                            className="font-mono text-xs"
+                          >
+                            {size.mainCode}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <Input
                       value={row.description}
                       onChange={(e) =>
@@ -347,7 +390,7 @@ export const AxleTemplateEditorDialog: React.FC<Props> = ({
                       }
                       placeholder="Descripción"
                       aria-label={`Descripción del eje ${i + 1}`}
-                      className="col-span-4 sm:col-span-1"
+                      className="order-last col-span-full"
                     />
                     <div className="flex">
                       <Button
