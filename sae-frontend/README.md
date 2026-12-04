@@ -63,7 +63,17 @@ SAE Frontend is a Next.js 16 App Router application using TypeScript 5.x, Tailwi
 - **👤 People & Families**: Physical person management with family relationships
 - **📍 Locations**: Complete geographic system (countries, provinces, cities, addresses)
 - **🏷️ Catalogs**: Brands, units, equipment, categories, and types
-- **🛞 Tires**: Specialized lifecycle management with assignments, rotations, recaps, and inspections
+- **🛞 Tires**: Specialized lifecycle management with assignments, rotations, recaps, and inspections.
+  `/tires/assignments` shows the equipment as a top-down chassis diagram (serial,
+  size, and km under each wheel) and accepts `?equipmentId=` to preselect an
+  equipment. Mounting warns, without blocking, when the two tires of a dual pair
+  have different sizes; rotations close the current assignment and open a new one
+  at the target position, in the same or another equipment.
+- **🚛 Axle Templates**: `/equipments/axle-templates` manages reusable axle
+  configurations (create, edit with live preview, duplicate, delete, restore;
+  ADMIN only). `/equipments/[id]/axle-configurator` applies a template to an
+  equipment in one step, suggesting the ones matching its type, and keeps manual
+  per-axle adjustment as a secondary tab.
 - **📋 History**: Incidents, maintenance, events, and complete auditing
 
 ### 🎨 Enterprise Professional UI
@@ -77,7 +87,7 @@ SAE Frontend is a Next.js 16 App Router application using TypeScript 5.x, Tailwi
 - **🧭 Intelligent Sidebar**: Contextual navigation with automatic collapse, dynamic breadcrumbs, and persistent state
 - **🔍 Enterprise Global Search**: Command palette with fuzzy search, quick navigation, and keyboard shortcuts
 - **📈 Executive Dashboard**: Overview with key metrics, interactive charts, and quick access to critical modules
-- **🛞 Visual Axle Diagram**: Interactive component for visual tire position configuration
+- **🛞 Chassis Axle Diagram**: `ChassisAxleDiagram` (`components/tire/chassis-axle-diagram.tsx`) draws the chassis top-down with numbered wheels in physical order; it is used for template previews, the axle configurator, and the operational assignment view
 - **⚡ Visual Performance**: Lazy loading, skeleton states, optimized loading states, and fluid transitions
 
 ### 🏗️ Advanced Enterprise Technical Architecture
@@ -327,6 +337,8 @@ sae-frontend/
 │   │   ├── categories/                # Employee categories
 │   │   └── vacations/                 # Vacation management
 │   ├── equipments/                    # Equipment management
+│   │   ├── [id]/axle-configurator/    # Apply axle templates / manual axles
+│   │   └── axle-templates/            # Axle template administration
 │   ├── treasury/                      # Cash management workspace
 │   ├── login/                         # Authentication page
 │   ├── settings/                      # System settings
