@@ -35,6 +35,7 @@ import {
 import { Loader2, MapPin, Minus } from "lucide-react";
 import { tireStatusLabels } from "@/lib/constants";
 import { useToast } from "@/components/ui/toaster";
+import { useQueryClient } from "@tanstack/react-query";
 import { TireAssignmentsService } from "@/lib/api/tires";
 import {
   unmountTireSchema,
@@ -61,6 +62,7 @@ export function TireUnmountDialog({
   assignmentId,
 }: TireUnmountDialogProps) {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -77,7 +79,6 @@ export function TireUnmountDialog({
 
   const onSubmit = async (data: UnmountTireFormData) => {
     if (!assignmentId) {
-      console.error("No assignmentId provided");
       toast({
         title: "Error",
         description: "No se encontró la asignación del neumático.",
@@ -88,21 +89,17 @@ export function TireUnmountDialog({
 
     setIsSubmitting(true);
     try {
-      console.log("Calling TireAssignmentsService.unmountTire with:", {
+      await TireAssignmentsService.unmount(assignmentId, {
         assignmentId,
-        kmAtEnd: data.kmAtEnd || 0,
-        note: data.note || "",
-      });
-
-      const result = await TireAssignmentsService.unmount(assignmentId, {
-        assignmentId,
-        kmAtEnd: data.kmAtEnd || 0,
+        // 0 = "sin lectura": no cerrar con un km menor al de montaje
+        kmAtEnd: data.kmAtEnd ? data.kmAtEnd : undefined,
         unmountDate: data.unmountDate,
         newStatus: data.newStatus,
         note: data.note || "",
       });
 
-      console.log("Unmount result:", result);
+      // El neumático cambia de estado: refrescar listados de neumáticos
+      queryClient.invalidateQueries({ queryKey: ["tires"] });
 
       toast({
         title: "Neumático desmontado",

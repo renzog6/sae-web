@@ -74,10 +74,10 @@ const equipmentSections = [
     hoverBg: "group-hover:bg-green-600",
   },
   {
-    title: "Configurador de Ejes",
-    description: "Crea ejes completos con posiciones.",
+    title: "Plantillas de Ejes",
+    description: "Configuraciones reutilizables de ejes y ruedas.",
     icon: Settings,
-    href: routes.equipments?.list ?? "/equipments/list", // Fallback if route not defined
+    href: routes.equipments.axleTemplates,
     color: "text-slate-600",
     bgColor: "bg-slate-50",
     hoverColor: "group-hover:text-slate-700",

@@ -2,6 +2,7 @@
 "use client";
 
 import { useState, useMemo, useCallback } from "react";
+import { useSearchParams } from "next/navigation";
 
 import type { Equipment } from "@/lib/types/domain/equipment";
 import type { TirePositionConfig } from "@/lib/types/domain/tire";
@@ -11,7 +12,12 @@ import { useEquipments, useEquipmentAxles } from "@/lib/hooks/useEquipments";
 import { useTirePositions, useTireAssignments } from "@/lib/hooks/useTires";
 
 import { TireActionsPanel } from "@/components/tire/tire-actions-panel";
-import { AxleDiagram } from "@/components/tire/tire-axle-diagram";
+import {
+  ChassisAxleDiagram,
+  chassisFromEquipment,
+  type ChassisSlot,
+  type ChassisSlotState,
+} from "@/components/tire/chassis-axle-diagram";
 import { EquipmentInfoCard } from "@/components/equipment/equipment-info-card";
 import { EquipmentSelectorDialog } from "@/components/equipment/equipment-selector-dialog";
 import { Button } from "@/components/ui/button";
@@ -20,13 +26,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export function TireAssignmentsContainer() {
   // UI state
+  // Preselección desde ?equipmentId= (p. ej. viniendo del configurador de ejes)
+  const searchParams = useSearchParams();
+  const initialEquipmentId = Number(searchParams?.get("equipmentId")) || null;
   const [selectedEquipmentId, setSelectedEquipmentId] = useState<number | null>(
-    null
+    initialEquipmentId
   );
   const [selectedPosition, setSelectedPosition] =
     useState<TirePositionConfig | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
-  const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   // Data fetching (hooks existentes)
   const { useGetAll: useEquipmentList } = useEquipments();
@@ -36,7 +44,7 @@ export function TireAssignmentsContainer() {
     isError: isErrorEquipments,
   } = useEquipmentList({
     page: 1,
-    limit: 100,
+    limit: 0, // 0 = todos (el selector filtra localmente)
     status: "ACTIVE",
   });
 
@@ -84,6 +92,41 @@ export function TireAssignmentsContainer() {
       : (assignmentsData as any).data ?? [];
   }, [assignmentsData]);
 
+  const chassisAxles = useMemo(
+    () => chassisFromEquipment(axles, positions),
+    [axles, positions]
+  );
+
+  const assignmentByPosition = useMemo(() => {
+    const map = new Map<number, any>();
+    for (const a of assignments) map.set(a.positionConfigId, a);
+    return map;
+  }, [assignments]);
+
+  const getSlotState = useCallback(
+    (slot: ChassisSlot): ChassisSlotState | undefined => {
+      const assignment = assignmentByPosition.get(Number(slot.id));
+      if (!assignment) return { mounted: false };
+      const tire = assignment.tire;
+      const model = tire?.model;
+      return {
+        mounted: true,
+        label: tire?.serialNumber,
+        details: [
+          `Serie ${tire?.serialNumber ?? "-"}`,
+          [model?.brand?.name, model?.name].filter(Boolean).join(" ") ||
+            undefined,
+          model?.size?.mainCode ? `Medida ${model.size.mainCode}` : undefined,
+          tire?.totalKm != null
+            ? `${Number(tire.totalKm).toLocaleString("es-AR")} km acumulados`
+            : undefined,
+          tire?.recapCount ? `Recapados: ${tire.recapCount}` : undefined,
+        ].filter(Boolean) as string[],
+      };
+    },
+    [assignmentByPosition]
+  );
+
   // selectedEquipment memoizado para evitar find en cada render
   const selectedEquipment = useMemo(
     () => equipments.find((e) => e.id === selectedEquipmentId) ?? null,
@@ -101,8 +144,6 @@ export function TireAssignmentsContainer() {
   }, []);
 
   const onRefreshDiagram = useCallback(() => {
-    setRefreshTrigger((prev) => prev + 1);
-    // Also refetch assignments data
     refetchAssignments();
   }, [refetchAssignments]);
 
@@ -147,16 +188,20 @@ export function TireAssignmentsContainer() {
           </div>
 
           <div className="col-span-6">
-            <AxleDiagram
-              axles={axles}
-              positions={positions}
-              assignments={assignments}
-              selectedPosition={selectedPosition}
-              setSelectedPosition={onSelectPosition}
+            <ChassisAxleDiagram
+              axles={chassisAxles}
+              mode="operational"
+              selectedSlotId={selectedPosition?.id ?? null}
+              onSelectSlot={(id) =>
+                onSelectPosition(
+                  positions.find((p) => p.id === Number(id)) ?? null
+                )
+              }
+              getSlotState={getSlotState}
               isLoading={
                 isLoadingAxles || isLoadingPositions || isLoadingAssignments
               }
-              refreshTrigger={refreshTrigger}
+              emptyMessage="No hay ejes configurados para este equipo"
             />
           </div>
 

@@ -898,6 +898,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/axle-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List axle templates (with axles and positions) */
+        get: operations["AxleTemplatesController_findAll"];
+        put?: never;
+        /** Create an axle template */
+        post: operations["AxleTemplatesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/axle-templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get an axle template */
+        get: operations["AxleTemplatesController_findOne"];
+        /**
+         * Update an axle template
+         * @description If `axles` is sent, the template structure is replaced.
+         */
+        put: operations["AxleTemplatesController_update"];
+        post?: never;
+        /** Soft delete an axle template */
+        delete: operations["AxleTemplatesController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/axle-templates/{id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Duplicate an axle template */
+        post: operations["AxleTemplatesController_duplicate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/axle-templates/{id}/apply/{equipmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply an axle template to an equipment
+         * @description Creates the equipment axles and tire positions from the template in one transaction. Existing axles are only replaced with replaceExisting=true and when no position has assignment history.
+         */
+        post: operations["AxleTemplatesController_apply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/axle-templates/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Restore a soft-deleted axle template */
+        patch: operations["AxleTemplatesController_restore"];
+        trace?: never;
+    };
     "/api/equipment-categories": {
         parameters: {
             query?: never;
@@ -4401,6 +4495,70 @@ export interface components {
              */
             description?: string;
         };
+        CreateAxleTemplatePositionDto: {
+            /**
+             * @example E2ID
+             * @enum {string}
+             */
+            positionKey: "DI" | "DD" | "E1I" | "E1D" | "E2I" | "E2D" | "E3I" | "E3D" | "E4I" | "E4D" | "E1II" | "E1ID" | "E1DI" | "E1DD" | "E2II" | "E2ID" | "E2DI" | "E2DD" | "E3II" | "E3ID" | "E3DI" | "E3DD" | "E4II" | "E4ID" | "E4DI" | "E4DD" | "SPARE" | "UNKNOWN";
+            /**
+             * @example LEFT
+             * @enum {string}
+             */
+            side: "LEFT" | "RIGHT" | "INNER" | "OUTER";
+            /**
+             * @default false
+             * @example true
+             */
+            isDual: boolean;
+        };
+        CreateAxleTemplateAxleDto: {
+            /**
+             * @example DRIVE
+             * @enum {string}
+             */
+            axleType: "FRONT" | "DRIVE" | "TRAILER" | "TAG";
+            /** @example Motriz dual */
+            description?: string;
+            /** @description Posiciones en orden físico de izquierda a derecha (Izq Ext, Izq Int, Der Int, Der Ext). wheelCount se deriva de su cantidad. */
+            positions: components["schemas"]["CreateAxleTemplatePositionDto"][];
+        };
+        CreateAxleTemplateDto: {
+            /** @example CAMION_6X4 */
+            code?: string;
+            /** @example Camión 6x4 (10 ruedas) */
+            name: string;
+            description?: string;
+            /**
+             * @description Tipo de equipo para el que se sugiere la plantilla
+             * @example 1
+             */
+            equipmentTypeId?: number;
+            /** @description Ejes de adelante hacia atrás; el orden define Eje 1..N */
+            axles: components["schemas"]["CreateAxleTemplateAxleDto"][];
+        };
+        UpdateAxleTemplateDto: {
+            /** @example CAMION_6X4 */
+            code?: string;
+            /** @example Camión 6x4 (10 ruedas) */
+            name?: string;
+            description?: string;
+            /**
+             * @description Tipo de equipo para el que se sugiere la plantilla
+             * @example 1
+             */
+            equipmentTypeId?: number;
+            /** @description Ejes de adelante hacia atrás; el orden define Eje 1..N */
+            axles?: components["schemas"]["CreateAxleTemplateAxleDto"][];
+            isActive?: boolean;
+        };
+        ApplyAxleTemplateDto: {
+            /**
+             * @description Reemplazar los ejes actuales del equipo. Sólo se permite si ninguna de sus posiciones tiene historial de asignaciones.
+             * @default false
+             */
+            replaceExisting: boolean;
+        };
         CreateEquipmentCategoryDto: {
             /** @description Category name */
             name: string;
@@ -5408,6 +5566,16 @@ export interface components {
              * @enum {string}
              */
             toPosition?: "DI" | "DD" | "E1I" | "E1D" | "E2I" | "E2D" | "E3I" | "E3D" | "E4I" | "E4D" | "E1II" | "E1ID" | "E1DI" | "E1DD" | "E2II" | "E2ID" | "E2DI" | "E2DD" | "E3II" | "E3ID" | "E3DI" | "E3DD" | "E4II" | "E4ID" | "E4DI" | "E4DD" | "SPARE" | "UNKNOWN";
+            /**
+             * @description Target TirePositionConfig ID (preferred over toPosition, which is resolved by key in the target equipment)
+             * @example 42
+             */
+            toPositionConfigId?: number;
+            /**
+             * @description Odometer of the target equipment when mounting (inter-equipment rotation). Defaults to kmAtRotation for same-equipment rotations
+             * @example 98000
+             */
+            toKmAtStart?: number;
             /**
              * Format: date-time
              * @description Rotation date
@@ -7804,6 +7972,178 @@ export interface operations {
             };
             /** @description Item not found with the specified ID */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AxleTemplatesController_findAll: {
+        parameters: {
+            query?: {
+                /** @description Soft delete filter */
+                deleted?: "exclude" | "only" | "include";
+                /** @description Page number (1-based) */
+                page?: number;
+                /** @description Items per page. If set to 0, pagination is disabled */
+                limit?: number;
+                /** @description Search query */
+                q?: string;
+                /** @description Filtrar por tipo de equipo sugerido */
+                equipmentTypeId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AxleTemplatesController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAxleTemplateDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AxleTemplatesController_findOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AxleTemplatesController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAxleTemplateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AxleTemplatesController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AxleTemplatesController_duplicate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AxleTemplatesController_apply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                equipmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApplyAxleTemplateDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AxleTemplatesController_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

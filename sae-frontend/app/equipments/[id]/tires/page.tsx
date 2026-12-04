@@ -1,4 +1,4 @@
-﻿// filepath: sae-frontend/app/equipments/[id]/tires/page.tsx
+// filepath: sae-frontend/app/equipments/[id]/tires/page.tsx
 "use client";
 
 import { useParams } from "next/navigation";
@@ -47,7 +47,10 @@ export default function EquipmentTiresPage() {
     );
   }
 
-  const assignments = Array.isArray(tireAssignments) ? tireAssignments : [];
+  // El endpoint responde { data: [...] }
+  const assignments: any[] = Array.isArray(tireAssignments)
+    ? tireAssignments
+    : ((tireAssignments as any)?.data ?? []);
 
   return (
     <>

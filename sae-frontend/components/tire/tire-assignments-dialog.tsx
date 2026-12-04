@@ -34,6 +34,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Loader2, Truck, MapPin, Search } from "lucide-react";
 import { useToast } from "@/components/ui/toaster";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTires } from "@/lib/hooks/useTires";
 import { useEquipments } from "@/lib/hooks/useEquipments";
 import { TireAssignmentsService } from "@/lib/api/tires";
@@ -58,6 +59,7 @@ export function TireAssignmentsDialog({
   selectedEquipment,
 }: TireAssignmentsDialogProps) {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   const [selectedTireId, setSelectedTireId] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -91,26 +93,39 @@ export function TireAssignmentsDialog({
     },
   });
 
-  // Update form when selectedPosition or selectedEquipment changes
+  // Reinicializar el formulario al abrir (o si cambia la posición/equipo):
+  // tras un montaje exitoso el reset deja equipmentId/position vacíos y, si se
+  // reabre sobre la misma posición, la validación fallaba sin mostrar error.
   React.useEffect(() => {
-    if (selectedPosition && selectedEquipment) {
-      form.setValue("equipmentId", selectedEquipment.id);
-      form.setValue("position", selectedPosition.positionKey);
-    }
-  }, [selectedPosition, selectedEquipment, form]);
+    if (!open) return;
+    form.reset({
+      tireId: 0,
+      equipmentId: selectedEquipment?.id,
+      position: selectedPosition?.positionKey || "",
+      kmAtStart: 0,
+      mountDate: new Date().toISOString().split("T")[0],
+      note: "",
+    });
+    setSelectedTireId(null);
+    setSearchTerm("");
+  }, [open, selectedPosition, selectedEquipment, form]);
 
   const onSubmit = async (data: MountTireFormData) => {
     if (!selectedPosition) return;
 
     setIsSubmitting(true);
     try {
-      await TireAssignmentsService.mount({
+      const { warnings } = await TireAssignmentsService.mount({
         tireId: data.tireId,
         positionConfigId: selectedPosition.id,
-        kmAtStart: data.kmAtStart || 0,
+        // 0 = "sin lectura": enviarlo inflaría totalKm al desmontar
+        kmAtStart: data.kmAtStart ? data.kmAtStart : undefined,
         mountDate: data.mountDate,
         note: data.note || "",
       });
+
+      // El neumático deja de estar IN_STOCK: refrescar listados de neumáticos
+      queryClient.invalidateQueries({ queryKey: ["tires"] });
 
       toast({
         title: "Neumático asignado",
@@ -118,6 +133,13 @@ export function TireAssignmentsDialog({
           "El neumático ha sido asignado exitosamente a la posición.",
         variant: "success",
       });
+      if (warnings.length) {
+        toast({
+          title: "Atención: medidas distintas en dual",
+          description: warnings.join(" · "),
+          variant: "warning",
+        });
+      }
 
       onOpenChange(false);
       form.reset();
@@ -125,7 +147,10 @@ export function TireAssignmentsDialog({
     } catch (error) {
       toast({
         title: "Error",
-        description: "No se pudo asignar el neumático. Intente nuevamente.",
+        description:
+          error instanceof Error && error.message
+            ? error.message
+            : "No se pudo asignar el neumático. Intente nuevamente.",
         variant: "error",
       });
     } finally {

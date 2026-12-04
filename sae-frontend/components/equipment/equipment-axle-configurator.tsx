@@ -1,4 +1,4 @@
-﻿// filepath: sae-frontend/components/tire/axle-configurator.tsx
+﻿// filepath: sae-frontend/components/equipment/equipment-axle-configurator.tsx
 "use client";
 
 import React, { useState, useMemo } from "react";
@@ -22,7 +22,11 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Save, Settings, Eye, Plus, Trash2 } from "lucide-react";
-import { AxleDiagram } from "../tire/tire-axle-diagram";
+import {
+  ChassisAxleDiagram,
+  type ChassisAxle,
+} from "@/components/tire/chassis-axle-diagram";
+import { buildAxleSlots } from "@/lib/utils/axle-layout";
 import { EquipmentSelector } from "@/components/equipment/equipment-selector";
 import { useEquipments, useEquipmentAxles } from "@/lib/hooks/useEquipments";
 import { axleTypeLabels } from "@/lib/constants";
@@ -68,7 +72,7 @@ export const EquipmentAxleConfigurator: React.FC<Props> = ({
   const { data: equipmentsData, isLoading: equipmentsLoading } =
     useEquipmentList({
       page: 1,
-      limit: 100, // Get all active equipment
+      limit: 0, // 0 = todos (el selector filtra localmente)
       status: "ACTIVE",
     });
 
@@ -91,91 +95,19 @@ export const EquipmentAxleConfigurator: React.FC<Props> = ({
     ? equipmentsData
     : (equipmentsData as any)?.data ?? [];
 
-  // Generate positions based on wheelCount
+  // Generate positions based on wheelCount (orden físico izq → der, DI/DD en
+  // el eje 1 direccional, duales Ext/Int para 4 ruedas)
   const generatePositions = (
     wheelCount: number,
-    axleOrder: number
+    axleOrder: number,
+    axleType: AxleType | "" = axleForm.axleType
   ): PositionForm[] => {
-    const count = parseInt(wheelCount.toString());
-    if (!count || count < 2) return [];
-
-    const generated: PositionForm[] = [];
-
-    if (count === 2) {
-      // Simple axle: 2 wheels
-      generated.push(
-        {
-          positionKey: `E${axleOrder}I`,
-          side: "LEFT" as TireSide,
-          isDual: false,
-        },
-        {
-          positionKey: `E${axleOrder}D`,
-          side: "RIGHT" as TireSide,
-          isDual: false,
-        }
-      );
-    } else if (count === 4) {
-      // Dual axle: 4 wheels
-      generated.push(
-        {
-          positionKey: `E${axleOrder}II`,
-          side: "LEFT" as TireSide,
-          isDual: true,
-        },
-        {
-          positionKey: `E${axleOrder}ID`,
-          side: "LEFT" as TireSide,
-          isDual: true,
-        },
-        {
-          positionKey: `E${axleOrder}DI`,
-          side: "RIGHT" as TireSide,
-          isDual: true,
-        },
-        {
-          positionKey: `E${axleOrder}DD`,
-          side: "RIGHT" as TireSide,
-          isDual: true,
-        }
-      );
-    } else if (count === 6) {
-      // Triple axle: 6 wheels (typically dual + single)
-      generated.push(
-        {
-          positionKey: `E${axleOrder}II`,
-          side: "LEFT" as TireSide,
-          isDual: true,
-        },
-        {
-          positionKey: `E${axleOrder}ID`,
-          side: "LEFT" as TireSide,
-          isDual: true,
-        },
-        {
-          positionKey: `E${axleOrder}I`,
-          side: "LEFT" as TireSide,
-          isDual: false,
-        },
-        {
-          positionKey: `E${axleOrder}D`,
-          side: "RIGHT" as TireSide,
-          isDual: false,
-        },
-        {
-          positionKey: `E${axleOrder}DI`,
-          side: "RIGHT" as TireSide,
-          isDual: true,
-        },
-        {
-          positionKey: `E${axleOrder}DD`,
-          side: "RIGHT" as TireSide,
-          isDual: true,
-        }
-      );
-    }
-
-    return generated;
+    if (!wheelCount || wheelCount < 2) return [];
+    return buildAxleSlots(axleOrder, axleType, wheelCount).map((slot) => ({
+      positionKey: slot.positionKey,
+      side: slot.side,
+      isDual: slot.isDual,
+    }));
   };
 
   // Auto-generate positions when wheelCount changes
@@ -190,48 +122,24 @@ export const EquipmentAxleConfigurator: React.FC<Props> = ({
     }
   };
 
-  // Preview axle data
-  const previewAxle: EquipmentAxle = useMemo(() => {
-    const axle = {
-      id: 0,
-      equipmentId: selectedEquipmentId || 0,
-      order: parseInt(axleForm.order) || 0,
-      axleType: axleForm.axleType as AxleType,
-      wheelCount: parseInt(axleForm.wheelCount) || 0,
-      description: axleForm.description,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      equipment: null as any, // Mock equipment for preview
-      tirePositions: [] as any[], // Will be populated below
-    };
-
-    axle.tirePositions = positions.map((pos, index) => ({
-      id: index + 1,
-      axleId: axle.id,
-      positionKey: pos.positionKey,
-      side: pos.side as TireSide,
-      isDual: pos.isDual,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      axle: axle,
-    }));
-
-    return axle;
-  }, [selectedEquipmentId, axleForm, positions]);
-
-  const previewPositions: TirePositionConfig[] = useMemo(
-    () =>
-      positions.map((pos, index) => ({
-        id: index + 1,
-        axleId: previewAxle.id,
-        positionKey: pos.positionKey,
-        side: pos.side as TireSide,
-        isDual: pos.isDual,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        axle: null as any, // Avoid circular reference in preview
-      })),
-    [positions, previewAxle.id]
+  // Preview del eje en el diagrama de chasis
+  const previewChassis: ChassisAxle[] = useMemo(
+    () => [
+      {
+        id: "preview",
+        order: parseInt(axleForm.order) || 0,
+        axleType: axleForm.axleType || AxleType.DRIVE,
+        description: axleForm.description,
+        slots: positions.map((pos, index) => ({
+          id: index + 1,
+          positionKey: pos.positionKey || "?",
+          positionNumber: index + 1,
+          side: pos.side || TireSide.LEFT,
+          isDual: pos.isDual,
+        })),
+      },
+    ],
+    [axleForm, positions]
   );
 
   const handleSubmit = async () => {
@@ -384,9 +292,13 @@ export const EquipmentAxleConfigurator: React.FC<Props> = ({
                 type="number"
                 placeholder="Ej: 1"
                 value={axleForm.order}
-                onChange={(e) =>
-                  setAxleForm((prev) => ({ ...prev, order: e.target.value }))
-                }
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setAxleForm((prev) => ({ ...prev, order: value }));
+                  const count = parseInt(axleForm.wheelCount);
+                  const order = parseInt(value);
+                  if (count && order) setPositions(generatePositions(count, order));
+                }}
                 required
               />
             </div>
@@ -395,12 +307,18 @@ export const EquipmentAxleConfigurator: React.FC<Props> = ({
               <Label htmlFor="axleType">Tipo de Eje *</Label>
               <Select
                 value={axleForm.axleType}
-                onValueChange={(value) =>
+                onValueChange={(value) => {
                   setAxleForm((prev) => ({
                     ...prev,
                     axleType: value as AxleType,
-                  }))
-                }
+                  }));
+                  const count = parseInt(axleForm.wheelCount);
+                  const order = parseInt(axleForm.order);
+                  if (count && order)
+                    setPositions(
+                      generatePositions(count, order, value as AxleType)
+                    );
+                }}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Seleccionar tipo de eje" />
@@ -564,13 +482,7 @@ export const EquipmentAxleConfigurator: React.FC<Props> = ({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <AxleDiagram
-              axles={[previewAxle]}
-              positions={previewPositions}
-              selectedPosition={null}
-              setSelectedPosition={() => {}}
-              isLoading={false}
-            />
+            <ChassisAxleDiagram axles={previewChassis} />
           </CardContent>
         </Card>
       )}

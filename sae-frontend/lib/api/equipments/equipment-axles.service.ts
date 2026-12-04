@@ -31,13 +31,7 @@ class EquipmentAxlesServiceClass extends BaseApiService<
   ): Promise<PaginatedResponse<EquipmentAxle>> {
     return ApiErrorHandler.handleApiCall(
       async () => {
-        const baseUrl = QueryBuilder.buildUrl(this.basePath, filter);
-
-        const specificQuery = QueryBuilder.buildSpecific({
-          equipmentId: filter?.equipmentId,
-        });
-
-        const finalUrl = QueryBuilder.combineUrls(baseUrl, specificQuery);
+        const finalUrl = QueryBuilder.buildUrl(this.basePath, filter);
 
         return ApiClient.get<PaginatedResponse<EquipmentAxle>>(finalUrl);
       },

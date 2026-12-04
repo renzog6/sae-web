@@ -176,20 +176,14 @@ export const useEquipmentAxles = () => {
       mutationFn: (data: CreateAxleWithPositionsDto) =>
         EquipmentAxlesService.createWithPositions(data),
       onSuccess: (_, variables) => {
-        // invalidate both: axles list and positions list
+        // Las consultas usan ["equipmentAxles", equipmentId] y
+        // ["tirePositions", "byEquipment", equipmentId]: invalidar por prefijo.
+        queryClient.invalidateQueries({ queryKey: ["equipmentAxles"] });
         queryClient.invalidateQueries({
-          queryKey: ["equipmentAxles", "list"],
+          queryKey: variables.axle?.equipmentId
+            ? ["tirePositions", "byEquipment", variables.axle.equipmentId]
+            : ["tirePositions"],
         });
-
-        if (variables.axle?.equipmentId) {
-          queryClient.invalidateQueries({
-            queryKey: [
-              "equipmentAxles",
-              "positions",
-              variables.axle.equipmentId,
-            ],
-          });
-        }
       },
     });
   };

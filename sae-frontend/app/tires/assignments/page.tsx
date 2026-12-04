@@ -1,6 +1,7 @@
 //filepath: sae-frontend/app/tires/assignments/page.tsx
 "use client";
 
+import { Suspense } from "react";
 import { TireAssignmentsContainer } from "./TireAssignmentsContainer";
 
 export default function TireAssignmentsPage() {
@@ -15,7 +16,9 @@ export default function TireAssignmentsPage() {
         </p>
       </header>
 
-      <TireAssignmentsContainer />
+      <Suspense fallback={null}>
+        <TireAssignmentsContainer />
+      </Suspense>
     </div>
   );
 }

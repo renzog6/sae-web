@@ -77,14 +77,20 @@ class TireAssignmentsServiceClass extends BaseApiService<
   }
 
   /** Mount a tire */
-  async mount(dto: MountTireDto): Promise<TireAssignment> {
+  async mount(
+    dto: MountTireDto
+  ): Promise<{ assignment: TireAssignment; warnings: string[] }> {
     return ApiErrorHandler.handleApiCall(
       async () => {
-        const response = await ApiClient.post<ApiResponse<TireAssignment>>(
-          `${this.basePath}/mount`,
-          dto
-        );
-        return response.data;
+        // El backend responde `{ data, warnings }` (avisos no bloqueantes,
+        // p. ej. medidas distintas en un par dual).
+        const response = await ApiClient.post<
+          ApiResponse<TireAssignment> & { warnings?: string[] }
+        >(`${this.basePath}/mount`, dto);
+        return {
+          assignment: response.data,
+          warnings: response.warnings ?? [],
+        };
       },
       this.constructor.name,
       "mount",

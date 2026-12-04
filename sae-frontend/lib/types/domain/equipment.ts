@@ -125,6 +125,9 @@ export type Equipment = {
 
   modelId?: number | null;
   model?: EquipmentModel | null;
+
+  /** Plantilla de ejes que originó la configuración actual */
+  axleTemplateId?: number | null;
 };
 
 // ===== DTOs for API =====

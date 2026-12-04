@@ -38,12 +38,20 @@ export const TireActionsPanel: React.FC<Props> = ({
     isLoading: assignmentLoading,
     refetch: refetchAssignment,
   } = useQuery({
-    queryKey: ["tire-assignment", selectedPosition?.id],
-    queryFn: () => TireAssignmentsService.getOpen(),
-    enabled: !!selectedPosition?.id,
+    queryKey: [
+      "tireAssignments",
+      "openByEquipment",
+      selectedEquipment?.id,
+      selectedPosition?.id,
+    ],
+    queryFn: () =>
+      TireAssignmentsService.getOpenByEquipment(selectedEquipment!.id),
+    enabled: !!selectedEquipment?.id && !!selectedPosition?.id,
     select: (data) => {
-      // Find assignment for this specific position
-      const assignments = Array.isArray(data) ? data : [];
+      // Handle both plain array and { data: [...] } response envelopes
+      const assignments = Array.isArray(data)
+        ? data
+        : (data as any)?.data ?? [];
       return assignments.find(
         (assignment: any) =>
           assignment.positionConfigId === selectedPosition?.id

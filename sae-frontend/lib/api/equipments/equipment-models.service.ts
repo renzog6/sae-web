@@ -33,17 +33,7 @@ class EquipmentModelsServiceClass extends BaseApiService<
   ): Promise<PaginatedResponse<EquipmentModel>> {
     return ApiErrorHandler.handleApiCall(
       async () => {
-        // 1. Query paginada estándar
-        const baseUrl = QueryBuilder.buildUrl(this.basePath, filter);
-
-        // 2. Query específica (filtro por typeId)
-        const specificParams = {
-          typeId: filter?.typeId,
-        };
-        const specificQuery = QueryBuilder.buildSpecific(specificParams);
-
-        // 3. Combinación final
-        const finalUrl = QueryBuilder.combineUrls(baseUrl, specificQuery);
+        const finalUrl = QueryBuilder.buildUrl(this.basePath, filter);
 
         return ApiClient.get<PaginatedResponse<EquipmentModel>>(finalUrl);
       },

@@ -56,57 +56,78 @@ export const TireRotateDialog: React.FC<Props> = ({
     toEquipmentId: "",
     fromPosition: selectedPosition?.positionKey || "",
     toPosition: "",
+    toPositionConfigId: "",
     kmAtRotation: "",
+    toKmAtStart: "",
     notes: "",
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const isIntraEquipment = !formData.toEquipmentId; // Same equipment
+  const isInterEquipment = !!formData.toEquipmentId; // Different equipment
+  const parsedTargetEquipmentId =
+    isInterEquipment && /^\d+$/.test(formData.toEquipmentId)
+      ? parseInt(formData.toEquipmentId, 10)
+      : 0;
+  const targetEquipmentId = isInterEquipment
+    ? parsedTargetEquipmentId
+    : selectedEquipment?.id || 0;
+
   // Fetch available equipments for rotation
   const { useGetAll: useEquipmentList } = useEquipments();
   const { data: equipments, isLoading: equipmentsLoading } = useEquipmentList({
     page: 1,
-    limit: 100,
+    limit: 0, // 0 = todos (el selector filtra localmente)
     status: "ACTIVE",
   });
 
-  // Fetch current assignments for the equipment to know which positions are occupied
+  // Fetch current assignments for the target equipment to know which positions are occupied
   const { useGetOpenByEquipment } = useTireAssignments();
-  const { data: currentAssignments, isLoading: assignmentsLoading } =
-    useGetOpenByEquipment(selectedEquipment?.id || 0);
+  const { data: currentAssignmentsData, isLoading: assignmentsLoading } =
+    useGetOpenByEquipment(targetEquipmentId);
 
-  // Fetch available positions for the current equipment
+  const currentAssignments = useMemo(() => {
+    if (!currentAssignmentsData) return [];
+    return Array.isArray(currentAssignmentsData)
+      ? currentAssignmentsData
+      : (currentAssignmentsData as any)?.data ?? [];
+  }, [currentAssignmentsData]);
+
+  // Fetch available positions for the target equipment
   const { useGetByEquipment } = useTirePositions();
-  const { data: availablePositions, isLoading: positionsLoading } =
-    useGetByEquipment(selectedEquipment?.id || 0);
+  const { data: availablePositionsData, isLoading: positionsLoading } =
+    useGetByEquipment(targetEquipmentId);
+
+  const availablePositions = useMemo(() => {
+    if (!availablePositionsData) return [];
+    return Array.isArray(availablePositionsData)
+      ? availablePositionsData
+      : (availablePositionsData as any)?.data ?? [];
+  }, [availablePositionsData]);
 
   // Filter positions that are available (not occupied by other tires)
   const availableTargetPositions = useMemo(() => {
-    if (!availablePositions || !Array.isArray(currentAssignments)) return [];
+    if (!targetEquipmentId || !availablePositions.length) return [];
 
     // Get occupied position keys from current assignments
-    const occupiedPositions = currentAssignments
-      .map((assignment: any) => {
-        // The assignment has positionConfigId, we need to find the position key
-        // from availablePositions using the positionConfigId
-        const position = availablePositions?.find(
-          (p) => p.id === assignment.positionConfigId
-        );
-        return position?.positionKey;
-      })
-      .filter(Boolean);
+    const occupiedPositionIds = new Set(
+      currentAssignments.map((assignment: any) => assignment.positionConfigId)
+    );
 
     return availablePositions.filter((pos: TirePositionConfig) => {
-      // Exclude current position and occupied positions
-      const isAvailable =
-        pos.positionKey !== selectedPosition?.positionKey &&
-        !occupiedPositions.includes(pos.positionKey);
-      console.log(
-        `Position ${pos.positionKey}: ${isAvailable ? "AVAILABLE" : "OCCUPIED"}`
-      );
-      return isAvailable;
+      if (isIntraEquipment && pos.id === selectedPosition?.id) {
+        return false;
+      }
+      return !occupiedPositionIds.has(pos.id);
     });
-  }, [availablePositions, selectedPosition, currentAssignments]);
+  }, [
+    targetEquipmentId,
+    availablePositions,
+    selectedPosition,
+    currentAssignments,
+    isIntraEquipment,
+  ]);
 
   const availableEquipments = Array.isArray(equipments)
     ? equipments
@@ -114,41 +135,42 @@ export const TireRotateDialog: React.FC<Props> = ({
 
   const handleSubmit = async () => {
     if (!assignedTire || !selectedPosition) return;
+    if (isInterEquipment && !parsedTargetEquipmentId) return;
 
     setIsSubmitting(true);
     try {
       await TireRotationsService.create({
         tireId: assignedTire.id,
-        fromEquipmentId: formData.fromEquipmentId
-          ? parseInt(formData.fromEquipmentId.toString())
-          : undefined,
-        toEquipmentId: formData.toEquipmentId
-          ? parseInt(formData.toEquipmentId)
-          : undefined,
+        fromEquipmentId: selectedEquipment?.id || undefined,
+        toEquipmentId: isInterEquipment ? parsedTargetEquipmentId : undefined,
         fromPosition: selectedPosition?.positionKey as any, // Use actual position key
         toPosition: formData.toPosition as any, // TirePosition enum
+        toPositionConfigId: formData.toPositionConfigId
+          ? parseInt(formData.toPositionConfigId, 10)
+          : undefined,
         kmAtRotation: formData.kmAtRotation
           ? parseInt(formData.kmAtRotation)
           : undefined,
+        toKmAtStart:
+          isInterEquipment && formData.toKmAtStart
+            ? parseInt(formData.toKmAtStart, 10)
+            : undefined,
         notes: formData.notes,
       });
 
       // ✅ INVALIDATE QUERIES TO REFRESH UI AUTOMATICALLY
       await queryClient.invalidateQueries({
-        queryKey: ["tire-assignments"],
+        queryKey: ["tireAssignments"],
       });
 
       await queryClient.invalidateQueries({
-        queryKey: ["tire-position-configs-equipment", selectedEquipment?.id],
+        queryKey: ["tirePositions", "byEquipment", selectedEquipment?.id],
       });
 
       // If inter-equipment rotation, also invalidate destination equipment
-      if (formData.toEquipmentId) {
+      if (parsedTargetEquipmentId) {
         await queryClient.invalidateQueries({
-          queryKey: [
-            "tire-position-configs-equipment",
-            parseInt(formData.toEquipmentId),
-          ],
+          queryKey: ["tirePositions", "byEquipment", parsedTargetEquipmentId],
         });
       }
 
@@ -156,18 +178,6 @@ export const TireRotateDialog: React.FC<Props> = ({
       if (assignedTire?.id) {
         await queryClient.invalidateQueries({
           queryKey: ["tires", assignedTire.id],
-        });
-      }
-
-      // Invalidate specific assignment queries for both positions
-      await queryClient.invalidateQueries({
-        queryKey: ["tire-assignment", selectedPosition?.id], // Old position
-      });
-
-      // If inter-equipment rotation, also invalidate queries for destination equipment
-      if (formData.toEquipmentId) {
-        await queryClient.invalidateQueries({
-          queryKey: ["tire-assignments"], // General assignments for destination equipment
         });
       }
 
@@ -183,7 +193,9 @@ export const TireRotateDialog: React.FC<Props> = ({
         toEquipmentId: "",
         fromPosition: selectedPosition?.positionKey || "",
         toPosition: "",
+        toPositionConfigId: "",
         kmAtRotation: "",
+        toKmAtStart: "",
         notes: "",
       });
     } catch (error) {
@@ -194,8 +206,6 @@ export const TireRotateDialog: React.FC<Props> = ({
     }
   };
 
-  const isIntraEquipment = !formData.toEquipmentId; // Same equipment
-  const isInterEquipment = !!formData.toEquipmentId; // Different equipment
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -254,7 +264,12 @@ export const TireRotateDialog: React.FC<Props> = ({
                   variant={!formData.toEquipmentId ? "default" : "outline"}
                   size="sm"
                   onClick={() =>
-                    setFormData((prev) => ({ ...prev, toEquipmentId: "" }))
+                    setFormData((prev) => ({
+                      ...prev,
+                      toEquipmentId: "",
+                      toPosition: "",
+                      toPositionConfigId: "",
+                    }))
                   }
                 >
                   <MapPin className="w-4 h-4 mr-2" />
@@ -268,6 +283,8 @@ export const TireRotateDialog: React.FC<Props> = ({
                     setFormData((prev) => ({
                       ...prev,
                       toEquipmentId: "select",
+                      toPosition: "",
+                      toPositionConfigId: "",
                     }))
                   }
                 >
@@ -284,7 +301,12 @@ export const TireRotateDialog: React.FC<Props> = ({
                 <Select
                   value={formData.toEquipmentId}
                   onValueChange={(value) =>
-                    setFormData((prev) => ({ ...prev, toEquipmentId: value }))
+                    setFormData((prev) => ({
+                      ...prev,
+                      toEquipmentId: value,
+                      toPosition: "",
+                      toPositionConfigId: "",
+                    }))
                   }
                 >
                   <SelectTrigger>
@@ -318,10 +340,17 @@ export const TireRotateDialog: React.FC<Props> = ({
             <div className="space-y-2">
               <Label htmlFor="toPosition">Posición Destino *</Label>
               <Select
-                value={formData.toPosition}
-                onValueChange={(value) =>
-                  setFormData((prev) => ({ ...prev, toPosition: value }))
-                }
+                value={formData.toPositionConfigId}
+                onValueChange={(value) => {
+                  const position = availableTargetPositions.find(
+                    (p: TirePositionConfig) => p.id.toString() === value
+                  );
+                  setFormData((prev) => ({
+                    ...prev,
+                    toPositionConfigId: value,
+                    toPosition: position?.positionKey ?? "",
+                  }));
+                }}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Seleccionar posición destino" />
@@ -336,7 +365,7 @@ export const TireRotateDialog: React.FC<Props> = ({
                       (position: TirePositionConfig) => (
                         <SelectItem
                           key={position.id}
-                          value={position.positionKey}
+                          value={position.id.toString()}
                         >
                           <div className="flex items-center gap-2">
                             <span>{position.positionKey}</span>
@@ -377,9 +406,32 @@ export const TireRotateDialog: React.FC<Props> = ({
                 }
               />
               <p className="text-xs text-muted-foreground">
-                Km actuales del equipo al momento de la rotación
+                Km actuales del equipo {isInterEquipment ? "de origen " : ""}al
+                momento de la rotación
               </p>
             </div>
+
+            {isInterEquipment && (
+              <div className="space-y-2">
+                <Label htmlFor="toKmAtStart">Kilómetros del equipo destino</Label>
+                <Input
+                  id="toKmAtStart"
+                  type="number"
+                  placeholder="Ej: 98000"
+                  value={formData.toKmAtStart}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      toKmAtStart: e.target.value,
+                    }))
+                  }
+                />
+                <p className="text-xs text-muted-foreground">
+                  Odómetro del equipo destino al montar (cada equipo tiene su
+                  propio odómetro)
+                </p>
+              </div>
+            )}
 
             {/* Notes */}
             <div className="space-y-2">

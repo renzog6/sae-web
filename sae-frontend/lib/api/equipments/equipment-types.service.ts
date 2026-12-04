@@ -33,17 +33,7 @@ class EquipmentTypesServiceClass extends BaseApiService<
   ): Promise<PaginatedResponse<EquipmentType>> {
     return ApiErrorHandler.handleApiCall(
       async () => {
-        // 1. Query paginada estándar
-        const baseUrl = QueryBuilder.buildUrl(this.basePath, filter);
-
-        // 2. Query específica
-        const specificParams = {
-          categoryId: filter?.categoryId,
-        };
-        const specificQuery = QueryBuilder.buildSpecific(specificParams);
-
-        // 3. Combinación final
-        const finalUrl = QueryBuilder.combineUrls(baseUrl, specificQuery);
+        const finalUrl = QueryBuilder.buildUrl(this.basePath, filter);
 
         return ApiClient.get<PaginatedResponse<EquipmentType>>(finalUrl);
       },

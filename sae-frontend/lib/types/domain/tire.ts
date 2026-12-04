@@ -14,6 +14,8 @@ export interface TirePositionConfig {
   id: number;
   axleId: number;
   positionKey: string; // Ej: "E1I", "E1D", "E2II", etc.
+  /** Numeración visible 1..N en el diagrama (frente→atrás, izq→der) */
+  positionNumber?: number | null;
   side: TireSide;
   isDual: boolean;
   createdAt?: string;
@@ -261,8 +263,12 @@ export interface CreateTireRotationDto {
   toEquipmentId?: number;
   fromPosition?: TirePosition;
   toPosition?: TirePosition;
+  /** Preferido sobre toPosition: identifica la posición exacta del equipo destino */
+  toPositionConfigId?: number;
   rotationDate?: string;
   kmAtRotation?: number;
+  /** Odómetro del equipo destino (rotación inter-equipo) */
+  toKmAtStart?: number;
   notes?: string;
 }
 
