@@ -1170,8 +1170,12 @@ enum TirePosition {
   E4DI // Eje 4 Derecho Interno
   E4DD // Eje 4 Derecho Externo
 
+  //# Auxilios (eje SPARE del equipo)
+  SP1 // Auxilio 1
+  SP2 // Auxilio 2
+
   //# Otros
-  SPARE // Rueda de auxilio
+  SPARE // Rueda de auxilio (sin posición numerada; datos viejos)
   UNKNOWN // Sin posición definida
 }
 
@@ -1728,6 +1732,7 @@ enum AxleType {
   DRIVE
   TRAILER
   TAG
+  SPARE // Auxilios: 1 o 2 posiciones (SP1, SP2) que no ruedan
 }
 
 enum TireSide {

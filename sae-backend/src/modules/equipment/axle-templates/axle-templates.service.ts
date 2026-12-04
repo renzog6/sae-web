@@ -16,6 +16,10 @@ import {
   CreateAxleTemplateDto,
   UpdateAxleTemplateDto,
 } from "./dto";
+import {
+  assertAxleShape,
+  isSpareAxleType,
+} from "../equipment-axles/spare-axle";
 
 const TEMPLATE_INCLUDE = {
   equipmentType: { select: { id: true, name: true } },
@@ -80,8 +84,16 @@ export class AxleTemplatesService extends BaseService<any> {
           );
         seen.add(p.positionKey);
       }
+      assertAxleShape(
+        axle.axleType,
+        axle.positions.length,
+        axle.positions.map((p) => p.positionKey)
+      );
     }
+    if (axles.filter((a) => isSpareAxleType(a.axleType)).length > 1)
+      throw new BadRequestException("A template can have only one spare axle");
 
+    // Los auxilios no ruedan: no se numeran con las ruedas
     let positionNumber = 0;
     return axles.map((axle, i) => ({
       order: i + 1,
@@ -94,7 +106,9 @@ export class AxleTemplatesService extends BaseService<any> {
           positionKey: p.positionKey,
           side: p.side,
           isDual: p.isDual ?? false,
-          positionNumber: ++positionNumber,
+          positionNumber: isSpareAxleType(axle.axleType)
+            ? null
+            : ++positionNumber,
         })),
       },
     }));

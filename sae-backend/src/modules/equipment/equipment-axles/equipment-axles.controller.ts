@@ -94,7 +94,7 @@ export class EquipmentAxlesController extends BaseController<EquipmentAxle> {
   @ApiOperation({
     summary: "Fleet tire summary",
     description:
-      "Active equipment with axle/position counts, mounted tires and axles without tire size. Only equipment with axles unless includeWithoutAxles=true.",
+      "Active equipment with axle/position counts, mounted tires and axles without tire size; spare positions are counted apart (spareCount, spareMountedCount). Only equipment with axles unless includeWithoutAxles=true.",
   })
   @ApiQuery({ name: "includeWithoutAxles", required: false, type: Boolean })
   equipmentTireSummary(
@@ -118,6 +118,17 @@ export class EquipmentAxlesController extends BaseController<EquipmentAxle> {
     @Body() dto: SetAxleTireSizesDto
   ) {
     return this.equipmentAxlesService.setTireSizes(equipmentId, dto);
+  }
+
+  @Delete("equipment/:equipmentId/spare")
+  @Roles(Role.ADMIN)
+  @ApiOperation({
+    summary: "Remove the spare axle",
+    description:
+      "Deletes the spare axle (SPARE) of an equipment and its positions. Fails with 409 if a spare tire is mounted or the positions have assignment history.",
+  })
+  removeSpareAxle(@Param("equipmentId", ParseIntPipe) equipmentId: number) {
+    return this.equipmentAxlesService.removeSpareAxle(equipmentId);
   }
 
   @Post("equipment/:equipmentId/tire-sizes/copy-from/:sourceEquipmentId")

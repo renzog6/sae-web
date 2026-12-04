@@ -9,6 +9,7 @@ import { PrismaService } from "@prisma/prisma.service";
 import { CreateTireRotationDto } from "./dto/create-tire-rotation.dto";
 import { UpdateTireRotationDto } from "./dto/update-tire-rotation.dto";
 import { TirePosition } from "../../../../generated/prisma/client";
+import { isSpareAxleType } from "../../equipment/equipment-axles/spare-axle";
 
 const TIRE_POSITIONS = new Set<string>(Object.values(TirePosition));
 
@@ -108,6 +109,9 @@ export class TireRotationsService {
       openAssignment.kmAtStart != null && kmAtEnd != null
         ? kmAtEnd - openAssignment.kmAtStart
         : null;
+    // Desde un auxilio (no rueda) el tramo cerrado no suma km
+    const fromSpare = isSpareAxleType(source.axle.axleType);
+    const kmToAdd = fromSpare ? null : deltaKm;
 
     const fromPosition = toTirePosition(source.positionKey);
     const toPosition = toTirePosition(target.positionKey);
@@ -131,8 +135,8 @@ export class TireRotationsService {
         where: { id: dto.tireId },
         data: {
           position: toPosition ?? "UNKNOWN",
-          ...(deltaKm != null && deltaKm > 0
-            ? { totalKm: { increment: deltaKm } }
+          ...(kmToAdd != null && kmToAdd > 0
+            ? { totalKm: { increment: kmToAdd } }
             : {}),
         },
       });
@@ -174,6 +178,7 @@ export class TireRotationsService {
             kmAtRotation: dto.kmAtRotation ?? null,
             kmAtStart,
             deltaKm,
+            ...(fromSpare ? { fromSpare: true, kmAdded: 0 } : {}),
             rotationDate: rotationDate.toISOString(),
           }),
         },

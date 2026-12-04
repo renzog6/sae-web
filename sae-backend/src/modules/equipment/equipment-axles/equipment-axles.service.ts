@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
@@ -13,6 +14,11 @@ import { EquipmentAxleQueryDto } from "./dto/equipment-axle-query.dto";
 import { BaseResponseDto } from "@common/dto";
 import { EquipmentAxle } from "./entity/equipment-axle.entity";
 import { renumberEquipmentPositions } from "./position-numbering";
+import {
+  assertAxleShape,
+  assertSingleSpareAxle,
+  isSpareAxleType,
+} from "./spare-axle";
 import { SetAxleTireSizesDto } from "./dto/set-axle-tire-sizes.dto";
 
 const TIRE_SIZE_SELECT = {
@@ -35,6 +41,9 @@ export class EquipmentAxlesService extends BaseService<EquipmentAxle> {
 
   async create(data: CreateEquipmentAxleDto) {
     if (data.tireSizeId != null) await this.assertTireSizesExist([data.tireSizeId]);
+    assertAxleShape(data.axleType, data.wheelCount);
+    if (isSpareAxleType(data.axleType))
+      await assertSingleSpareAxle(this.prisma, data.equipmentId);
     const axle = await this.prisma.equipmentAxle.create({
       data,
       include: {
@@ -77,8 +86,21 @@ export class EquipmentAxlesService extends BaseService<EquipmentAxle> {
 
   override async update(id: number, data: any) { // Type 'any' or DTO
     // BaseService signature: update(id, data)
-    await this.findOne(id);
+    const { data: current } = await this.findOne(id);
     if (data?.tireSizeId != null) await this.assertTireSizesExist([data.tireSizeId]);
+    // Las posiciones dependen del tipo: pasar de/a auxilio exige recrear el eje
+    if (
+      data?.axleType &&
+      isSpareAxleType(data.axleType) !== isSpareAxleType(current.axleType)
+    )
+      throw new BadRequestException(
+        "Cannot convert an axle to or from a spare axle; delete it and create a new one"
+      );
+    if (data?.wheelCount != null || data?.axleType)
+      assertAxleShape(
+        data.axleType ?? current.axleType,
+        data.wheelCount ?? current.wheelCount
+      );
     const axle = await this.prisma.equipmentAxle.update({
       where: { id },
       data,
@@ -127,7 +149,15 @@ export class EquipmentAxlesService extends BaseService<EquipmentAxle> {
   async createWithPositions(dto: CreateEquipmentAxleWithPositionsDto) {
     if (dto.axle.tireSizeId != null)
       await this.assertTireSizesExist([dto.axle.tireSizeId]);
+    assertAxleShape(
+      dto.axle.axleType,
+      dto.positions.length,
+      dto.positions.map((p) => p.positionKey)
+    );
     const result = await this.prisma.$transaction(async (tx) => {
+      if (isSpareAxleType(dto.axle.axleType))
+        await assertSingleSpareAxle(tx, dto.axle.equipmentId);
+
       // Create the axle
       const axle = await tx.equipmentAxle.create({
         data: dto.axle,
@@ -159,6 +189,32 @@ export class EquipmentAxlesService extends BaseService<EquipmentAxle> {
       });
     });
     return { data: result };
+  }
+
+  /**
+   * Quita el eje de auxilios. Sólo si nunca tuvo neumáticos: el historial de
+   * asignaciones apunta a sus posiciones.
+   */
+  async removeSpareAxle(equipmentId: number) {
+    const spare = await this.prisma.equipmentAxle.findFirst({
+      where: { equipmentId, axleType: "SPARE" },
+      select: { id: true },
+    });
+    if (!spare) throw new NotFoundException("Equipment has no spare axle");
+
+    const assignments = await this.prisma.tireAssignment.count({
+      where: { positionConfig: { axleId: spare.id } },
+    });
+    if (assignments > 0)
+      throw new ConflictException(
+        "The spare positions have tire assignment history and cannot be removed"
+      );
+
+    await this.prisma.$transaction([
+      this.prisma.tirePositionConfig.deleteMany({ where: { axleId: spare.id } }),
+      this.prisma.equipmentAxle.delete({ where: { id: spare.id } }),
+    ]);
+    return { data: { equipmentId, removedAxleId: spare.id } };
   }
 
   // --- Medidas de neumático por eje
@@ -273,36 +329,62 @@ export class EquipmentAxlesService extends BaseService<EquipmentAxle> {
       this.prisma.equipmentAxle.findMany({
         select: {
           equipmentId: true,
+          axleType: true,
           tireSizeId: true,
           _count: { select: { tirePositions: true } },
         },
       }),
       this.prisma.tireAssignment.findMany({
         where: { endDate: null },
-        select: { positionConfig: { select: { axle: { select: { equipmentId: true } } } } },
+        select: {
+          positionConfig: {
+            select: { axle: { select: { equipmentId: true, axleType: true } } },
+          },
+        },
       }),
     ]);
 
-    const stats = new Map<
-      number,
-      { axleCount: number; positionCount: number; axlesWithoutSize: number; mountedCount: number }
-    >();
+    // Las ruedas y los auxilios se cuentan por separado: un equipo sin
+    // auxilio montado no está "incompleto" en sus ejes.
+    type Stats = {
+      axleCount: number;
+      positionCount: number;
+      axlesWithoutSize: number;
+      mountedCount: number;
+      spareCount: number;
+      spareMountedCount: number;
+    };
+    const empty = (): Stats => ({
+      axleCount: 0,
+      positionCount: 0,
+      axlesWithoutSize: 0,
+      mountedCount: 0,
+      spareCount: 0,
+      spareMountedCount: 0,
+    });
+    const stats = new Map<number, Stats>();
     const statsOf = (id: number) => {
       let s = stats.get(id);
       if (!s) {
-        s = { axleCount: 0, positionCount: 0, axlesWithoutSize: 0, mountedCount: 0 };
+        s = empty();
         stats.set(id, s);
       }
       return s;
     };
     for (const a of axles) {
       const s = statsOf(a.equipmentId);
+      if (isSpareAxleType(a.axleType)) {
+        s.spareCount += a._count.tirePositions;
+        continue;
+      }
       s.axleCount++;
       s.positionCount += a._count.tirePositions;
       if (a.tireSizeId == null) s.axlesWithoutSize++;
     }
     for (const o of openAssignments) {
-      statsOf(o.positionConfig.axle.equipmentId).mountedCount++;
+      const s = statsOf(o.positionConfig.axle.equipmentId);
+      if (isSpareAxleType(o.positionConfig.axle.axleType)) s.spareMountedCount++;
+      else s.mountedCount++;
     }
 
     const equipment = await this.prisma.equipment.findMany({
@@ -329,12 +411,7 @@ export class EquipmentAxlesService extends BaseService<EquipmentAxle> {
     return {
       data: equipment.map((e) => ({
         ...e,
-        ...(stats.get(e.id) ?? {
-          axleCount: 0,
-          positionCount: 0,
-          axlesWithoutSize: 0,
-          mountedCount: 0,
-        }),
+        ...(stats.get(e.id) ?? empty()),
       })),
     };
   }

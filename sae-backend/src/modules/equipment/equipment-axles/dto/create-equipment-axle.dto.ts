@@ -27,7 +27,8 @@ export class CreateEquipmentAxleDto {
   @ApiProperty({
     enum: AxleType,
     example: "DRIVE",
-    description: "Type of axle (FRONT, DRIVE, TRAILER, TAG)",
+    description:
+      "Type of axle (FRONT, DRIVE, TRAILER, TAG, SPARE). SPARE holds 1-2 spare tires (SP1, SP2) that are not numbered and do not add km",
   })
   @IsEnum(AxleType)
   axleType: AxleType;
@@ -60,7 +61,7 @@ export class CreateEquipmentAxleDto {
 }
 
 export class CreateTirePositionDto {
-  @ApiProperty({ example: "E1I", description: "Position key (e.g., E1I, E1D)" })
+  @ApiProperty({ example: "E1I", description: "Position key (e.g., E1I, E1D; SP1, SP2 for spare tires)" })
   @IsString()
   positionKey: string;
 

@@ -8,6 +8,7 @@ import {
 import { PrismaService } from "@prisma/prisma.service";
 import { MountTireDto } from "./dto/mount-tire.dto";
 import { UnmountTireDto } from "./dto/unmount-tire.dto";
+import { isSpareAxleType } from "../../equipment/equipment-axles/spare-axle";
 
 @Injectable()
 export class TireAssignmentsService {
@@ -182,6 +183,9 @@ export class TireAssignmentsService {
       );
     const deltaKm =
       kmAtStart != null && kmAtEnd != null ? kmAtEnd - kmAtStart : null;
+    // Un auxilio viaja pero no rueda: el tramo no suma km al neumático
+    const fromSpare = isSpareAxleType(assignment.positionConfig.axle.axleType);
+    const kmToAdd = fromSpare ? null : deltaKm;
 
     // usar fecha proporcionada o fecha actual
     const unmountDate = dto.unmountDate
@@ -202,11 +206,11 @@ export class TireAssignmentsService {
 
       // update totalKm on tire if delta available
       let updatedTire;
-      if (deltaKm != null && deltaKm > 0) {
+      if (kmToAdd != null && kmToAdd > 0) {
         updatedTire = await tx.tire.update({
           where: { id: assignment.tireId },
           data: {
-            totalKm: { increment: deltaKm },
+            totalKm: { increment: kmToAdd },
             status: newStatus,
             position: "UNKNOWN",
           },
@@ -233,6 +237,7 @@ export class TireAssignmentsService {
             kmAtStart,
             kmAtEnd,
             deltaKm,
+            ...(fromSpare ? { spare: true, kmAdded: 0 } : {}),
             unmountDate: unmountDate.toISOString(),
             newStatus,
             positionConfigId: assignment.positionConfigId,

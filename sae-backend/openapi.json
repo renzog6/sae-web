@@ -3030,7 +3030,7 @@
     },
     "/api/equipment-axles/summary/equipment": {
       "get": {
-        "description": "Active equipment with axle/position counts, mounted tires and axles without tire size. Only equipment with axles unless includeWithoutAxles=true.",
+        "description": "Active equipment with axle/position counts, mounted tires and axles without tire size; spare positions are counted apart (spareCount, spareMountedCount). Only equipment with axles unless includeWithoutAxles=true.",
         "operationId": "EquipmentAxlesController_equipmentTireSummary",
         "parameters": [
           {
@@ -3099,6 +3099,39 @@
           }
         ],
         "summary": "Set tire sizes per axle",
+        "tags": [
+          "equipment-axles"
+        ]
+      }
+    },
+    "/api/equipment-axles/equipment/{equipmentId}/spare": {
+      "delete": {
+        "description": "Deletes the spare axle (SPARE) of an equipment and its positions. Fails with 409 if a spare tire is mounted or the positions have assignment history.",
+        "operationId": "EquipmentAxlesController_removeSpareAxle",
+        "parameters": [
+          {
+            "name": "equipmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove the spare axle",
         "tags": [
           "equipment-axles"
         ]
@@ -13690,10 +13723,11 @@
               "FRONT",
               "DRIVE",
               "TRAILER",
-              "TAG"
+              "TAG",
+              "SPARE"
             ],
             "example": "DRIVE",
-            "description": "Type of axle (FRONT, DRIVE, TRAILER, TAG)"
+            "description": "Type of axle (FRONT, DRIVE, TRAILER, TAG, SPARE). SPARE holds 1-2 spare tires (SP1, SP2) that are not numbered and do not add km"
           },
           "wheelCount": {
             "type": "number",
@@ -13794,10 +13828,11 @@
               "FRONT",
               "DRIVE",
               "TRAILER",
-              "TAG"
+              "TAG",
+              "SPARE"
             ],
             "example": "DRIVE",
-            "description": "Type of axle (FRONT, DRIVE, TRAILER, TAG)"
+            "description": "Type of axle (FRONT, DRIVE, TRAILER, TAG, SPARE). SPARE holds 1-2 spare tires (SP1, SP2) that are not numbered and do not add km"
           },
           "wheelCount": {
             "type": "number",
@@ -13883,6 +13918,8 @@
               "E4ID",
               "E4DI",
               "E4DD",
+              "SP1",
+              "SP2",
               "SPARE",
               "UNKNOWN"
             ],
@@ -13918,7 +13955,8 @@
               "FRONT",
               "DRIVE",
               "TRAILER",
-              "TAG"
+              "TAG",
+              "SPARE"
             ],
             "example": "DRIVE"
           },
@@ -15551,6 +15589,8 @@
               "E4ID",
               "E4DI",
               "E4DD",
+              "SP1",
+              "SP2",
               "SPARE",
               "UNKNOWN"
             ],
@@ -15585,6 +15625,8 @@
               "E4ID",
               "E4DI",
               "E4DD",
+              "SP1",
+              "SP2",
               "SPARE",
               "UNKNOWN"
             ],
@@ -15667,6 +15709,8 @@
               "E4ID",
               "E4DI",
               "E4DD",
+              "SP1",
+              "SP2",
               "SPARE",
               "UNKNOWN"
             ],
@@ -15701,6 +15745,8 @@
               "E4ID",
               "E4DI",
               "E4DD",
+              "SP1",
+              "SP2",
               "SPARE",
               "UNKNOWN"
             ],
@@ -16008,6 +16054,8 @@
               "E4ID",
               "E4DI",
               "E4DD",
+              "SP1",
+              "SP2",
               "SPARE",
               "UNKNOWN"
             ]
@@ -16077,6 +16125,8 @@
               "E4ID",
               "E4DI",
               "E4DD",
+              "SP1",
+              "SP2",
               "SPARE",
               "UNKNOWN"
             ]
