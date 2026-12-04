@@ -43,6 +43,12 @@ Las posiciones se numeran en orden físico y `/tires/assignments` muestra el
 chasis con el neumático montado en cada rueda para montar, inspeccionar, rotar y
 desmontar. El detalle está en [PLAN-EJES-NEUMATICOS.md](./PLAN-EJES-NEUMATICOS.md).
 
+En `/tires/assignments`, una columna lateral que se puede ocultar lista los
+equipos con ejes. Tiene búsqueda, filtros por tipo y por estado (libres,
+completos, sin medida) y la ocupación de cada equipo. La URL guarda el equipo
+elegido. Detalle en
+[PLAN-ASIGNACIONES-NEUMATICOS.md](./PLAN-ASIGNACIONES-NEUMATICOS.md).
+
 Cada eje puede tener definida la medida de neumático que usa, por ejemplo una
 adelante y otra atrás. La medida se carga en el configurador o se copia de otro
 equipo del mismo modelo. Al asignar se ofrece sólo el stock de esa medida, y

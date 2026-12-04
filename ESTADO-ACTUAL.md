@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 4 de diciembre de 2026 (medidas por eje)
+**Última actualización:** 4 de diciembre de 2026 (pantalla de asignaciones)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -104,6 +104,14 @@ de desarrollo `3305`.
     "Mostrar otras medidas".
   - Montar otra medida genera un aviso no bloqueante, que queda en el
     `TireEvent`.
+- Pantalla de asignaciones (ver `PLAN-ASIGNACIONES-NEUMATICOS.md`):
+  - `GET /equipment-axles/summary/equipment`: ocupación y ejes sin medida de
+    toda la flota en tres consultas.
+  - Columna lateral de equipos que se puede ocultar, con búsqueda, filtros por
+    tipo y estado, barra de ocupación y navegación con ↑/↓.
+  - Encabezado del equipo con ocupación, medidas por eje y accesos al
+    configurador y a sus neumáticos; `?equipmentId=` sincronizado.
+  - El diálogo de montaje consulta el stock al abrirse.
 - Herramientas para agentes:
   - `CLAUDE.md` en la raíz con reglas, servidores, flujo de migraciones y
     contrato API.
@@ -155,6 +163,9 @@ de desarrollo `3305`.
   - Ciclo de neumáticos: montar con aviso dual, inspeccionar, rotar y desmontar.
 - Medidas por eje: definirlas y copiarlas entre equipos, filtrar el stock al
   montar, aviso al montar otra medida y plantillas con medidas.
+- Pantalla de asignaciones: búsqueda, filtros por tipo y estado, columna
+  oculta y recordada, selección por URL y por teclado, y ocupación actualizada
+  al montar.
 
 ### CI
 
@@ -217,6 +228,8 @@ cambios recientes de tesorería.
   y del flujo de neumáticos.
 - `PLAN-MEDIDAS-NEUMATICOS.md`: medidas de neumático por eje y filtro de stock en
   la asignación.
+- `PLAN-ASIGNACIONES-NEUMATICOS.md`: columna de equipos y rediseño de
+  `/tires/assignments`.
 - `CLAUDE.md`: guía operativa para agentes de IA (Claude Code).
 
 ## Commits recientes
@@ -237,6 +250,11 @@ cambios recientes de tesorería.
 - `9cd7f2f` - interfaz de baja de empleados.
 - `7517070` - unificación de vistas de vacaciones y documentos del empleado.
 - `36521b1` - alineación de la interfaz con la política de borrado histórico.
+
+### Pantalla de asignaciones
+
+- Backend: `c72dcaa` - endpoint de resumen de neumáticos de la flota.
+- Frontend: `0ebfb0c` - columna de equipos en la asignación de neumáticos.
 
 ### Medidas por eje
 
