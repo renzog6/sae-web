@@ -578,6 +578,29 @@ correcciones son reversas. Los importes viajan como texto decimal (`"1594149.48"
 - `POST /employees/:employeeId/account/entries` - Registrar movimiento (`category`, `amount`, `date`, `paymentMethod?`, período, detalle)
 - `POST /employees/:employeeId/account/entries/:entryId/reverse` - Reversar movimiento (`reason`)
 - `GET /employees/:employeeId/account/export?from=&to=` - Excel del estado de cuenta
+- `PATCH /employees/:employeeId/payment-info` - Cuenta sueldo y retención alimentaria
+
+### 🧮 Liquidación de sueldos (`/payroll/runs`, ADMIN)
+
+Una liquidación por empresa y mes. Confirmar acredita los haberes en las cuentas
+corrientes; registrar depósitos debita la caja de ahorro y la cuenta judicial;
+anular reversa todo lo que generó.
+
+- `GET /payroll/runs?companyId=&periodYear=` - Liquidaciones con totales
+- `POST /payroll/runs` - Crear el borrador (`companyId`, `periodYear`, `periodMonth`)
+- `GET /payroll/runs/:id` - Filas con saldo anterior, importes y efectivo sugerido
+- `DELETE /payroll/runs/:id` - Eliminar un borrador
+- `PATCH /payroll/runs/:id/lines` - Haberes (borrador), neto del recibo y retención
+- `POST /payroll/runs/:id/lines` / `DELETE /payroll/runs/:id/lines/:lineId` - Agregar o quitar empleados del borrador
+- `POST /payroll/runs/:id/confirm` - Confirmar (`date`)
+- `POST /payroll/runs/:id/deposits` - Registrar depósitos (`date`)
+- `POST /payroll/runs/:id/reverse` - Anular (`reason`)
+- `GET /payroll/runs/:id/deposits-report?format=pdf|xlsx` - Reporte de depósitos
+- `GET /payroll/runs/:id/alimony-report` - Excel de retenciones alimentarias
+
+### 📊 Tablero
+
+- `GET /dashboard/summary` - Conteos de personal, equipos y neumáticos; para ADMIN, tesorería pendiente, estado de la liquidación del mes anterior y saldos con el personal
 
 ### 💵 Tesorería (`/treasury`)
 
