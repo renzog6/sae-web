@@ -31,22 +31,24 @@ model User {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  recordedEmployeeTerminations EmployeeTermination[] @relation("EmployeeTerminationRecordedBy")
-  responsibleCashBoxes         CashBox[]             @relation("CashBoxResponsibleUser")
-  createdCashBoxes             CashBox[]             @relation("CashBoxCreatedBy")
-  createdCashMovements         CashMovement[]        @relation("CashMovementCreatedBy")
-  approvedCashMovements        CashMovement[]        @relation("CashMovementApprovedBy")
-  closedCashBoxClosures        CashBoxClosure[]      @relation("CashBoxClosureClosedBy")
-  approvedCashBoxClosures      CashBoxClosure[]      @relation("CashBoxClosureApprovedBy")
-  submittedCashRenditions      CashRendition[]       @relation("CashRenditionSubmittedBy")
-  approvedCashRenditions       CashRendition[]       @relation("CashRenditionApprovedBy")
-  rejectedCashRenditions       CashRendition[]       @relation("CashRenditionRejectedBy")
-  returnedCashRenditions       CashRendition[]       @relation("CashRenditionReturnedBy")
-  createdPaymentOrders         PaymentOrder[]        @relation("PaymentOrderCreatedBy")
-  paidPaymentOrders            PaymentOrder[]        @relation("PaymentOrderPaidBy")
-  reversedPaymentOrders        PaymentOrder[]        @relation("PaymentOrderReversedBy")
-  createdCashTransfers         CashTransfer[]        @relation("CashTransferCreatedBy")
-  uploadedCashDocuments        CashDocument[]        @relation("CashDocumentUploadedBy")
+  recordedEmployeeTerminations  EmployeeTermination[]  @relation("EmployeeTerminationRecordedBy")
+  responsibleCashBoxes          CashBox[]              @relation("CashBoxResponsibleUser")
+  createdCashBoxes              CashBox[]              @relation("CashBoxCreatedBy")
+  createdCashMovements          CashMovement[]         @relation("CashMovementCreatedBy")
+  approvedCashMovements         CashMovement[]         @relation("CashMovementApprovedBy")
+  closedCashBoxClosures         CashBoxClosure[]       @relation("CashBoxClosureClosedBy")
+  approvedCashBoxClosures       CashBoxClosure[]       @relation("CashBoxClosureApprovedBy")
+  submittedCashRenditions       CashRendition[]        @relation("CashRenditionSubmittedBy")
+  approvedCashRenditions        CashRendition[]        @relation("CashRenditionApprovedBy")
+  rejectedCashRenditions        CashRendition[]        @relation("CashRenditionRejectedBy")
+  returnedCashRenditions        CashRendition[]        @relation("CashRenditionReturnedBy")
+  createdPaymentOrders          PaymentOrder[]         @relation("PaymentOrderCreatedBy")
+  paidPaymentOrders             PaymentOrder[]         @relation("PaymentOrderPaidBy")
+  reversedPaymentOrders         PaymentOrder[]         @relation("PaymentOrderReversedBy")
+  createdCashTransfers          CashTransfer[]         @relation("CashTransferCreatedBy")
+  uploadedCashDocuments         CashDocument[]         @relation("CashDocumentUploadedBy")
+  createdEmployeeSalaries       EmployeeSalary[]       @relation("EmployeeSalaryCreatedBy")
+  createdEmployeeAccountEntries EmployeeAccountEntry[] @relation("EmployeeAccountEntryCreatedBy")
 
   @@index([email])
   @@index([username])
@@ -75,20 +77,21 @@ model Company {
   updatedAt DateTime  @updatedAt
 
   // Relations
-  businessCategoryId    Int?
-  businessCategory      BusinessCategory?      @relation(fields: [businessCategoryId], references: [id])
-  contacts              ContactLink[]
-  addresses             Address[]
-  employees             Employee[]
-  serverFiles           ServerFile[]
-  equipment             Equipment[]
-  products              ProductCompany[]
-  parts                 PartOrderCompany[]
-  historyLog            HistoryLog[]
-  equipmentTransactions EquipmentTransaction[]
-  cashBoxes             CashBox[]
-  paymentOrders         PaymentOrder[]
-  cashPaymentOrders     PaymentOrder[]         @relation("PaymentOrderPayeeCompany")
+  businessCategoryId     Int?
+  businessCategory       BusinessCategory?      @relation(fields: [businessCategoryId], references: [id])
+  contacts               ContactLink[]
+  addresses              Address[]
+  employees              Employee[]
+  serverFiles            ServerFile[]
+  equipment              Equipment[]
+  products               ProductCompany[]
+  parts                  PartOrderCompany[]
+  historyLog             HistoryLog[]
+  equipmentTransactions  EquipmentTransaction[]
+  cashBoxes              CashBox[]
+  paymentOrders          PaymentOrder[]
+  cashPaymentOrders      PaymentOrder[]         @relation("PaymentOrderPayeeCompany")
+  employeeAccountEntries EmployeeAccountEntry[]
 
   @@index([businessName])
   @@index([deletedAt])
@@ -317,9 +320,11 @@ model Employee {
   EmployeeIncident     EmployeeIncident[]
   terminations         EmployeeTermination[]
   historyLog           HistoryLog[]
-  cashBoxesAsCustodian CashBox[]             @relation("CashBoxCustodian")
+  cashBoxesAsCustodian CashBox[]              @relation("CashBoxCustodian")
   cashRenditions       CashRendition[]
-  cashPaymentOrders    PaymentOrder[]        @relation("PaymentOrderPayeeEmployee")
+  cashPaymentOrders    PaymentOrder[]         @relation("PaymentOrderPayeeEmployee")
+  salaries             EmployeeSalary[]
+  accountEntries       EmployeeAccountEntry[]
 
   @@index([companyId])
   @@index([categoryId])
@@ -650,6 +655,7 @@ enum HistoryType {
   EQUIPMENT_REPAIR // Reparación
   PERSONAL_EVENT // Evento personal
   GENERAL_NOTE // Nota general
+  EMPLOYEE_SALARY_CHANGE // Cambio de sueldo acordado
 }
 
 enum SeverityLevel {
@@ -1738,4 +1744,74 @@ enum TireSide {
   RIGHT
   INNER
   OUTER
+}
+
+// ── Cuentas corrientes del personal ──────────────────────────────────────
+// Ver PLAN-NOMINA-CUENTAS-CORRIENTES.md (versión 1, fase A).
+
+/// Sueldo acordado con el empleado, con historial por fecha de vigencia.
+/// No se edita: un cambio crea un registro nuevo.
+model EmployeeSalary {
+  id            Int      @id @default(autoincrement())
+  employeeId    Int      @map("employee_id")
+  amount        Decimal  @db.Decimal(15, 2)
+  effectiveFrom DateTime @map("effective_from") @db.Date
+  reason        String?  @db.VarChar(191)
+  createdById   Int      @map("created_by_id")
+  createdAt     DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  employee  Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  createdBy User     @relation("EmployeeSalaryCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([employeeId, effectiveFrom])
+  @@index([createdById])
+  @@map("employee_salaries")
+}
+
+enum EmployeeAccountCategory {
+  SALDO_INICIAL // Saldo de apertura (debe o haber)
+  HABERES // Sueldo del período (haber)
+  PAGO // Pago al empleado (debe)
+  ADELANTO // Adelanto de sueldo (debe)
+  OTRO_PAGO // Gastos, bonos y otros créditos (haber)
+  DESCUENTO // Otros descuentos (debe)
+  AJUSTE // Corrección administrativa (debe o haber)
+}
+
+enum EmployeePaymentMethod {
+  DEPOSITO_CA // Depósito en caja de ahorro del empleado
+  DEPOSITO_CJ // Depósito en cuenta judicial (retenciones)
+  EFECTIVO
+}
+
+/// Movimiento de la cuenta corriente de un empleado. Es inmutable: los
+/// errores se corrigen con una reversa (`reversalOfId`). Saldo = Σ(haber − debe),
+/// positivo cuando la empresa le debe al empleado.
+model EmployeeAccountEntry {
+  id            Int                     @id @default(autoincrement())
+  employeeId    Int                     @map("employee_id")
+  companyId     Int                     @map("company_id")
+  date          DateTime                @db.Date
+  category      EmployeeAccountCategory
+  paymentMethod EmployeePaymentMethod?  @map("payment_method")
+  detail        String?                 @db.VarChar(191)
+  debit         Decimal                 @default(0) @db.Decimal(15, 2)
+  credit        Decimal                 @default(0) @db.Decimal(15, 2)
+  periodYear    Int?                    @map("period_year")
+  periodMonth   Int?                    @map("period_month")
+  notes         String?                 @db.Text
+  reversalOfId  Int?                    @unique @map("reversal_of_id")
+  createdById   Int                     @map("created_by_id")
+  createdAt     DateTime                @default(now()) @map("created_at") @db.DateTime(3)
+
+  employee   Employee              @relation(fields: [employeeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  company    Company               @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  createdBy  User                  @relation("EmployeeAccountEntryCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  reversalOf EmployeeAccountEntry? @relation("EmployeeAccountEntryReversal", fields: [reversalOfId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  reversal   EmployeeAccountEntry? @relation("EmployeeAccountEntryReversal")
+
+  @@index([employeeId, date, id])
+  @@index([companyId, date])
+  @@index([createdById])
+  @@map("employee_account_entries")
 }

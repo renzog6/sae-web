@@ -21,6 +21,7 @@ SAE Backend es una **API REST empresarial completa y profesional** desarrollada 
 - **⚡ Performance Optimizada**: Consultas optimizadas, caching preparado y transacciones ACID
 - **🐳 Despliegue Profesional**: Docker multi-stage, health checks y configuración de producción
 - **🗑️ Soft Delete Implementado**: Eliminación lógica en todas las entidades principales con campos `isActive` y `deletedAt`
+- **🧾 Cuentas corrientes de empleados**: Sueldo acordado con historial, debe/haber con saldo corrido, reversas y Excel del estado de cuenta
 - **💵 Tesorería**: Cajas, movimientos, órdenes de pago, transferencias, adelantos, rendiciones y recibos PDF internos con auditoría y conciliación
 
 ### 📊 Estadísticas del Proyecto
@@ -564,6 +565,19 @@ La edición ordinaria no permite terminar ni reactivar empleados.
 - `DELETE /employee-vacations/:id` - Eliminar vacaciones
 - `GET /employee-vacations/:employeeId/exportVacations/excel` - Exportar a Excel
 - `GET /employee-vacations/exportEmployees/excel` - Exportar empleados a Excel
+
+### 🧾 Cuentas corrientes de empleados (`/employees/:employeeId`, ADMIN)
+
+Ledger inmutable por empleado: el saldo se calcula como haber menos debe y las
+correcciones son reversas. Los importes viajan como texto decimal (`"1594149.48"`).
+
+- `GET /employees/:employeeId/salaries` - Sueldo vigente e historial
+- `POST /employees/:employeeId/salaries` - Nuevo sueldo acordado (`amount`, `effectiveFrom`, `reason?`)
+- `DELETE /employees/:employeeId/salaries/:salaryId` - Borrar el último sueldo cargado
+- `GET /employees/:employeeId/account?from=&to=` - Estado de cuenta con saldo inicial, saldo corrido y totales
+- `POST /employees/:employeeId/account/entries` - Registrar movimiento (`category`, `amount`, `date`, `paymentMethod?`, período, detalle)
+- `POST /employees/:employeeId/account/entries/:entryId/reverse` - Reversar movimiento (`reason`)
+- `GET /employees/:employeeId/account/export?from=&to=` - Excel del estado de cuenta
 
 ### 💵 Tesorería (`/treasury`)
 

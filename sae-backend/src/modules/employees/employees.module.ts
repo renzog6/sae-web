@@ -5,6 +5,7 @@ import { PrismaModule } from "@prisma/prisma.module";
 import { EmployeeVacationsModule } from "./employee-vacations/employee-vacations.module";
 import { EmployeePositionsModule } from "./employee-positions/employee-positions.module";
 import { EmployeeCategoriesModule } from "./employee-categories/employee-categories.module";
+import { EmployeeAccountsModule } from "./employee-accounts/employee-accounts.module";
 import { HistoryModule } from "../history/history.module";
 import { EmployeeIncidentController } from "./controllers/employee-incident.controller";
 import { EmployeeIncidentService } from "./services/employee-incident.service";
@@ -16,6 +17,7 @@ import { EmployeeIncidentService } from "./services/employee-incident.service";
     forwardRef(() => EmployeeVacationsModule),
     EmployeePositionsModule,
     EmployeeCategoriesModule,
+    EmployeeAccountsModule,
   ],
   controllers: [EmployeesController, EmployeeIncidentController],
   providers: [EmployeesService, EmployeeIncidentService],

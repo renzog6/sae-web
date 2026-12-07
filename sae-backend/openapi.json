@@ -6287,6 +6287,294 @@
         ]
       }
     },
+    "/api/employees/{employeeId}/salaries": {
+      "get": {
+        "operationId": "EmployeeAccountsController_findSalaries",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sueldo acordado vigente e historial",
+        "tags": [
+          "employee-accounts"
+        ]
+      },
+      "post": {
+        "operationId": "EmployeeAccountsController_createSalary",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEmployeeSalaryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Registrar un sueldo acordado con fecha de vigencia",
+        "tags": [
+          "employee-accounts"
+        ]
+      }
+    },
+    "/api/employees/{employeeId}/salaries/{salaryId}": {
+      "delete": {
+        "operationId": "EmployeeAccountsController_deleteSalary",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "salaryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Eliminar el último sueldo cargado (corrección de carga)",
+        "tags": [
+          "employee-accounts"
+        ]
+      }
+    },
+    "/api/employees/{employeeId}/account": {
+      "get": {
+        "description": "Saldo actual, saldo al inicio del rango, movimientos con saldo corrido y totales. `from` y `to` son opcionales (YYYY-MM-DD, inclusive).",
+        "operationId": "EmployeeAccountsController_findAccount",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "Desde (inclusive), YYYY-MM-DD",
+            "schema": {
+              "example": "2026-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Hasta (inclusive), YYYY-MM-DD",
+            "schema": {
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cuenta corriente del empleado",
+        "tags": [
+          "employee-accounts"
+        ]
+      }
+    },
+    "/api/employees/{employeeId}/account/entries": {
+      "post": {
+        "operationId": "EmployeeAccountsController_createEntry",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAccountEntryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Registrar un movimiento en la cuenta corriente",
+        "tags": [
+          "employee-accounts"
+        ]
+      }
+    },
+    "/api/employees/{employeeId}/account/entries/{entryId}/reverse": {
+      "post": {
+        "operationId": "EmployeeAccountsController_reverseEntry",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "entryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseAccountEntryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reversar un movimiento (crea el contraasiento)",
+        "tags": [
+          "employee-accounts"
+        ]
+      }
+    },
+    "/api/employees/{employeeId}/account/export": {
+      "get": {
+        "operationId": "EmployeeAccountsController_exportAccount",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "Desde (inclusive), YYYY-MM-DD",
+            "schema": {
+              "example": "2026-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Hasta (inclusive), YYYY-MM-DD",
+            "schema": {
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Exportar la cuenta corriente a Excel",
+        "tags": [
+          "employee-accounts"
+        ]
+      }
+    },
     "/api/treasury/categories": {
       "get": {
         "operationId": "TreasuryController_findCategories",
@@ -14692,6 +14980,101 @@
             "example": true
           }
         }
+      },
+      "CreateEmployeeSalaryDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "string",
+            "description": "Sueldo acordado (texto decimal)",
+            "example": "2600000.00"
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "description": "Vigente desde, YYYY-MM-DD",
+            "example": "2026-12-01"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Motivo del cambio",
+            "example": "Aumento por paritaria"
+          }
+        },
+        "required": [
+          "amount",
+          "effectiveFrom"
+        ]
+      },
+      "CreateAccountEntryDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "Fecha del movimiento, YYYY-MM-DD",
+            "example": "2026-12-05"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "SALDO_INICIAL",
+              "HABERES",
+              "PAGO",
+              "ADELANTO",
+              "OTRO_PAGO",
+              "DESCUENTO",
+              "AJUSTE"
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "description": "Importe (texto decimal). Positivo, salvo en SALDO_INICIAL y AJUSTE: ahí el signo indica el lado (positivo = haber, a favor del empleado; negativo = debe).",
+            "example": "1594149.48"
+          },
+          "paymentMethod": {
+            "type": "string",
+            "enum": [
+              "DEPOSITO_CA",
+              "DEPOSITO_CJ",
+              "EFECTIVO"
+            ],
+            "description": "Obligatorio en PAGO y ADELANTO; no se admite en las demás categorías"
+          },
+          "detail": {
+            "type": "string",
+            "description": "Detalle",
+            "example": "Retención alimentos"
+          },
+          "periodYear": {
+            "type": "number",
+            "description": "Año del período liquidado (obligatorio en HABERES)"
+          },
+          "periodMonth": {
+            "type": "number",
+            "description": "Mes del período liquidado, 1 a 12 (obligatorio en HABERES)"
+          },
+          "notes": {
+            "type": "string",
+            "description": "Observaciones"
+          }
+        },
+        "required": [
+          "date",
+          "category",
+          "amount"
+        ]
+      },
+      "ReverseAccountEntryDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Motivo de la reversa",
+            "example": "Importe mal cargado"
+          }
+        },
+        "required": [
+          "reason"
+        ]
       },
       "CreateCashBoxDto": {
         "type": "object",
