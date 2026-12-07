@@ -7,6 +7,7 @@ import { useSession } from "next-auth/react";
 import {
   AlertTriangle,
   Ban,
+  Banknote,
   CheckCircle2,
   FileDown,
   FileSpreadsheet,
@@ -35,6 +36,7 @@ import {
 } from "@/components/treasury/treasury-ui";
 import {
   AddEmployeeDialog,
+  CashOrdersDialog,
   MoneyCellInput,
   PayrollDateDialog,
   ReversePayrollDialog,
@@ -252,6 +254,7 @@ function RunView({ run, onClose }: { run: PayrollRun; onClose?: () => void }) {
   const [addOpen, setAddOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [lineToRemove, setLineToRemove] = useState<PayrollRunLine | null>(null);
+  const [cashOpen, setCashOpen] = useState(false);
 
   const isDraft = run.status === "DRAFT";
   const depositsDone = !!run.depositsRegisteredAt;
@@ -360,10 +363,20 @@ function RunView({ run, onClose }: { run: PayrollRun; onClose?: () => void }) {
     }
   }
 
+  const isConfirmed = run.status === "CONFIRMED";
+  const cashPaid = Number(run.totals.cashPaid);
+  const cashPending = Number(run.totals.cashPending);
+  const cashToOrder = run.lines.reduce((t, l) => t + Number(l.cashRemaining), 0);
+  const cashDone =
+    isConfirmed &&
+    cashPending === 0 &&
+    run.lines.every((l) => Number(l.suggestedCash) <= 0 || Number(l.cashPaid) > 0);
+
   const steps = [
     { label: "Borrador", done: true },
     { label: "Haberes acreditados", done: run.status !== "DRAFT" },
     { label: "Depósitos registrados", done: depositsDone },
+    { label: "Efectivo pagado", done: cashDone },
   ];
 
   return (
@@ -383,7 +396,11 @@ function RunView({ run, onClose }: { run: PayrollRun; onClose?: () => void }) {
         <Tile
           label="Efectivo sugerido"
           value={formatMoney(totals.cash)}
-          caption="Saldo anterior + haberes − depósitos"
+          caption={
+            isDraft
+              ? "Saldo anterior + haberes − depósitos"
+              : `Pagado ${formatMoney(cashPaid)}${cashPending > 0 ? ` · pendiente ${formatMoney(cashPending)}` : ""}`
+          }
           highlight
         />
       </div>
@@ -445,10 +462,20 @@ function RunView({ run, onClose }: { run: PayrollRun; onClose?: () => void }) {
                 Confirmar
               </Button>
             )}
-            {run.status === "CONFIRMED" && !depositsDone && (
+            {isConfirmed && !depositsDone && (
               <Button size="sm" onClick={() => guardDirty(() => setDateMode("deposits"))}>
                 <Landmark className="mr-2 h-4 w-4" />
                 Registrar depósitos
+              </Button>
+            )}
+            {isConfirmed && (
+              <Button
+                size="sm"
+                variant={depositsDone && cashToOrder > 0 ? "default" : "outline"}
+                onClick={() => guardDirty(() => setCashOpen(true))}
+              >
+                <Banknote className="mr-2 h-4 w-4" />
+                Pagos en efectivo
               </Button>
             )}
           </>
@@ -503,6 +530,7 @@ function RunView({ run, onClose }: { run: PayrollRun; onClose?: () => void }) {
               "Neto del recibo",
               "Retención alimentaria",
               "Efectivo sugerido",
+              ...(isDraft ? [] : ["Efectivo por Tesorería"]),
               "",
             ]}
           >
@@ -594,6 +622,11 @@ function RunView({ run, onClose }: { run: PayrollRun; onClose?: () => void }) {
                 >
                   {formatMoney(cash)}
                 </DataCell>
+                {!isDraft && (
+                  <DataCell className="min-w-44">
+                    <CashOrdersCell line={line} />
+                  </DataCell>
+                )}
                 <DataCell className="w-10 text-right">
                   {isDraft && (
                     <Button
@@ -626,6 +659,16 @@ function RunView({ run, onClose }: { run: PayrollRun; onClose?: () => void }) {
               <DataCell className="whitespace-nowrap text-right tabular-nums">
                 {formatMoney(totals.cash)}
               </DataCell>
+              {!isDraft && (
+                <DataCell className="whitespace-nowrap text-xs font-normal">
+                  Pagado {formatMoney(cashPaid)}
+                  {cashPending > 0 && (
+                    <span className="block text-amber-700">
+                      Pendiente {formatMoney(cashPending)}
+                    </span>
+                  )}
+                </DataCell>
+              )}
               <DataCell>{null}</DataCell>
             </tr>
           </DataTable>
@@ -672,6 +715,9 @@ function RunView({ run, onClose }: { run: PayrollRun; onClose?: () => void }) {
         onOpenChange={(open) => !open && setDateMode(null)}
       />
       <ReversePayrollDialog run={run} open={reverseOpen} onOpenChange={setReverseOpen} />
+      {isConfirmed && (
+        <CashOrdersDialog run={run} open={cashOpen} onOpenChange={setCashOpen} />
+      )}
       <AddEmployeeDialog run={run} open={addOpen} onOpenChange={setAddOpen} />
       <DeleteConfirmationDialog
         open={lineToRemove != null}
@@ -695,6 +741,54 @@ function RunView({ run, onClose }: { run: PayrollRun; onClose?: () => void }) {
         isLoading={removeRun.isPending}
       />
     </>
+  );
+}
+
+const orderTone = {
+  PENDING: "warning",
+  PAID: "success",
+  REVERSED: "danger",
+  CANCELLED: "neutral",
+  DRAFT: "neutral",
+} as const;
+
+const orderLabel = {
+  PENDING: "Pendiente",
+  PAID: "Pagado",
+  REVERSED: "Devuelto",
+  CANCELLED: "Anulada",
+  DRAFT: "Borrador",
+} as const;
+
+/** Órdenes de efectivo de la fila; se pagan o anulan en Tesorería. */
+function CashOrdersCell({ line }: { line: PayrollRunLine }) {
+  if (line.cashOrders.length === 0) {
+    return Number(line.cashRemaining) > 0 ? (
+      <span className="text-xs text-muted-foreground">Sin orden</span>
+    ) : (
+      <span className="text-xs text-muted-foreground">—</span>
+    );
+  }
+  return (
+    <ul className="space-y-1">
+      {line.cashOrders.map((order) => (
+        <li key={order.id} className="flex items-center gap-1.5 whitespace-nowrap text-xs">
+          <StatusBadge tone={orderTone[order.status]}>{orderLabel[order.status]}</StatusBadge>
+          <span className="tabular-nums">{formatMoney(order.amount)}</span>
+          {order.status === "PAID" && order.paymentDate && (
+            <span className="text-muted-foreground">{formatDate(order.paymentDate)}</span>
+          )}
+        </li>
+      ))}
+      {Number(line.cashRemaining) > 0 && line.cashOrders.some((o) => o.status === "PAID") && (
+        <li
+          className="text-xs text-muted-foreground"
+          title="Diferencia con el sugerido: queda como saldo en la cuenta corriente y pasa al mes siguiente"
+        >
+          Resto en cuenta {formatMoney(line.cashRemaining)}
+        </li>
+      )}
+    </ul>
   );
 }
 

@@ -7,6 +7,7 @@ export type PayrollLineUpdateDto = components["schemas"]["PayrollLineUpdateDto"]
 export type PayrollDateDto = components["schemas"]["PayrollDateDto"];
 export type ReversePayrollRunDto = components["schemas"]["ReversePayrollRunDto"];
 export type UpdatePaymentInfoDto = components["schemas"]["UpdatePaymentInfoDto"];
+export type CreateCashOrdersDto = components["schemas"]["CreateCashOrdersDto"];
 
 export type PayrollRunStatus = "DRAFT" | "CONFIRMED" | "REVERSED";
 
@@ -23,6 +24,25 @@ export interface PayrollTotals {
   netDeposit: string;
   judicialDeposit: string;
   suggestedCash: string;
+}
+
+/** Totales de la liquidación abierta: suma lo pagado y lo pendiente en efectivo */
+export interface PayrollRunTotals extends PayrollTotals {
+  cashPaid: string;
+  cashPending: string;
+}
+
+export type PayrollCashOrderStatus = "DRAFT" | "PENDING" | "PAID" | "REVERSED" | "CANCELLED";
+
+/** Orden de pago de Tesorería generada para el efectivo de la fila */
+export interface PayrollCashOrder {
+  id: number;
+  number: string;
+  status: PayrollCashOrderStatus;
+  amount: string;
+  issueDate: string;
+  paymentDate: string | null;
+  cashBox: { id: number; name: string } | null;
 }
 
 export interface PayrollRunLine {
@@ -45,6 +65,13 @@ export interface PayrollRunLine {
   netDeposit: string;
   judicialDeposit: string;
   suggestedCash: string;
+  /** Efectivo pagado por Tesorería (órdenes pagadas) */
+  cashPaid: string;
+  /** Efectivo en órdenes pendientes de pago */
+  cashPending: string;
+  /** Sugerido − pagado − pendiente; mínimo 0 */
+  cashRemaining: string;
+  cashOrders: PayrollCashOrder[];
 }
 
 export interface PayrollRunSummary {
@@ -70,9 +97,10 @@ export interface PayrollRunSummary {
   totals: PayrollTotals;
 }
 
-export interface PayrollRun extends Omit<PayrollRunSummary, "employeeCount"> {
+export interface PayrollRun extends Omit<PayrollRunSummary, "employeeCount" | "totals"> {
   periodLabel: string;
   lines: PayrollRunLine[];
+  totals: PayrollRunTotals;
 }
 
 export const payrollStatusLabels: Record<PayrollRunStatus, string> = {

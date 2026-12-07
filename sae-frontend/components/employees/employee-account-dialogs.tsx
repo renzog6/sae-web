@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,9 @@ import { FormDialogShell } from "@/components/treasury/cash-box-dialogs";
 import { Field, SelectField, formatMoney } from "@/components/treasury/treasury-ui";
 import { EmployeeAccountService } from "@/lib/api/employees/employee-account.service";
 import { useEmployeeAccountAction } from "@/lib/hooks/useEmployeeAccount";
+import { TreasuryService } from "@/lib/api/treasury/treasury.service";
+import { useTreasuryAction, useTreasuryCashBoxes } from "@/lib/hooks/useTreasury";
+import { formatMoneyInput, isValidMoney, normalizeMoney } from "@/lib/money-input";
 import {
   accountCategoryLabels,
   accountCategorySide,
@@ -297,6 +300,13 @@ export function AccountEntryDialog({
             )}
           </SelectField>
         )}
+        {needsMethod && paymentMethod === "EFECTIVO" && (
+          <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            El efectivo que sale de una caja se paga con una orden de Tesorería
+            («Adelanto en efectivo» o «Pagos en efectivo» en Sueldos), que debita la
+            cuenta sola. Cargalo acá sólo si se pagó por fuera de las cajas.
+          </p>
+        )}
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
@@ -558,6 +568,123 @@ export function PaymentInfoDialog({
           </Button>
           <Button type="submit" disabled={cbuInvalid || aliasInvalid || action.isPending}>
             {action.isPending ? "Guardando…" : "Guardar"}
+          </Button>
+        </DialogFooter>
+      </form>
+    </FormDialogShell>
+  );
+}
+
+// ── Adelanto en efectivo por Tesorería ───────────────────────────────────
+
+/**
+ * Emite una orden de pago «Adelanto de sueldo» en Tesorería. La cuenta del
+ * empleado se debita cuando el cajero la paga, no al emitirla.
+ */
+export function CashAdvanceDialog({
+  employeeId,
+  employeeName,
+  companyId,
+  open,
+  onOpenChange,
+}: {
+  employeeId: number;
+  employeeName: string;
+  companyId: number | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const boxes = useTreasuryCashBoxes();
+  const openBoxes = useMemo(
+    () => (boxes.data ?? []).filter((b) => b.status === "OPEN" && b.companyId === companyId),
+    [boxes.data, companyId],
+  );
+  const [boxId, setBoxId] = useState<number>();
+  const [amount, setAmount] = useState("");
+  const [concept, setConcept] = useState("Adelanto de sueldo");
+  const box = openBoxes.find((b) => b.id === boxId) ?? openBoxes[0];
+  const valid = isValidMoney(amount) && Number(normalizeMoney(amount)) > 0;
+
+  const action = useTreasuryAction(
+    () =>
+      TreasuryService.createPaymentOrder({
+        cashBoxId: box!.id,
+        companyId: box!.companyId,
+        payeeEmployeeId: employeeId,
+        amount: normalizeMoney(amount),
+        purpose: "SALARY_ADVANCE",
+        concept: concept.trim() || "Adelanto de sueldo",
+      }),
+    "Orden de adelanto creada: se paga desde Tesorería",
+    () => {
+      setAmount("");
+      setConcept("Adelanto de sueldo");
+      onOpenChange(false);
+    },
+  );
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (box && valid && !action.isPending) action.mutate(undefined);
+  }
+
+  return (
+    <FormDialogShell
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Adelanto en efectivo"
+      description={`Se emite una orden de pago «Adelanto de sueldo» para ${employeeName}. Cuando el cajero la paga en Tesorería se debita en esta cuenta.`}
+    >
+      <form className="space-y-4" onSubmit={submit}>
+        {boxes.isLoading ? (
+          <p className="text-sm text-muted-foreground">Cargando cajas…</p>
+        ) : openBoxes.length === 0 ? (
+          <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            La empresa del empleado no tiene una caja abierta.
+          </p>
+        ) : (
+          <SelectField
+            id="advance-box"
+            label="Caja"
+            value={box?.id ?? ""}
+            onChange={(e) => setBoxId(Number(e.target.value))}
+            required
+          >
+            {openBoxes.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name} · saldo {formatMoney(b.currentBalance)}
+              </option>
+            ))}
+          </SelectField>
+        )}
+        <Field label="Importe" htmlFor="advance-amount">
+          <Input
+            id="advance-amount"
+            inputMode="decimal"
+            placeholder="0,00"
+            required
+            value={amount}
+            aria-invalid={amount !== "" && !valid}
+            onChange={(e) => setAmount(e.target.value)}
+            onBlur={(e) => {
+              if (isValidMoney(e.target.value)) setAmount(formatMoneyInput(e.target.value));
+            }}
+          />
+        </Field>
+        <Field label="Concepto" htmlFor="advance-concept">
+          <Input
+            id="advance-concept"
+            maxLength={191}
+            value={concept}
+            onChange={(e) => setConcept(e.target.value)}
+          />
+        </Field>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            Cancelar
+          </Button>
+          <Button type="submit" disabled={!box || !valid || action.isPending}>
+            {action.isPending ? "Creando…" : "Crear orden"}
           </Button>
         </DialogFooter>
       </form>

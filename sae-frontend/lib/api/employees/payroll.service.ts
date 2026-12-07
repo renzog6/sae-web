@@ -1,6 +1,7 @@
 // filepath: sae-frontend/lib/api/employees/payroll.service.ts
 import { ApiClient } from "@/lib/api/apiClient";
 import type {
+  CreateCashOrdersDto,
   CreatePayrollRunDto,
   PayrollDateDto,
   PayrollRun,
@@ -64,6 +65,15 @@ export const PayrollService = {
   },
   async registerDeposits(id: number, dto: PayrollDateDto) {
     return (await ApiClient.post<ApiResponse<PayrollRun>>(`${base}/${id}/deposits`, dto)).data;
+  },
+  /** Genera en Tesorería una orden «Sueldo» pendiente por fila */
+  async createCashOrders(id: number, dto: CreateCashOrdersDto) {
+    return (
+      await ApiClient.post<ApiResponse<PayrollRun> & { created: number }>(
+        `${base}/${id}/cash-orders`,
+        dto,
+      )
+    );
   },
   async reverse(id: number, dto: ReversePayrollRunDto) {
     return (await ApiClient.post<ApiResponse<PayrollRun>>(`${base}/${id}/reverse`, dto)).data;

@@ -81,6 +81,8 @@ export function usePayrollAction<TInput>(
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["payroll", "list"] }),
         queryClient.invalidateQueries({ queryKey: ["employee-account"] }),
+        queryClient.invalidateQueries({ queryKey: ["treasury"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
       ]);
       toast.success(successMessage);
       onSuccess?.();

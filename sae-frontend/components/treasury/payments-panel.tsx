@@ -71,6 +71,9 @@ export function PaymentsPanel() {
   const [creating, setCreating] = useState(false);
   const [paying, setPaying] = useState<PaymentOrder | null>(null);
   const [reversing, setReversing] = useState<PaymentOrder | null>(null);
+  const [cancelling, setCancelling] = useState<PaymentOrder | null>(null);
+  const [purposeFilter, setPurposeFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const [purpose, setPurpose] =
     useState<CreatePaymentOrderDto["purpose"]>("EXPENSE");
   const [payeeType, setPayeeType] = useState<"COMPANY" | "EMPLOYEE">(
@@ -78,15 +81,28 @@ export function PaymentsPanel() {
   );
   const selectedBox =
     openBoxes.find((box) => box.id === selectedBoxId) ?? openBoxes[0];
+  // Un sueldo se puede pagar a un empleado dado de baja (liquidación final).
   const visibleEmployees = useMemo(
     () =>
       employees.filter(
         (employee) =>
-          employee.status === "ACTIVE" &&
+          (employee.status === "ACTIVE" ||
+            (purpose === "SALARY" && employee.status === "TERMINATED")) &&
           (!selectedBox || employee.companyId === selectedBox.companyId),
       ),
-    [employees, selectedBox],
+    [employees, selectedBox, purpose],
   );
+  const filteredOrders = useMemo(
+    () =>
+      orders.filter(
+        (order) =>
+          (!purposeFilter || (order.purpose ?? "OTHER") === purposeFilter) &&
+          (!statusFilter || order.status === statusFilter),
+      ),
+    [orders, purposeFilter, statusFilter],
+  );
+  const isEmployeePurpose = (value: CreatePaymentOrderDto["purpose"]) =>
+    value === "EMPLOYEE_ADVANCE" || value === "SALARY" || value === "SALARY_ADVANCE";
 
   const createOrder = useTreasuryAction<CreatePaymentOrderDto, PaymentOrder>(
     TreasuryService.createPaymentOrder,
@@ -103,6 +119,13 @@ export function PaymentsPanel() {
     ({ id, reason }) =>
       TreasuryService.reversePaymentOrder(id, { reason }),
     "Pago reversado y devolución registrada",
+  );
+  const cancelOrder = useTreasuryAction<
+    { id: number; reason: string },
+    unknown
+  >(
+    ({ id, reason }) => TreasuryService.cancelPaymentOrder(id, { reason }),
+    "Orden anulada",
   );
 
   function submitOrder(event: FormEvent<HTMLFormElement>) {
@@ -182,18 +205,16 @@ export function PaymentsPanel() {
                 const nextPurpose =
                   event.target.value as CreatePaymentOrderDto["purpose"];
                 setPurpose(nextPurpose);
-                if (
-                  nextPurpose === "EMPLOYEE_ADVANCE" ||
-                  nextPurpose === "SALARY"
-                ) {
+                if (isEmployeePurpose(nextPurpose)) {
                   setPayeeType("EMPLOYEE");
                 }
               }}
               required
             >
               <option value="EXPENSE">Gasto</option>
-              <option value="EMPLOYEE_ADVANCE">Adelanto</option>
               <option value="SALARY">Sueldo</option>
+              <option value="SALARY_ADVANCE">Adelanto de sueldo</option>
+              <option value="EMPLOYEE_ADVANCE">Fondos a rendir</option>
               <option value="OTHER">Otros</option>
             </SelectField>
             <SelectField
@@ -203,9 +224,7 @@ export function PaymentsPanel() {
               onChange={(event) =>
                 setPayeeType(event.target.value as "COMPANY" | "EMPLOYEE")
               }
-              disabled={
-                purpose === "EMPLOYEE_ADVANCE" || purpose === "SALARY"
-              }
+              disabled={isEmployeePurpose(purpose)}
               required
             >
               <option value="EMPLOYEE">Empleado</option>
@@ -225,6 +244,7 @@ export function PaymentsPanel() {
                 {visibleEmployees.map((employee) => (
                   <option key={employee.id} value={employee.id}>
                     {employee.person.lastName}, {employee.person.firstName}
+                    {employee.status === "TERMINATED" ? " (baja)" : ""}
                   </option>
                 ))}
               </SelectField>
@@ -256,6 +276,12 @@ export function PaymentsPanel() {
                 required
               />
             </Field>
+            {(purpose === "SALARY" || purpose === "SALARY_ADVANCE") && (
+              <p className="rounded-md bg-sky-50 px-3 py-2 text-xs text-sky-800 sm:col-span-2">
+                Al pagarse, se debita en la cuenta corriente del empleado como{" "}
+                {purpose === "SALARY" ? "«Pago / Efectivo»" : "«Adelanto / Efectivo»"}.
+              </p>
+            )}
             {purpose === "EXPENSE" && (
               <SelectField
                 id="payment-category"
@@ -312,12 +338,49 @@ export function PaymentsPanel() {
           </Button>
         }
       >
+        {orders.length > 0 && (
+          <div className="mb-3 flex flex-wrap gap-2">
+            <select
+              aria-label="Filtrar por tipo"
+              className="h-8 rounded-md border bg-background px-2 text-sm"
+              value={purposeFilter}
+              onChange={(e) => setPurposeFilter(e.target.value)}
+            >
+              <option value="">Todos los tipos</option>
+              {Object.entries(purposeLabels).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filtrar por estado"
+              className="h-8 rounded-md border bg-background px-2 text-sm"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="">Todos los estados</option>
+              {(["PENDING", "PAID", "REVERSED", "CANCELLED"] as const).map((value) => (
+                <option key={value} value={value}>
+                  {statusLabels[value]}
+                </option>
+              ))}
+            </select>
+            {(purposeFilter || statusFilter) && (
+              <span className="self-center text-xs text-muted-foreground">
+                {filteredOrders.length} de {orders.length}
+              </span>
+            )}
+          </div>
+        )}
         {ordersError ? (
           <QueryErrorState error={ordersErrorDetail} />
         ) : isLoading ? (
           <p className="text-sm text-muted-foreground">Cargando órdenes…</p>
         ) : orders.length === 0 ? (
           <EmptyState>No hay órdenes de pago registradas.</EmptyState>
+        ) : filteredOrders.length === 0 ? (
+          <EmptyState>Ninguna orden coincide con los filtros.</EmptyState>
         ) : (
           <DataTable
             headers={[
@@ -332,7 +395,7 @@ export function PaymentsPanel() {
               "Acción",
             ]}
           >
-            {orders.map((order) => (
+            {filteredOrders.map((order) => (
               <tr key={order.id}>
                 <DataCell>
                   <span className="font-medium">{order.number}</span>
@@ -343,7 +406,12 @@ export function PaymentsPanel() {
                 <DataCell>{formatDate(order.issueDate)}</DataCell>
                 <DataCell>{order.payeeName || "—"}</DataCell>
                 <DataCell>{companyName(order.company)}</DataCell>
-                <DataCell>{purposeLabels[order.purpose ?? "OTHER"]}</DataCell>
+                <DataCell>
+                  {purposeLabels[order.purpose ?? "OTHER"]}
+                  {order.payrollLineId != null && (
+                    <p className="text-xs text-muted-foreground">Liquidación</p>
+                  )}
+                </DataCell>
                 <DataCell className="text-right font-medium tabular-nums">
                   {formatMoney(order.amount)}
                 </DataCell>
@@ -376,15 +444,26 @@ export function PaymentsPanel() {
                 </DataCell>
                 <DataCell>
                   {order.status === "PENDING" && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => setPaying(order)}
-                      disabled={payOrder.isPending}
-                    >
-                      <CheckCircle2 className="mr-1 size-4" />
-                      Pagar
-                    </Button>
+                    <div className="flex flex-wrap gap-1">
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => setPaying(order)}
+                        disabled={payOrder.isPending}
+                      >
+                        <CheckCircle2 className="mr-1 size-4" />
+                        Pagar
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setCancelling(order)}
+                        disabled={cancelOrder.isPending}
+                      >
+                        Anular
+                      </Button>
+                    </div>
                   )}
                   {order.status === "PAID" && (
                     <div className="space-y-1">
@@ -401,6 +480,11 @@ export function PaymentsPanel() {
                         Registrar devolución
                       </Button>
                     </div>
+                  )}
+                  {order.status === "CANCELLED" && (
+                    <p className="max-w-48 text-xs text-muted-foreground">
+                      Anulada {formatDate(order.reversedAt)}: {order.reversalReason}
+                    </p>
                   )}
                   {order.status === "REVERSED" && (
                     <p className="max-w-48 text-xs text-muted-foreground">
@@ -433,6 +517,25 @@ export function PaymentsPanel() {
         onConfirm={() =>
           paying &&
           payOrder.mutate(paying.id, { onSuccess: () => setPaying(null) })
+        }
+      />
+      <ReverseDialog
+        open={cancelling !== null}
+        onOpenChange={(open) => !open && setCancelling(null)}
+        title="Anular orden de pago"
+        confirmLabel="Anular orden"
+        description={
+          cancelling
+            ? `La orden ${cancelling.number} por ${formatMoney(cancelling.amount)} queda anulada. No se movió dinero, así que no afecta la caja.`
+            : ""
+        }
+        pending={cancelOrder.isPending}
+        onConfirm={(reason) =>
+          cancelling &&
+          cancelOrder.mutate(
+            { id: cancelling.id, reason },
+            { onSuccess: () => setCancelling(null) },
+          )
         }
       />
       <ReverseDialog

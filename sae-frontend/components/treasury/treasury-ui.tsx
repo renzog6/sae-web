@@ -254,8 +254,9 @@ export function companyName(company?: {
 
 export const purposeLabels: Record<string, string> = {
   EXPENSE: "Gasto",
-  EMPLOYEE_ADVANCE: "Adelanto",
+  EMPLOYEE_ADVANCE: "Fondos a rendir",
   SALARY: "Sueldo",
+  SALARY_ADVANCE: "Adelanto de sueldo",
   OTHER: "Otros",
 };
 
@@ -275,7 +276,7 @@ export const statusLabels: Record<string, string> = {
   PENDING: "Pendiente",
   PAID: "Pagada",
   REVERSED: "Reversada",
-  CANCELLED: "Cancelada",
+  CANCELLED: "Anulada",
   SUBMITTED: "Presentada",
   APPROVED: "Aprobada",
   REJECTED: "Rechazada",

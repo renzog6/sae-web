@@ -75,9 +75,14 @@ export function useTreasuryAction<TInput, TOutput>(
   return useMutation({
     mutationFn,
     onSuccess: async (data) => {
-      await queryClient.invalidateQueries({
-        queryKey: treasuryQueryKeys.all,
-      });
+      // Sueldos y adelantos de sueldo también mueven la cuenta del empleado
+      // y el efectivo de la liquidación.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: treasuryQueryKeys.all }),
+        queryClient.invalidateQueries({ queryKey: ["payroll"] }),
+        queryClient.invalidateQueries({ queryKey: ["employee-account"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+      ]);
       toast.success(successMessage);
       onSuccess?.(data);
     },

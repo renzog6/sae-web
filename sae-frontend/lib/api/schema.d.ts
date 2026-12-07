@@ -2084,6 +2084,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/payroll/runs/{id}/cash-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generar las órdenes de pago en efectivo en Tesorería
+         * @description Una orden «Sueldo» pendiente por fila. Al pagarla en Tesorería se debita «Pago / Efectivo» en la cuenta del empleado.
+         */
+        post: operations["PayrollController_createCashOrders"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/payroll/runs/{id}/reverse": {
         parameters: {
             query?: never;
@@ -2338,7 +2358,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List payment orders */
+        /** List payment orders, filtered by purpose, status, employee or payroll run */
         get: operations["TreasuryController_findPaymentOrders"];
         put?: never;
         /** Create a payment order for a company or employee */
@@ -2360,6 +2380,23 @@ export interface paths {
         put?: never;
         /** Pay a pending order from its assigned cash box */
         post: operations["TreasuryController_payPaymentOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/treasury/payment-orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a pending payment order with a reason */
+        post: operations["TreasuryController_cancelPaymentOrder"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5468,6 +5505,20 @@ export interface components {
              * @example 2026-12-05
              */
             date: string;
+        };
+        CashOrderLineDto: {
+            /** @description Id de la fila de la liquidación */
+            lineId: number;
+            /**
+             * @description Efectivo a pagar; por defecto el sugerido, se puede redondear
+             * @example 530000.00
+             */
+            amount: string;
+        };
+        CreateCashOrdersDto: {
+            /** @description Caja abierta de la empresa desde la que se paga */
+            cashBoxId: number;
+            lines: components["schemas"]["CashOrderLineDto"][];
         };
         ReversePayrollRunDto: {
             reason: string;
@@ -11064,6 +11115,29 @@ export interface operations {
             };
         };
     };
+    PayrollController_createCashOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCashOrdersDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     PayrollController_reverse: {
         parameters: {
             query?: never;
@@ -11456,6 +11530,29 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TreasuryController_cancelPaymentOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseCashMovementDto"];
+            };
+        };
         responses: {
             201: {
                 headers: {

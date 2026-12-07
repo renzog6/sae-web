@@ -11,6 +11,7 @@ export type CashPaymentPurpose =
   | "EXPENSE"
   | "EMPLOYEE_ADVANCE"
   | "SALARY"
+  | "SALARY_ADVANCE"
   | "OTHER";
 export type PaymentOrderStatus =
   | "DRAFT"
@@ -143,6 +144,8 @@ export interface PaymentOrder {
   paymentDate?: string | null;
   reversedAt?: string | null;
   reversalReason?: string | null;
+  /** Fila de la liquidación de sueldos que generó la orden */
+  payrollLineId?: number | null;
   company: TreasuryCompany;
   cashBox?: Pick<CashBox, "id" | "name"> | null;
   payeeCompany?: TreasuryCompany | null;

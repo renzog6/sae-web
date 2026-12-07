@@ -10,36 +10,11 @@ import { Field, SelectField, formatMoney } from "@/components/treasury/treasury-
 import { todayAr } from "@/components/employees/employee-account-dialogs";
 import { PayrollService } from "@/lib/api/employees/payroll.service";
 import { usePayrollAction, usePayrollEmployees } from "@/lib/hooks/usePayroll";
+import { useTreasuryCashBoxes } from "@/lib/hooks/useTreasury";
 import type { PayrollRun } from "@/lib/types/domain/payroll";
+import { formatMoneyInput, isValidMoney, normalizeMoney } from "@/lib/money-input";
 
-/**
- * Acepta "1594149.48", "1.594.149,48", "1594149,48" o "2.600.000" y devuelve
- * "1594149.48". Sin coma, los puntos seguidos de tres dígitos son de miles.
- */
-export function normalizeMoney(value: string): string {
-  const trimmed = value.replace(/\s|\$/g, "");
-  if (trimmed.includes(",")) return trimmed.replace(/\./g, "").replace(",", ".");
-  if (/^\d{1,3}(\.\d{3})+$/.test(trimmed)) return trimmed.replace(/\./g, "");
-  return trimmed;
-}
-
-const MONEY = /^\d{1,13}(?:\.\d{1,2})?$/;
-
-export function isValidMoney(value: string) {
-  return MONEY.test(normalizeMoney(value));
-}
-
-/**
- * Muestra un importe con punto de miles y coma decimal: "2600000" → "2.600.000,00".
- * Si el texto no es un importe válido lo devuelve como está.
- */
-export function formatMoneyInput(value: string): string {
-  const normalized = normalizeMoney(value);
-  if (!MONEY.test(normalized)) return value;
-  const [int, dec = ""] = normalized.split(".");
-  const grouped = int.replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-  return `${grouped},${dec.padEnd(2, "0")}`;
-}
+export { formatMoneyInput, isValidMoney, normalizeMoney };
 
 // ── Fecha para confirmar o registrar depósitos ───────────────────────────
 
@@ -191,7 +166,7 @@ export function ReversePayrollDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={`Anular liquidación ${run.periodLabel}`}
-      description="Se reversan los haberes y los depósitos que generó, con fecha de hoy. La liquidación queda en el historial como anulada y se puede volver a liquidar el mes."
+      description="Se reversan los haberes y los depósitos que generó, con fecha de hoy, y se anulan las órdenes de efectivo pendientes. Si ya se pagó efectivo, primero registrá la devolución en Tesorería. La liquidación queda como anulada y se puede volver a liquidar el mes."
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label="Motivo" htmlFor="payroll-reverse-reason">
@@ -213,6 +188,192 @@ export function ReversePayrollDialog({
             disabled={!reason.trim() || action.isPending}
           >
             {action.isPending ? "Anulando…" : "Anular liquidación"}
+          </Button>
+        </DialogFooter>
+      </form>
+    </FormDialogShell>
+  );
+}
+
+// ── Pagos en efectivo por Tesorería ──────────────────────────────────────
+
+/**
+ * Genera una orden «Sueldo» pendiente en Tesorería por empleado. El importe
+ * arranca en el efectivo que falta (sugerido − ya ordenado) y se puede
+ * redondear; la diferencia queda como saldo en la cuenta corriente.
+ */
+export function CashOrdersDialog({
+  run,
+  open,
+  onOpenChange,
+}: {
+  run: PayrollRun;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const boxes = useTreasuryCashBoxes();
+  const openBoxes = useMemo(
+    () =>
+      (boxes.data ?? []).filter((b) => b.status === "OPEN" && b.companyId === run.companyId),
+    [boxes.data, run.companyId],
+  );
+  const [boxId, setBoxId] = useState<number>();
+  const box = openBoxes.find((b) => b.id === boxId) ?? openBoxes[0];
+
+  // Filas que pueden recibir una orden: sin otra pendiente.
+  const candidates = useMemo(
+    () => run.lines.filter((l) => !l.cashOrders.some((o) => o.status === "PENDING")),
+    [run.lines],
+  );
+  const [amounts, setAmounts] = useState<Record<number, string>>({});
+  const [selected, setSelected] = useState<Record<number, boolean>>({});
+  const amountOf = (lineId: number, fallback: string) =>
+    amounts[lineId] ?? (Number(fallback) > 0 ? formatMoneyInput(fallback) : "");
+  // Por defecto, sólo las filas sin efectivo pagado: si ya se pagó un importe
+  // redondeado, el resto queda como saldo de la cuenta.
+  const paidLines = useMemo(
+    () => new Set(run.lines.filter((l) => Number(l.cashPaid) > 0).map((l) => l.id)),
+    [run.lines],
+  );
+  const isSelected = (lineId: number, fallback: string) =>
+    selected[lineId] ?? (Number(fallback) > 0 && !paidLines.has(lineId));
+
+  const chosen = candidates
+    .filter((l) => isSelected(l.id, l.cashRemaining))
+    .map((l) => ({ line: l, amount: amountOf(l.id, l.cashRemaining) }));
+  const invalid = chosen.some((c) => !isValidMoney(c.amount) || !(Number(normalizeMoney(c.amount)) > 0));
+  const total = chosen.reduce(
+    (t, c) => t + (isValidMoney(c.amount) ? Number(normalizeMoney(c.amount)) : 0),
+    0,
+  );
+  const balance = box ? Number(box.currentBalance) : 0;
+
+  const action = usePayrollAction(
+    () =>
+      PayrollService.createCashOrders(run.id, {
+        cashBoxId: box!.id,
+        lines: chosen.map((c) => ({ lineId: c.line.id, amount: normalizeMoney(c.amount) })),
+      }).then((r) => r.data),
+    `${chosen.length === 1 ? "Orden de pago creada" : `${chosen.length} órdenes de pago creadas`} en Tesorería`,
+    () => {
+      setAmounts({});
+      setSelected({});
+      onOpenChange(false);
+    },
+  );
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (box && chosen.length > 0 && !invalid && !action.isPending) action.mutate(undefined);
+  }
+
+  return (
+    <FormDialogShell
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`Pagos en efectivo · ${run.periodLabel}`}
+      description="Se crea una orden de pago «Sueldo» pendiente por empleado. El cajero la paga desde Tesorería y recién ahí se debita «Pago / Efectivo» en la cuenta corriente."
+      className="sm:max-w-3xl"
+    >
+      <form className="space-y-4" onSubmit={submit}>
+        {boxes.isLoading ? (
+          <p className="text-sm text-muted-foreground">Cargando cajas…</p>
+        ) : openBoxes.length === 0 ? (
+          <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            La empresa no tiene una caja abierta. Abrí una en Tesorería para generar los pagos.
+          </p>
+        ) : (
+          <SelectField
+            id="payroll-cash-box"
+            label="Caja"
+            value={box?.id ?? ""}
+            onChange={(e) => setBoxId(Number(e.target.value))}
+            required
+          >
+            {openBoxes.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name} · saldo {formatMoney(b.currentBalance)}
+              </option>
+            ))}
+          </SelectField>
+        )}
+
+        {candidates.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Todos los empleados tienen una orden de efectivo pendiente de pago.
+          </p>
+        ) : (
+          <div className="max-h-[50vh] overflow-auto rounded-md border">
+            <table className="w-full text-sm">
+              <thead className="sticky top-0 bg-muted/80 text-xs text-muted-foreground">
+                <tr>
+                  <th className="w-8 px-3 py-2" />
+                  <th className="px-3 py-2 text-left font-medium">Empleado</th>
+                  <th className="px-3 py-2 text-right font-medium">Sugerido</th>
+                  <th className="px-3 py-2 text-right font-medium">Ya pagado</th>
+                  <th className="px-3 py-2 text-right font-medium">A pagar</th>
+                </tr>
+              </thead>
+              <tbody>
+                {candidates.map((line) => {
+                  const checked = isSelected(line.id, line.cashRemaining);
+                  return (
+                    <tr key={line.id} className="border-t">
+                      <td className="px-3 py-1.5">
+                        <input
+                          type="checkbox"
+                          aria-label={`Pagar a ${line.employeeName}`}
+                          className="h-4 w-4 accent-primary"
+                          checked={checked}
+                          onChange={(e) =>
+                            setSelected((p) => ({ ...p, [line.id]: e.target.checked }))
+                          }
+                        />
+                      </td>
+                      <td className="px-3 py-1.5">{line.employeeName}</td>
+                      <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums">
+                        {formatMoney(line.suggestedCash)}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums text-muted-foreground">
+                        {Number(line.cashPaid) > 0 ? formatMoney(line.cashPaid) : "—"}
+                      </td>
+                      <td className="px-3 py-1.5 text-right">
+                        <MoneyCellInput
+                          label={`Efectivo a pagar a ${line.employeeName}`}
+                          value={amountOf(line.id, line.cashRemaining)}
+                          disabled={!checked}
+                          onChange={(v) => setAmounts((p) => ({ ...p, [line.id]: v }))}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span className="text-muted-foreground">
+            {chosen.length} {chosen.length === 1 ? "orden" : "órdenes"} · total{" "}
+            <strong className="text-foreground">{formatMoney(total)}</strong>
+          </span>
+          {box && total > balance && (
+            <span className="text-amber-700">
+              La caja tiene {formatMoney(balance)}: alcanza para emitir, no para pagar todo.
+            </span>
+          )}
+        </div>
+
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            Cancelar
+          </Button>
+          <Button
+            type="submit"
+            disabled={!box || chosen.length === 0 || invalid || action.isPending}
+          >
+            {action.isPending ? "Generando…" : "Generar órdenes"}
           </Button>
         </DialogFooter>
       </form>

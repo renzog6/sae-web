@@ -54,6 +54,8 @@ export interface EmployeeAccountEntry {
   createdBy?: UserRef;
   /** Si lo generó una liquidación de sueldos */
   payrollLine?: { runId: number } | null;
+  /** Si es un pago en efectivo de Tesorería (sueldo o adelanto) */
+  paymentOrder?: { id: number; number: string; status: string } | null;
   /** Saldo después del movimiento */
   balance: string;
   reversed: boolean;

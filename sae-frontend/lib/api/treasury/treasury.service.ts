@@ -43,7 +43,7 @@ export interface CreatePaymentOrderDto {
   payeeCompanyId?: number;
   payeeEmployeeId?: number;
   amount: string;
-  purpose: "EXPENSE" | "EMPLOYEE_ADVANCE" | "SALARY" | "OTHER";
+  purpose: "EXPENSE" | "EMPLOYEE_ADVANCE" | "SALARY" | "SALARY_ADVANCE" | "OTHER";
   expenseCategoryCode?: string;
   concept: string;
 }
@@ -214,6 +214,13 @@ export const TreasuryService = {
     return ApiClient.post<ApiResponse<unknown>>(
       `/treasury/payment-orders/${id}/pay`,
       {},
+    );
+  },
+  /** Anula una orden pendiente (no movió dinero) */
+  async cancelPaymentOrder(id: number, dto: ReverseDto) {
+    return ApiClient.post<ApiResponse<unknown>>(
+      `/treasury/payment-orders/${id}/cancel`,
+      dto,
     );
   },
   async reversePaymentOrder(id: number, dto: ReverseDto) {

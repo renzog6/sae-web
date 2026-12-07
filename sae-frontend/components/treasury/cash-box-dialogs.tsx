@@ -728,6 +728,7 @@ export function ReverseDialog({
   description,
   pending,
   onConfirm,
+  confirmLabel = "Reversar",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -735,6 +736,7 @@ export function ReverseDialog({
   description: string;
   pending?: boolean;
   onConfirm: (reason: string) => void;
+  confirmLabel?: string;
 }) {
   const [reason, setReason] = useState("");
   useEffect(() => {
@@ -771,7 +773,7 @@ export function ReverseDialog({
           </Button>
           <Button type="submit" variant="destructive" disabled={pending || !reason.trim()}>
             {pending && <Loader2 className="mr-2 size-4 animate-spin" />}
-            Reversar
+            {confirmLabel}
           </Button>
         </DialogFooter>
       </form>

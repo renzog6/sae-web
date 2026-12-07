@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
-import { FileDown, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
+import { Banknote, FileDown, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,6 +23,7 @@ import {
 } from "@/components/treasury/treasury-ui";
 import {
   AccountEntryDialog,
+  CashAdvanceDialog,
   PaymentInfoDialog,
   ReverseEntryDialog,
   SalaryDialog,
@@ -115,6 +116,7 @@ export default function EmployeeAccountPage() {
   const [entryOpen, setEntryOpen] = useState(false);
   const [salaryOpen, setSalaryOpen] = useState(false);
   const [bankOpen, setBankOpen] = useState(false);
+  const [advanceOpen, setAdvanceOpen] = useState(false);
   const [toReverse, setToReverse] = useState<EmployeeAccountEntry | null>(null);
   const [salaryToDelete, setSalaryToDelete] = useState<EmployeeSalary | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -232,6 +234,10 @@ export default function EmployeeAccountPage() {
               <FileDown className="mr-1.5 h-4 w-4" />
               {exporting ? "Exportando…" : "Exportar Excel"}
             </Button>
+            <Button variant="outline" disabled={!data} onClick={() => setAdvanceOpen(true)}>
+              <Banknote className="mr-1.5 h-4 w-4" />
+              Adelanto en efectivo
+            </Button>
             <Button onClick={() => setEntryOpen(true)}>
               <Plus className="mr-1.5 h-4 w-4" />
               Nuevo movimiento
@@ -348,6 +354,13 @@ export default function EmployeeAccountPage() {
                     <StatusBadge tone="danger">Reversado</StatusBadge>
                   ) : entry.reversalOfId != null ? (
                     <StatusBadge tone="neutral">Reversa</StatusBadge>
+                  ) : entry.paymentOrder ? (
+                    <Link
+                      href="/treasury"
+                      title={`Orden ${entry.paymentOrder.number}: se corrige registrando la devolución en Tesorería`}
+                    >
+                      <StatusBadge tone="info">Tesorería</StatusBadge>
+                    </Link>
                   ) : entry.payrollLine ? (
                     <Link
                       href="/payroll"
@@ -450,6 +463,15 @@ export default function EmployeeAccountPage() {
         open={salaryOpen}
         onOpenChange={setSalaryOpen}
       />
+      {data && (
+        <CashAdvanceDialog
+          employeeId={employeeId}
+          employeeName={data.employee.name}
+          companyId={data.employee.companyId}
+          open={advanceOpen}
+          onOpenChange={setAdvanceOpen}
+        />
+      )}
       {data && (
         <PaymentInfoDialog
           employeeId={employeeId}

@@ -48,6 +48,11 @@ export function Header({ onMenuClick }: HeaderProps) {
     treasury: "Tesorería",
     account: "Cuenta corriente",
     payroll: "Sueldos",
+    equipments: "Equipos",
+    transactions: "Transacciones",
+    vacations: "Vacaciones",
+    new: "Nuevo",
+    edit: "Editar",
   };
 
   const segments = (pathname || "/")
