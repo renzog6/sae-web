@@ -255,6 +255,41 @@ Notas de implementación:
   borraron.
 - Pendiente para la fase C: pagar el efectivo por Tesorería.
 
+### V1.7.3 Progreso de la fase C (07/12/2026)
+
+- [x] T1: nueva finalidad `SALARY_ADVANCE` («Adelanto de sueldo»);
+  `EMPLOYEE_ADVANCE` pasa a mostrarse como «Fondos a rendir».
+- [x] T2: pagar una orden `SALARY` o `SALARY_ADVANCE` debita la cuenta del
+  empleado («Pago / Efectivo» o «Adelanto / Efectivo») en la misma transacción;
+  registrar la devolución en Tesorería reversa ese débito. El movimiento guarda
+  `paymentOrderId` y no se reversa desde la cuenta corriente.
+- [x] T3: se puede emitir una orden `SALARY` a un empleado dado de baja
+  (liquidación final). Los adelantos siguen pidiendo empleado activo.
+- [x] T4: `GET /treasury/payment-orders` filtra por finalidad, estado, empleado y
+  liquidación; la pantalla de Pagos tiene filtros por tipo y estado.
+- [x] «Pagos en efectivo» en Sueldos: una orden «Sueldo» pendiente por empleado,
+  con el importe sugerido editable (se puede redondear; el resto queda como
+  saldo). Una fila no admite otra orden mientras tenga una pendiente.
+- [x] Anular una orden pendiente (`POST /treasury/payment-orders/:id/cancel`).
+- [x] Anular la liquidación anula sus órdenes pendientes y se bloquea si hay
+  efectivo ya pagado: primero se registra la devolución en Tesorería (T6).
+- [x] «Adelanto en efectivo» en la cuenta corriente: emite la orden
+  `SALARY_ADVANCE`; se debita al pagarla.
+
+Notas de implementación:
+
+- Migración `20261207220000_add_payroll_cash_payments`:
+  `payment_orders.payroll_line_id` y `employee_account_entries.payment_order_id`
+  (único).
+- El débito lo escribe `employee-account.treasury.ts`, que Tesorería llama dentro
+  de su transacción. Orden de bloqueos: caja → orden → empleado. La liquidación
+  genera las órdenes con `TreasuryService.issuePaymentOrder` en una sola
+  transacción.
+- Se probó por API y en el navegador: redondeo, orden duplicada (409), anular
+  orden, pagar, devolver, adelanto y su devolución, anular la liquidación con
+  efectivo pagado (409) y con órdenes pendientes. Los datos de prueba se borraron.
+- Pendiente para la fase D: saldos iniciales desde la planilla y Excel de saldos.
+
 ### V1.8 Preguntas que quedan para V1
 
 | # | Pregunta | Default |

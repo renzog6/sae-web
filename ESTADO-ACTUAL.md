@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 7 de diciembre de 2026 (sueldos fase B, tablero y menú lateral)
+**Última actualización:** 7 de diciembre de 2026 (sueldos fase C: efectivo por Tesorería)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -57,8 +57,13 @@ de desarrollo `3305`.
   correcciones son reversas y un saldo positivo es lo que la empresa le debe al
   empleado. El sueldo acordado tiene historial por fecha de vigencia.
 - La liquidación mensual se hace por empresa en `/payroll` (sólo ADMIN): borrador,
-  confirmar (acredita haberes), registrar depósitos y anular (reversa todo). Sólo
-  se pide la retención alimentaria a los empleados marcados en su ficha.
+  confirmar (acredita haberes), registrar depósitos, generar pagos en efectivo y
+  anular (reversa todo). Sólo se pide la retención alimentaria a los empleados
+  marcados en su ficha.
+- El efectivo de sueldos y los adelantos de sueldo salen de una caja con una orden
+  de pago de Tesorería (`SALARY` o `SALARY_ADVANCE`). Al pagarla, Tesorería debita
+  la cuenta del empleado en la misma transacción; la devolución lo reversa. Esos
+  movimientos no se reversan desde la cuenta corriente.
 - El tablero de inicio usa datos reales de `GET /dashboard/summary`. El menú
   lateral queda fijo en escritorio, se contrae a íconos (preferencia en
   `localStorage`) y se agrupa por área en `lib/navigation.ts`.
@@ -189,6 +194,15 @@ de desarrollo `3305`.
     `20261204120000_axle_tire_sizes`.
   - Jest (unit/e2e) falla por un error ESM preexistente, ajeno a este cambio.
 
+- Sueldos fase C (07/12/2026):
+  - `tsc --noEmit`, `nest build`, `lint:check` y las pruebas de `payroll.math`
+    correctos.
+  - Migraciones `20261207210000_restore_equipment_transactions` (crea la tabla
+    que faltaba en la base de desarrollo; arreglaba el 500 de
+    `/equipments/transactions`) y `20261207220000_add_payroll_cash_payments`
+    aplicadas; `migrate diff` queda vacío.
+  - Flujo completo probado por API y en el navegador; datos de prueba borrados.
+
 ### Frontend
 
 - `npm run typecheck`: correcto.
@@ -239,9 +253,6 @@ cambios recientes de tesorería.
 2. Ejecutar y confirmar el CI posterior a la implementación de tesorería y la
    regeneración del contrato OpenAPI.
 3. Actualizar el remoto del frontend de `sae-fronted` a `sae-frontend`.
-4. La base de desarrollo no tiene la tabla `equipment_transactions` que declara
-   el esquema de Prisma (`prisma migrate diff` la propone). Revisar si falta una
-   migración.
 
 ### Prioridad media
 

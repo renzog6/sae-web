@@ -52,8 +52,10 @@ empresa: haberes, neto del recibo del estudio contable, retención alimentaria
 (sólo para los marcados) y efectivo sugerido. Al confirmarla se acreditan los
 haberes; al registrar los depósitos se debitan la caja de ahorro y la cuenta
 judicial. Tiene reporte de depósitos en PDF y Excel, y un Excel de retenciones
-alimentarias. El alcance y las fases siguientes (pago del efectivo por
-Tesorería) están en
+alimentarias. «Pagos en efectivo» genera una orden de pago de Tesorería por
+empleado; al pagarla el cajero, se debita en la cuenta corriente. Los adelantos
+de sueldo en efectivo también se emiten como órdenes de Tesorería desde la cuenta
+del empleado. El alcance y las fases siguientes están en
 [PLAN-NOMINA-CUENTAS-CORRIENTES.md](./PLAN-NOMINA-CUENTAS-CORRIENTES.md).
 
 ## Ejes y neumáticos
