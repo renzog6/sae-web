@@ -12,9 +12,6 @@ node_modules/
 /sae-data/backup-data
 /sae-data/mysql-data
 /sae-data/backend-data
-/sae-backend
-/sae-frontend
-/sae-shared-types
 
 # Archivos de entorno (contienen secretos)
 .env
