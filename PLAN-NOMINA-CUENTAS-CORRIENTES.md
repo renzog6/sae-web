@@ -290,6 +290,46 @@ Notas de implementación:
   efectivo pagado (409) y con órdenes pendientes. Los datos de prueba se borraron.
 - Pendiente para la fase D: saldos iniciales desde la planilla y Excel de saldos.
 
+### V1.7.4 Progreso de la fase D (07/12/2026)
+
+- [x] Pestaña «Saldos» en Sueldos: saldo de cada empleado de la empresa a una
+  fecha, totales a favor de los empleados y de la empresa, búsqueda, enlace a la
+  cuenta corriente y aviso de los activos sin saldo inicial.
+- [x] Excel de saldos (`GET /employee-accounts/balances/export`).
+- [x] Saldo inicial desde la planilla: se sube el `.xlsx` y se elige la fecha de
+  corte (por defecto, fin del mes anterior; responde V1-d). Por cada hoja con
+  Fecha, Debe y Haber se suma Σ(haber − debe) hasta el corte, redondeando cada
+  importe a centavos, y se busca el empleado por apellido y nombre del título
+  («Curbeti Juan Ramon - Alta: …») o por la inicial del nombre de la hoja.
+- [x] Vista previa editable antes de guardar: empleado e importe por hoja, con
+  avisos (filas sin fecha o posteriores al corte, diferencia de centavos con la
+  planilla, empleado ya con saldo inicial o con movimientos, empate de nombres).
+  La carga es todo o nada; 409 si alguno ya tiene saldo inicial vigente.
+- [x] Importar los netos del recibo desde el PDF «Resumen de Sueldos» del
+  estudio contable (adelanta el «Importar netos desde archivo» de V1.3).
+  «Importar netos (PDF)» en la liquidación (borrador o confirmada sin
+  depósitos): lee legajo, nombre, CUIL y neto de cada fila, busca al empleado
+  por CUIL y, si no, por nombre, y avisa si el período, el CUIT de la empresa
+  o los totales no coinciden. Los netos quedan como cambios sin guardar para
+  revisarlos (`POST /payroll/runs/:id/receipts-preview`, sólo lectura).
+
+Notas de implementación:
+
+- Backend: `employee-balances.controller.ts`, `employee-balances.service.ts`,
+  `employee-account.spreadsheet.ts` (lectura y coincidencia, con pruebas) y
+  `employee-balances-excel.service.ts`. Sin migraciones.
+- PDF: `payroll-receipts.parser.ts` (con pruebas) sobre el texto que extrae
+  `pdf-parse` 2.x, y `payroll-receipts.service.ts`. Con el PDF de 11/2026 se
+  leen las 9 filas: 8 por CUIL y Osper por nombre; el total da 18.683.353,21,
+  igual al del PDF.
+- Con la planilla real al 30/11/2026, las 9 hojas coinciden con su empleado; el
+  neto es 11.282.172,53 (Ojeda −533.863,24). Mancuello y Romero difieren en un
+  centavo de la planilla por el redondeo por ítem. La hoja `Saldo` suma 300.000
+  fijos y no se usa (§2.4, P3). Los datos de prueba se borraron.
+- La coincidencia por nombre no usa el CUIL porque la planilla no lo tiene. En el
+  PDF del estudio sí está, y el de Osper (20-20808173-0) no coincide con el de la
+  ficha (20-20808173-2): conviene revisarlo.
+
 ### V1.8 Preguntas que quedan para V1
 
 | # | Pregunta | Default |
@@ -297,7 +337,7 @@ Notas de implementación:
 | V1-a | ¿El efectivo se redondea siempre, por ejemplo a miles? | Sugerir el importe exacto y dejar editarlo |
 | V1-b | ¿Los adelantos del mes ya están descontados en el saldo anterior? (Así quedaría en este diseño) | Sí (aplicado en la fase B) |
 | V1-c | ¿Liquidación por empresa o una sola para todos? | Por empresa (aplicado en la fase B) |
-| V1-d | ¿Fecha de corte para el saldo inicial? | 30/11/2026 o 31/12/2026 |
+| V1-d | ¿Fecha de corte para el saldo inicial? | Se elige al importar; por defecto, fin del mes anterior (aplicado en la fase D) |
 
 ---
 

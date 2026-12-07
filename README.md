@@ -7,7 +7,7 @@ mantenimiento y tesorería.
 
 | Servicio      | Versión / imagen                         | Puerto local |
 | ------------- | ---------------------------------------- | -----------: |
-| Frontend      | Next.js 16.4.3, React 19.3.1, Node.js 24 |         3303 |
+| Frontend      | Next.js 16.5.1, React 19.3.1, Node.js 24 |         3303 |
 | Backend       | NestJS 12.3.2, Prisma 7.10.1, Node.js 24 |         3305 |
 | Base de datos | MySQL 8.4                                |         3307 |
 
@@ -55,7 +55,11 @@ judicial. Tiene reporte de depósitos en PDF y Excel, y un Excel de retenciones
 alimentarias. «Pagos en efectivo» genera una orden de pago de Tesorería por
 empleado; al pagarla el cajero, se debita en la cuenta corriente. Los adelantos
 de sueldo en efectivo también se emiten como órdenes de Tesorería desde la cuenta
-del empleado. El alcance y las fases siguientes están en
+del empleado. La pestaña «Saldos» muestra el saldo de cada empleado a una fecha,
+lo exporta a Excel y carga el saldo inicial leyendo la planilla histórica, con
+vista previa antes de guardar. «Importar netos (PDF)» lee el «Resumen de
+Sueldos» del estudio contable y completa el neto del recibo de cada empleado. El
+alcance y las fases siguientes están en
 [PLAN-NOMINA-CUENTAS-CORRIENTES.md](./PLAN-NOMINA-CUENTAS-CORRIENTES.md).
 
 ## Ejes y neumáticos

@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 7 de diciembre de 2026 (sueldos fase C: efectivo por Tesorería)
+**Última actualización:** 7 de diciembre de 2026 (sueldos fase D: saldos iniciales y Excel de saldos)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -22,7 +22,7 @@ Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
 | Componente | Versión |
 |---|---|
-| Next.js | 16.4.3, App Router y Turbopack |
+| Next.js | 16.5.1, App Router y Turbopack |
 | React | 19.3.1 |
 | TypeScript | 5.x |
 | Tailwind CSS | 4.x |
@@ -64,6 +64,12 @@ de desarrollo `3305`.
   de pago de Tesorería (`SALARY` o `SALARY_ADVANCE`). Al pagarla, Tesorería debita
   la cuenta del empleado en la misma transacción; la devolución lo reversa. Esos
   movimientos no se reversan desde la cuenta corriente.
+- La pestaña «Saldos» de `/payroll` muestra el saldo de todos los empleados de la
+  empresa a una fecha, lo exporta a Excel y carga el saldo inicial desde la
+  planilla histórica (una hoja por empleado), con vista previa y todo o nada.
+- «Importar netos (PDF)» lee el «Resumen de Sueldos» del estudio contable
+  (`pdf-parse`) y completa el neto del recibo de cada fila por CUIL o nombre;
+  el usuario revisa y guarda.
 - El tablero de inicio usa datos reales de `GET /dashboard/summary`. El menú
   lateral queda fijo en escritorio, se contrae a íconos (preferencia en
   `localStorage`) y se agrupa por área en `lib/navigation.ts`.
@@ -202,6 +208,20 @@ de desarrollo `3305`.
     `/equipments/transactions`) y `20261207220000_add_payroll_cash_payments`
     aplicadas; `migrate diff` queda vacío.
   - Flujo completo probado por API y en el navegador; datos de prueba borrados.
+
+- Sueldos fase D (07/12/2026):
+  - `tsc --noEmit`, `nest build`, `lint:check` y 4 pruebas nuevas de
+    `employee-account.spreadsheet` correctos. Sin migraciones.
+  - Probado en el navegador con `_Empleados_Detalle de Haberes.xlsx` al
+    30/11/2026: las 9 hojas coinciden con su empleado y el neto da
+    11.282.172,53. Doble carga (409), fecha futura (400), saldos a la fecha y
+    Excel probados; datos de prueba borrados.
+  - Importación de netos con `RESUMEN CHOFERES.pdf` (11/2026): 9 filas, 8 por
+    CUIL y 1 por nombre (Osper: el CUIL de la ficha difiere del PDF), total
+    18.683.353,21; 4 pruebas nuevas del parser. Borrador de prueba borrado.
+  - Frontend actualizado a Next.js 16.5.1 por aviso de seguridad
+    (`next upgrade --agent=security`), con `experimental.agentUpgrade:
+    "security"`; `typecheck`, `eslint` y `build` correctos.
 
 ### Frontend
 
