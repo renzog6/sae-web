@@ -1,14 +1,14 @@
 # SAE — guía para Claude
 
-SAE (Sistema de Administración de Empresas) es una aplicación web. El repositorio
-raíz contiene dos submódulos Git independientes:
+SAE (Sistema de Administración de Empresas) es una aplicación web. Es un monorepo: un
+solo repositorio Git con dos aplicaciones.
 
 - `sae-backend/`: API REST con NestJS 12, Prisma 7 (adaptador MariaDB) y MySQL.
 - `sae-frontend/`: Next.js 16 App Router, React 19, TanStack Query,
   shadcn/ui y Tailwind 4.
 
-Cada submódulo tiene su `AGENTS.md` con reglas propias. Leelo antes de trabajar
-en ese submódulo. La interfaz y la documentación están en español (Argentina);
+Cada aplicación tiene su `AGENTS.md` con reglas propias. Leelo antes de trabajar
+en esa carpeta. La interfaz y la documentación están en español (Argentina);
 los mensajes de commit, en inglés con Conventional Commits.
 
 ## Reglas de entorno (obligatorias)
@@ -17,9 +17,8 @@ los mensajes de commit, en inglés con Conventional Commits.
 - La base MySQL de desarrollo ya está corriendo y es de prueba. No resetearla ni
   resembrarla (`db:reset`, `prisma:seed`) sin pedido explícito.
 - No modificar archivos `.env*` ni mostrar sus valores.
-- No commitear ni pushear sin pedido. Al commitear, primero en cada submódulo y
-  después en la raíz, para actualizar los punteros de los submódulos. `.claude/`
-  no se commitea.
+- No commitear ni pushear sin pedido. Un cambio que toca backend y frontend va
+  en un solo commit. `.claude/` no se commitea.
 
 ## Servidores de desarrollo
 
@@ -101,5 +100,5 @@ los mensajes de commit, en inglés con Conventional Commits.
   Actualizarlo al cerrar una entrega.
 - `PLAN-*.md`: un plan por iniciativa, con casillas que se tildan al avanzar y
   notas de implementación por fase.
-- `README.md` de la raíz y de cada submódulo: actualizar al cambiar funciones
+- `README.md` de la raíz y de cada aplicación: actualizar al cambiar funciones
   visibles o la API.

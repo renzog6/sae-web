@@ -228,9 +228,9 @@ The project separates route rendering, reusable UI, API access, server-data hook
 ## 🚀 Installation
 
 ```bash
-# Clone the repository
-git clone <repository-url>
-cd sae-frontend
+# Clone the SAE monorepo; the frontend lives in sae-frontend/
+git clone https://github.com/renzog6/sae-web.git
+cd sae-web/sae-frontend
 
 # Install dependencies from the lockfile
 npm ci

@@ -101,6 +101,20 @@ el backend con el origen exacto del frontend, incluyendo esquema y puerto, por
 ejemplo `http://192.168.88.91:3003`. En producción usá las URLs públicas reales
 con HTTPS y reconstruí el frontend después de cambiar `NEXT_PUBLIC_API_URL`.
 
+## Repositorio
+
+Es un monorepo: backend (`sae-backend/`) y frontend (`sae-frontend/`) viven en
+este mismo repositorio Git, y un cambio que toca a los dos va en un solo commit.
+Hasta diciembre de 2026 fueron submódulos con repositorios propios
+(`renzog6/sae-backend` y `renzog6/sae-frontend`). Su historial de `main` se
+importó completo bajo cada carpeta (`git log -- sae-backend/`) y sus tags se
+conservan con prefijo (`backend/v1.2.0`, `frontend/v1.2.0`). Las ramas que no se
+importaron siguen en esos repositorios.
+
+```sh
+git clone https://github.com/renzog6/sae-web.git
+```
+
 ## Arranque local con Docker
 
 1. Copiá `.env.example` a `.env` y completá las dos contraseñas y los dos secretos

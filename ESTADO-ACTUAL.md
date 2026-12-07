@@ -47,8 +47,11 @@ de desarrollo `3305`.
 - El transporte utilizado es REST; GraphQL fue eliminado del frontend y backend.
 - El contrato OpenAPI se versiona en `sae-backend/openapi.json`.
 - Los tipos del frontend se generan en `sae-frontend/lib/api/schema.d.ts`.
-- Los subrepositorios `sae-backend` y `sae-frontend` se mantienen como gitlinks del
-  repositorio raíz.
+- Monorepo: `sae-backend` y `sae-frontend` viven en el repositorio raíz (ya no son
+  submódulos). Su historial de `main` se importó reescrito bajo cada carpeta, así
+  que los hashes viejos de backend y frontend citados en este documento
+  corresponden a los repositorios originales. Los tags llevan prefijo
+  `backend/` o `frontend/`.
 - El frontend usa `NEXT_PUBLIC_API_URL=http://localhost:3305/api` en desarrollo.
 - Las fechas se almacenan como instantes UTC y se convierten a la zona local en la
   interfaz cuando corresponde, por ejemplo `America/Argentina/Buenos_Aires`.
