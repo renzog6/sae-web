@@ -6615,6 +6615,187 @@
         ]
       }
     },
+    "/api/employee-accounts/balances": {
+      "get": {
+        "description": "Saldo al día indicado (inclusive). Los dados de baja aparecen si tienen saldo o con `includeTerminated`.",
+        "operationId": "EmployeeBalancesController_findBalances",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "query",
+            "description": "Empresa",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "date",
+            "required": false,
+            "in": "query",
+            "description": "Saldo al día (inclusive), YYYY-MM-DD. Por defecto, hoy.",
+            "schema": {
+              "example": "2026-11-30",
+              "type": "string"
+            }
+          },
+          {
+            "name": "includeTerminated",
+            "required": false,
+            "in": "query",
+            "description": "Incluir empleados dados de baja. Con `false` igual aparecen los que tienen saldo distinto de cero.",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Saldos de las cuentas corrientes de los empleados de una empresa",
+        "tags": [
+          "employee-accounts"
+        ]
+      }
+    },
+    "/api/employee-accounts/balances/export": {
+      "get": {
+        "operationId": "EmployeeBalancesController_exportBalances",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "query",
+            "description": "Empresa",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "date",
+            "required": false,
+            "in": "query",
+            "description": "Saldo al día (inclusive), YYYY-MM-DD. Por defecto, hoy.",
+            "schema": {
+              "example": "2026-11-30",
+              "type": "string"
+            }
+          },
+          {
+            "name": "includeTerminated",
+            "required": false,
+            "in": "query",
+            "description": "Incluir empleados dados de baja. Con `false` igual aparecen los que tienen saldo distinto de cero.",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Exportar los saldos a Excel",
+        "tags": [
+          "employee-accounts"
+        ]
+      }
+    },
+    "/api/employee-accounts/opening-balances/preview": {
+      "post": {
+        "description": "Una hoja por empleado con las columnas Fecha, Debe y Haber. Suma las filas con fecha hasta el corte y busca el empleado por nombre. No escribe nada.",
+        "operationId": "EmployeeBalancesController_previewOpeningBalances",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "companyId",
+                  "cutoffDate"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "companyId": {
+                    "type": "integer"
+                  },
+                  "cutoffDate": {
+                    "type": "string",
+                    "example": "2026-11-30"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Leer la planilla histórica y proponer el saldo inicial de cada empleado",
+        "tags": [
+          "employee-accounts"
+        ]
+      }
+    },
+    "/api/employee-accounts/opening-balances": {
+      "post": {
+        "description": "Crea un movimiento «Saldo inicial» por empleado, todo o nada. 409 si alguno ya tiene saldo inicial vigente.",
+        "operationId": "EmployeeBalancesController_createOpeningBalances",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOpeningBalancesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Registrar el saldo inicial de varios empleados",
+        "tags": [
+          "employee-accounts"
+        ]
+      }
+    },
     "/api/payroll/runs": {
       "get": {
         "operationId": "PayrollController_list",
@@ -6965,6 +7146,55 @@
           }
         ],
         "summary": "Generar las órdenes de pago en efectivo en Tesorería",
+        "tags": [
+          "payroll"
+        ]
+      }
+    },
+    "/api/payroll/runs/{id}/receipts-preview": {
+      "post": {
+        "description": "Devuelve el neto de cada empleado del PDF, con la fila de la liquidación que le corresponde (por CUIL o, si no, por nombre). No escribe nada: los netos se aplican con PATCH :id/lines.",
+        "operationId": "PayrollController_previewReceipts",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Leer el «Resumen de Sueldos» en PDF del estudio contable",
         "tags": [
           "payroll"
         ]
@@ -15669,6 +15899,52 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "OpeningBalanceItemDto": {
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "number"
+          },
+          "amount": {
+            "type": "string",
+            "description": "Saldo con signo: positivo, la empresa le debe al empleado; negativo, el empleado le debe a la empresa",
+            "example": "1269080.19"
+          }
+        },
+        "required": [
+          "employeeId",
+          "amount"
+        ]
+      },
+      "CreateOpeningBalancesDto": {
+        "type": "object",
+        "properties": {
+          "companyId": {
+            "type": "number"
+          },
+          "date": {
+            "type": "string",
+            "description": "Fecha del saldo inicial, YYYY-MM-DD",
+            "example": "2026-11-30"
+          },
+          "detail": {
+            "type": "string",
+            "description": "Detalle del movimiento",
+            "example": "Planilla al 30/11/2026"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpeningBalanceItemDto"
+            }
+          }
+        },
+        "required": [
+          "companyId",
+          "date",
+          "items"
         ]
       },
       "CreatePayrollRunDto": {

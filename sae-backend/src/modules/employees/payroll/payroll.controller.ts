@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -10,9 +11,21 @@ import {
   Query,
   Res,
   UnauthorizedException,
+  UploadedFile,
+  UseInterceptors,
 } from "@nestjs/common";
-import { ApiBearerAuth, ApiOperation, ApiProduces, ApiTags } from "@nestjs/swagger";
+import { FileInterceptor } from "@nestjs/platform-express";
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiOperation,
+  ApiProduces,
+  ApiTags,
+} from "@nestjs/swagger";
+import { extname } from "path";
 import { Response } from "express";
+import { memoryStorage } from "multer";
 import { Role, Roles } from "@common/decorators/roles.decorator";
 import { CurrentUserId } from "@common/decorators/current-user.decorator";
 import { AddPayrollLineDto } from "./dto/add-payroll-line.dto";
@@ -23,6 +36,7 @@ import { ListPayrollRunsQueryDto } from "./dto/list-payroll-runs-query.dto";
 import { PayrollDateDto } from "./dto/payroll-date.dto";
 import { ReversePayrollRunDto } from "./dto/reverse-payroll-run.dto";
 import { UpdatePayrollLinesDto } from "./dto/update-payroll-lines.dto";
+import { PayrollReceiptsService } from "./payroll-receipts.service";
 import { PayrollService } from "./payroll.service";
 
 /** Liquidación mensual de sueldos por empresa. Sólo ADMIN. */
@@ -31,7 +45,10 @@ import { PayrollService } from "./payroll.service";
 @Roles(Role.ADMIN)
 @Controller("payroll/runs")
 export class PayrollController {
-  constructor(private readonly service: PayrollService) {}
+  constructor(
+    private readonly service: PayrollService,
+    private readonly receipts: PayrollReceiptsService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: "Liquidaciones, de la más reciente a la más vieja" })
@@ -118,6 +135,39 @@ export class PayrollController {
     @CurrentUserId() userId: number | undefined,
   ) {
     return this.service.createCashOrders(id, dto, this.requireUser(userId));
+  }
+
+  @Post(":id/receipts-preview")
+  @ApiOperation({
+    summary: "Leer el «Resumen de Sueldos» en PDF del estudio contable",
+    description:
+      "Devuelve el neto de cada empleado del PDF, con la fila de la liquidación que le corresponde (por CUIL o, si no, por nombre). No escribe nada: los netos se aplican con PATCH :id/lines.",
+  })
+  @ApiConsumes("multipart/form-data")
+  @ApiBody({
+    schema: {
+      type: "object",
+      required: ["file"],
+      properties: { file: { type: "string", format: "binary" } },
+    },
+  })
+  @UseInterceptors(
+    FileInterceptor("file", {
+      storage: memoryStorage(),
+      limits: { fileSize: 10 * 1024 * 1024 },
+      fileFilter: (_req, file, cb) => {
+        if (extname(file.originalname || "").toLowerCase() !== ".pdf") {
+          return cb(new BadRequestException("El resumen tiene que ser un archivo .pdf"), false);
+        }
+        cb(null, true);
+      },
+    }),
+  )
+  previewReceipts(
+    @Param("id", ParseIntPipe) id: number,
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ) {
+    return this.receipts.preview(id, file);
   }
 
   @Post(":id/reverse")

@@ -580,6 +580,13 @@ correcciones son reversas. Los importes viajan como texto decimal (`"1594149.48"
 - `GET /employees/:employeeId/account/export?from=&to=` - Excel del estado de cuenta
 - `PATCH /employees/:employeeId/payment-info` - Cuenta sueldo y retención alimentaria
 
+### 📒 Saldos y saldo inicial (`/employee-accounts`, ADMIN)
+
+- `GET /employee-accounts/balances?companyId=&date=&includeTerminated=` - Saldo de cada empleado a una fecha, con totales a favor de empleados y de la empresa
+- `GET /employee-accounts/balances/export?...` - Excel de saldos
+- `POST /employee-accounts/opening-balances/preview` - multipart (`file` .xlsx, `companyId`, `cutoffDate`): lee la planilla histórica (una hoja por empleado con Fecha, Debe y Haber), suma hasta el corte y propone el empleado de cada hoja. No escribe nada
+- `POST /employee-accounts/opening-balances` - Registrar saldos iniciales (`companyId`, `date`, `detail?`, `items[{employeeId, amount}]`), todo o nada; 409 si alguno ya tiene saldo inicial vigente
+
 ### 🧮 Liquidación de sueldos (`/payroll/runs`, ADMIN)
 
 Una liquidación por empresa y mes. Confirmar acredita los haberes en las cuentas
@@ -596,6 +603,7 @@ el efectivo se paga con órdenes de Tesorería; anular reversa todo lo que gener
 - `POST /payroll/runs/:id/confirm` - Confirmar (`date`)
 - `POST /payroll/runs/:id/deposits` - Registrar depósitos (`date`)
 - `POST /payroll/runs/:id/cash-orders` - Generar órdenes «Sueldo» en Tesorería (`cashBoxId`, `lines[{lineId, amount}]`)
+- `POST /payroll/runs/:id/receipts-preview` - multipart (`file` .pdf): lee el «Resumen de Sueldos» del estudio contable y devuelve el neto de cada empleado con su fila (por CUIL o nombre) y avisos. No escribe nada
 - `POST /payroll/runs/:id/reverse` - Anular (`reason`); anula las órdenes de efectivo pendientes
 - `GET /payroll/runs/:id/deposits-report?format=pdf|xlsx` - Reporte de depósitos
 - `GET /payroll/runs/:id/alimony-report` - Excel de retenciones alimentarias
