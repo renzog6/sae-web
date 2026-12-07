@@ -6,6 +6,9 @@ module.exports = {
 
 const nextConfig: NextConfig = {
   /* config options here */
+  experimental: {
+    agentUpgrade: "security",
+  },
   async headers() {
     return [
       {
