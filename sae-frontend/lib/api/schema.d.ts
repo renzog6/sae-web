@@ -1847,6 +1847,112 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/employees/{employeeId}/salaries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sueldo acordado vigente e historial */
+        get: operations["EmployeeAccountsController_findSalaries"];
+        put?: never;
+        /** Registrar un sueldo acordado con fecha de vigencia */
+        post: operations["EmployeeAccountsController_createSalary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/employees/{employeeId}/salaries/{salaryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Eliminar el último sueldo cargado (corrección de carga) */
+        delete: operations["EmployeeAccountsController_deleteSalary"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/employees/{employeeId}/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cuenta corriente del empleado
+         * @description Saldo actual, saldo al inicio del rango, movimientos con saldo corrido y totales. `from` y `to` son opcionales (YYYY-MM-DD, inclusive).
+         */
+        get: operations["EmployeeAccountsController_findAccount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/employees/{employeeId}/account/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Registrar un movimiento en la cuenta corriente */
+        post: operations["EmployeeAccountsController_createEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/employees/{employeeId}/account/entries/{entryId}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reversar un movimiento (crea el contraasiento) */
+        post: operations["EmployeeAccountsController_reverseEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/employees/{employeeId}/account/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Exportar la cuenta corriente a Excel */
+        get: operations["EmployeeAccountsController_exportAccount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/treasury/categories": {
         parameters: {
             query?: never;
@@ -5044,6 +5150,60 @@ export interface components {
             information?: string;
             /** @example true */
             isActive?: boolean;
+        };
+        CreateEmployeeSalaryDto: {
+            /**
+             * @description Sueldo acordado (texto decimal)
+             * @example 2600000.00
+             */
+            amount: string;
+            /**
+             * @description Vigente desde, YYYY-MM-DD
+             * @example 2026-12-01
+             */
+            effectiveFrom: string;
+            /**
+             * @description Motivo del cambio
+             * @example Aumento por paritaria
+             */
+            reason?: string;
+        };
+        CreateAccountEntryDto: {
+            /**
+             * @description Fecha del movimiento, YYYY-MM-DD
+             * @example 2026-12-05
+             */
+            date: string;
+            /** @enum {string} */
+            category: "SALDO_INICIAL" | "HABERES" | "PAGO" | "ADELANTO" | "OTRO_PAGO" | "DESCUENTO" | "AJUSTE";
+            /**
+             * @description Importe (texto decimal). Positivo, salvo en SALDO_INICIAL y AJUSTE: ahí el signo indica el lado (positivo = haber, a favor del empleado; negativo = debe).
+             * @example 1594149.48
+             */
+            amount: string;
+            /**
+             * @description Obligatorio en PAGO y ADELANTO; no se admite en las demás categorías
+             * @enum {string}
+             */
+            paymentMethod?: "DEPOSITO_CA" | "DEPOSITO_CJ" | "EFECTIVO";
+            /**
+             * @description Detalle
+             * @example Retención alimentos
+             */
+            detail?: string;
+            /** @description Año del período liquidado (obligatorio en HABERES) */
+            periodYear?: number;
+            /** @description Mes del período liquidado, 1 a 12 (obligatorio en HABERES) */
+            periodMonth?: number;
+            /** @description Observaciones */
+            notes?: string;
+        };
+        ReverseAccountEntryDto: {
+            /**
+             * @description Motivo de la reversa
+             * @example Importe mal cargado
+             */
+            reason: string;
         };
         CreateCashBoxDto: Record<string, never>;
         MovementReceiptsDto: {
@@ -10259,6 +10419,163 @@ export interface operations {
             };
             /** @description Item not found with the specified ID */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EmployeeAccountsController_findSalaries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EmployeeAccountsController_createSalary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateEmployeeSalaryDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EmployeeAccountsController_deleteSalary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: number;
+                salaryId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EmployeeAccountsController_findAccount: {
+        parameters: {
+            query?: {
+                /** @description Desde (inclusive), YYYY-MM-DD */
+                from?: string;
+                /** @description Hasta (inclusive), YYYY-MM-DD */
+                to?: string;
+            };
+            header?: never;
+            path: {
+                employeeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EmployeeAccountsController_createEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAccountEntryDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EmployeeAccountsController_reverseEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: number;
+                entryId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseAccountEntryDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EmployeeAccountsController_exportAccount: {
+        parameters: {
+            query?: {
+                /** @description Desde (inclusive), YYYY-MM-DD */
+                from?: string;
+                /** @description Hasta (inclusive), YYYY-MM-DD */
+                to?: string;
+            };
+            header?: never;
+            path: {
+                employeeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

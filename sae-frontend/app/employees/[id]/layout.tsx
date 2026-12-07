@@ -1,7 +1,7 @@
 // filepath: sae-frontend/app/employees/[id]/layout.tsx
 "use client";
 
-import { ReactNode } from "react";
+import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -14,7 +14,9 @@ import {
   History,
   FileText,
   Calendar,
+  Wallet,
 } from "lucide-react";
+import { useSession } from "next-auth/react";
 import { getInitials } from "@/lib/utils/string";
 
 const navItems = [
@@ -23,6 +25,7 @@ const navItems = [
   { href: "/history", label: "Historial", icon: History },
   { href: "/documents", label: "Documentos", icon: FileText },
   { href: "/vacations", label: "Vacaciones", icon: Calendar },
+  { href: "/account", label: "Cuenta corriente", icon: Wallet, adminOnly: true },
 ];
 
 export default function EmployeeLayout({ children }: { children: ReactNode }) {
@@ -30,6 +33,9 @@ export default function EmployeeLayout({ children }: { children: ReactNode }) {
   const id = Number(params.id);
 
   const { data: employee, isLoading, error } = useEmployees().useGetById(id);
+  const { data: session } = useSession();
+  const isAdmin = session?.user?.role === "ADMIN";
+  const visibleNavItems = navItems.filter((item) => !item.adminOnly || isAdmin);
 
   if (isLoading) {
     return (
@@ -80,7 +86,7 @@ export default function EmployeeLayout({ children }: { children: ReactNode }) {
         </CardHeader>
         <CardContent className="pt-0">
           <nav className="flex flex-col gap-1">
-            {navItems.map((item) => (
+            {visibleNavItems.map((item) => (
               <Button
                 key={item.href}
                 variant="ghost"

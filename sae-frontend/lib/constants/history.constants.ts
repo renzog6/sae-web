@@ -30,6 +30,7 @@ export const historyTypeLabels: Record<HistoryType, string> = {
   [HistoryType.EQUIPMENT_REPAIR]: "Reparación",
   [HistoryType.PERSONAL_EVENT]: "Evento personal",
   [HistoryType.GENERAL_NOTE]: "Nota general",
+  [HistoryType.EMPLOYEE_SALARY_CHANGE]: "Cambio de sueldo",
 } as const;
 
 export const severityLevelLabels: Record<SeverityLevel, string> = {

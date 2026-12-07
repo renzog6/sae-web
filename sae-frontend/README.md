@@ -53,6 +53,10 @@ SAE Frontend is a Next.js 16 App Router application using TypeScript 5.x, Tailwi
   Administrators can register a termination from the employee profile with a
   reason and effective date, preserving the employee file and showing the event
   in its history.
+- **🧾 Employee accounts**: ADMIN-only "Cuenta corriente" tab in the employee
+  profile with the agreed salary history, a running-balance ledger (salary,
+  bank/judicial deposits, cash payments, advances, deductions, adjustments),
+  reversals instead of edits, and Excel export.
 - **💵 Treasury**: The authenticated `/treasury` workspace supports cash boxes,
   balances, income/expense movements, company/employee payments, transfers,
   advances, and employee expense renditions. ADMIN manages financial approvals;
