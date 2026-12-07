@@ -44,8 +44,16 @@ el sueldo acordado, con historial por fecha de vigencia, y una cuenta corriente
 con debe, haber y saldo corrido: haberes del mes, depósitos (caja de ahorro o
 judicial), pagos en efectivo, adelantos, descuentos y ajustes. Los movimientos no
 se editan ni se borran: se corrigen con una reversa. El estado de cuenta se
-exporta a Excel. El alcance y las fases siguientes (liquidación del mes,
-integración con Tesorería) están en
+exporta a Excel. En la misma pestaña se cargan la cuenta sueldo (banco, CBU y
+alias) y si el empleado tiene retención alimentaria.
+
+La pantalla **Sueldos** (`/payroll`, sólo ADMIN) arma la liquidación del mes por
+empresa: haberes, neto del recibo del estudio contable, retención alimentaria
+(sólo para los marcados) y efectivo sugerido. Al confirmarla se acreditan los
+haberes; al registrar los depósitos se debitan la caja de ahorro y la cuenta
+judicial. Tiene reporte de depósitos en PDF y Excel, y un Excel de retenciones
+alimentarias. El alcance y las fases siguientes (pago del efectivo por
+Tesorería) están en
 [PLAN-NOMINA-CUENTAS-CORRIENTES.md](./PLAN-NOMINA-CUENTAS-CORRIENTES.md).
 
 ## Ejes y neumáticos

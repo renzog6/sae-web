@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 7 de diciembre de 2026 (cuentas corrientes de empleados, fase A)
+**Última actualización:** 7 de diciembre de 2026 (sueldos fase B, tablero y menú lateral)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -56,6 +56,12 @@ de desarrollo `3305`.
   `/employees/:id/account`. Es un ledger inmutable: el saldo se calcula, las
   correcciones son reversas y un saldo positivo es lo que la empresa le debe al
   empleado. El sueldo acordado tiene historial por fecha de vigencia.
+- La liquidación mensual se hace por empresa en `/payroll` (sólo ADMIN): borrador,
+  confirmar (acredita haberes), registrar depósitos y anular (reversa todo). Sólo
+  se pide la retención alimentaria a los empleados marcados en su ficha.
+- El tablero de inicio usa datos reales de `GET /dashboard/summary`. El menú
+  lateral queda fijo en escritorio, se contrae a íconos (preferencia en
+  `localStorage`) y se agrupa por área en `lib/navigation.ts`.
 - Tesorería se opera desde `/treasury`; el backend conserva movimientos
   contabilizados, sus reversas, conciliaciones y recibos PDF como parte del
   historial financiero.

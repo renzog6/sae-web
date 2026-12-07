@@ -222,13 +222,46 @@ Notas de implementación:
   prueba se borraron.
 - Pendiente para la fase B: liquidación del mes y registro de depósitos.
 
+### V1.7.2 Progreso de la fase B (07/12/2026)
+
+- [x] Liquidación del mes por empresa (`payroll_runs` y `payroll_run_lines`),
+  pantalla «Sueldos» (`/payroll`, sólo ADMIN). Respuesta a V1-c: por empresa.
+- [x] Borrador con los empleados activos y el sueldo acordado vigente al último
+  día del mes; se editan haberes, neto del recibo y retención alimentaria, y se
+  pueden agregar o quitar empleados.
+- [x] Efectivo sugerido = saldo anterior + haberes − neto − retención. En
+  borrador, el saldo anterior es el saldo actual (V1-b: los adelantos del mes ya
+  quedan descontados); al confirmar se congela.
+- [x] Confirmar acredita los haberes; registrar depósitos debita la caja de
+  ahorro y la cuenta judicial. El neto y la retención se corrigen hasta registrar
+  los depósitos.
+- [x] Anular reversa todos los movimientos de la liquidación y libera el mes. Los
+  movimientos de una liquidación no se reversan sueltos desde la cuenta corriente.
+- [x] Reporte de depósitos en PDF y Excel (legajo, CUIL, banco, CBU, alias,
+  caja de ahorro, judicial y total).
+- [x] Datos de liquidación en la ficha (pestaña Cuenta corriente): banco, CBU,
+  alias y la casilla «Tiene retención alimentaria», con expediente o cuenta
+  judicial opcional. La liquidación sólo pide la retención a los marcados, y hay
+  un Excel de retenciones alimentarias del mes.
+
+Notas de implementación:
+
+- Backend: `src/modules/employees/payroll/`. Migraciones
+  `20261207180000_add_payroll_runs` y `20261207200000_add_employee_alimony_retention`
+  (otra vez sin `equipment_transactions`).
+- `activeKey` (`empresa-año-mes`) impide dos liquidaciones vivas del mismo mes; al
+  anular queda en `null`.
+- Se probó el ciclo completo por API y en el navegador; los datos de prueba se
+  borraron.
+- Pendiente para la fase C: pagar el efectivo por Tesorería.
+
 ### V1.8 Preguntas que quedan para V1
 
 | # | Pregunta | Default |
 |---|---|---|
 | V1-a | ¿El efectivo se redondea siempre, por ejemplo a miles? | Sugerir el importe exacto y dejar editarlo |
-| V1-b | ¿Los adelantos del mes ya están descontados en el saldo anterior? (Así quedaría en este diseño) | Sí |
-| V1-c | ¿Liquidación por empresa o una sola para todos? | Por empresa |
+| V1-b | ¿Los adelantos del mes ya están descontados en el saldo anterior? (Así quedaría en este diseño) | Sí (aplicado en la fase B) |
+| V1-c | ¿Liquidación por empresa o una sola para todos? | Por empresa (aplicado en la fase B) |
 | V1-d | ¿Fecha de corte para el saldo inicial? | 30/11/2026 o 31/12/2026 |
 
 ---
