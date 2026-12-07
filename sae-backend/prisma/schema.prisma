@@ -1,0 +1,1910 @@
+// filepath: sae-backend/prisma/schema.prisma
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+/// BaseModel Convention:
+/// All main entities (Company, Employee, Equipment, Product, Tire, etc.)
+/// must include:
+/// - createdAt: DateTime (auto)
+/// - updatedAt: DateTime (auto)
+/// - isActive: Boolean (default true)
+/// - deletedAt: DateTime? (for soft deletes)
+model User {
+  id          Int       @id @default(autoincrement())
+  name        String    @db.VarChar(25)
+  email       String    @unique
+  username    String?   @unique
+  password    String
+  role        Role      @default(USER)
+  preferences Json? // store user UI or system preferences in JSON
+  companyId   Int       @default(1) // required foreign key to companies, defaults to 1
+  isActive    Boolean   @default(true)
+  lastLoginAt DateTime?
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  recordedEmployeeTerminations  EmployeeTermination[]  @relation("EmployeeTerminationRecordedBy")
+  responsibleCashBoxes          CashBox[]              @relation("CashBoxResponsibleUser")
+  createdCashBoxes              CashBox[]              @relation("CashBoxCreatedBy")
+  createdCashMovements          CashMovement[]         @relation("CashMovementCreatedBy")
+  approvedCashMovements         CashMovement[]         @relation("CashMovementApprovedBy")
+  closedCashBoxClosures         CashBoxClosure[]       @relation("CashBoxClosureClosedBy")
+  approvedCashBoxClosures       CashBoxClosure[]       @relation("CashBoxClosureApprovedBy")
+  submittedCashRenditions       CashRendition[]        @relation("CashRenditionSubmittedBy")
+  approvedCashRenditions        CashRendition[]        @relation("CashRenditionApprovedBy")
+  rejectedCashRenditions        CashRendition[]        @relation("CashRenditionRejectedBy")
+  returnedCashRenditions        CashRendition[]        @relation("CashRenditionReturnedBy")
+  createdPaymentOrders          PaymentOrder[]         @relation("PaymentOrderCreatedBy")
+  paidPaymentOrders             PaymentOrder[]         @relation("PaymentOrderPaidBy")
+  reversedPaymentOrders         PaymentOrder[]         @relation("PaymentOrderReversedBy")
+  createdCashTransfers          CashTransfer[]         @relation("CashTransferCreatedBy")
+  uploadedCashDocuments         CashDocument[]         @relation("CashDocumentUploadedBy")
+  createdEmployeeSalaries       EmployeeSalary[]       @relation("EmployeeSalaryCreatedBy")
+  createdEmployeeAccountEntries EmployeeAccountEntry[] @relation("EmployeeAccountEntryCreatedBy")
+  createdPayrollRuns            PayrollRun[]           @relation("PayrollRunCreatedBy")
+  confirmedPayrollRuns          PayrollRun[]           @relation("PayrollRunConfirmedBy")
+  depositedPayrollRuns          PayrollRun[]           @relation("PayrollRunDepositsBy")
+  reversedPayrollRuns           PayrollRun[]           @relation("PayrollRunReversedBy")
+
+  @@index([email])
+  @@index([username])
+  @@index([companyId])
+  @@index([deletedAt])
+  @@map("users")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+/// Soft delete enabled: added isActive + deletedAt
+// Company related models
+model Company {
+  id           Int     @id @default(autoincrement())
+  cuit         String  @unique @db.VarChar(13) // 12-12345678-1
+  name         String  @db.VarChar(255)
+  businessName String? @db.VarChar(255)
+  information  String?
+
+  isActive  Boolean   @default(true)
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  // Relations
+  businessCategoryId     Int?
+  businessCategory       BusinessCategory?      @relation(fields: [businessCategoryId], references: [id])
+  contacts               ContactLink[]
+  addresses              Address[]
+  employees              Employee[]
+  serverFiles            ServerFile[]
+  equipment              Equipment[]
+  products               ProductCompany[]
+  parts                  PartOrderCompany[]
+  historyLog             HistoryLog[]
+  equipmentTransactions  EquipmentTransaction[]
+  cashBoxes              CashBox[]
+  paymentOrders          PaymentOrder[]
+  cashPaymentOrders      PaymentOrder[]         @relation("PaymentOrderPayeeCompany")
+  employeeAccountEntries EmployeeAccountEntry[]
+  payrollRuns            PayrollRun[]
+
+  @@index([businessName])
+  @@index([deletedAt])
+  @@map("companies")
+}
+
+model BusinessCategory {
+  id          Int       @id @default(autoincrement())
+  name        String    @unique @db.VarChar(25)
+  code        String?   @unique
+  information String?
+  isActive    Boolean   @default(true)
+  deletedAt   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  companies     Company[]
+  subCategories BusinessSubCategory[]
+
+  @@index([name])
+  @@index([deletedAt])
+  @@map("business_categories")
+}
+
+model BusinessSubCategory {
+  id                 Int       @id @default(autoincrement())
+  name               String    @db.VarChar(25)
+  description        String?
+  businessCategoryId Int
+  isActive           Boolean   @default(true)
+  deletedAt          DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  businessCategory BusinessCategory @relation(fields: [businessCategoryId], references: [id])
+
+  @@unique([businessCategoryId, name]) // evita duplicados dentro de la misma categoría
+  @@index([name])
+  @@index([deletedAt])
+  @@map("business_subcategories")
+}
+
+// Contact related models
+model Contact {
+  id          Int         @id @default(autoincrement())
+  type        ContactType
+  value       String
+  label       String?
+  information String?     @default("")
+
+  // Relaciones polimórficas
+  contactLinks ContactLink[]
+
+  @@map("contacts")
+}
+
+enum ContactType {
+  EMAIL
+  PHONE
+  WHATSAPP
+  TELEGRAM
+  INSTAGRAM
+  LINKEDIN
+  OTHER
+}
+
+model ContactLink {
+  id        Int     @id @default(autoincrement())
+  contactId Int
+  contact   Contact @relation(fields: [contactId], references: [id])
+
+  companyId Int?
+  company   Company? @relation(fields: [companyId], references: [id])
+
+  personId Int?
+  person   Person? @relation(fields: [personId], references: [id])
+
+  @@index([companyId])
+  @@index([personId])
+  @@map("contact_links")
+}
+
+// Location related models
+model Country {
+  id      Int     @id @default(autoincrement())
+  name    String  @unique @db.VarChar(25)
+  isoCode String  @unique // ISO 3166-1 alpha-2 (ej: AR, US, ES)
+  code    String? // Código numérico del país
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  provinces Province[]
+
+  @@index([isoCode])
+  @@map("countries")
+}
+
+model Province {
+  id   Int    @id @default(autoincrement())
+  code String @unique
+  name String @db.VarChar(25)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  countryId Int     @map("country_id")
+  country   Country @relation(fields: [countryId], references: [id], onDelete: Cascade)
+  cities    City[]
+
+  @@index([countryId])
+  @@map("provinces")
+}
+
+model City {
+  id         Int    @id @default(autoincrement())
+  name       String @db.VarChar(50)
+  postalCode String @map("postal_code")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  provinceId Int       @map("province_id")
+  province   Province  @relation(fields: [provinceId], references: [id], onDelete: Cascade)
+  addresses  Address[]
+
+  @@index([provinceId])
+  @@index([postalCode])
+  @@map("cities")
+}
+
+model Address {
+  id        Int      @id @default(autoincrement())
+  street    String?  @map("street") // Calle
+  number    String?  @map("number") // Número
+  floor     String?  @map("floor") // Piso
+  apartment String?  @map("apartment") // Departamento
+  latitude  Decimal? @db.Decimal(10, 7)
+  longitude Decimal? @db.Decimal(10, 7)
+
+  // Campos adicionales
+  neighborhood String? @map("neighborhood") // Barrio
+  reference    String? @map("reference") // Referencia
+  isActive     Boolean @default(true) @map("is_active")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  cityId Int  @map("city_id")
+  city   City @relation(fields: [cityId], references: [id], onDelete: Cascade)
+
+  // Polimorfismo simple: puede pertenecer a persona o empresa
+  person   Person? @relation(fields: [personId], references: [id], onDelete: Cascade)
+  personId Int?    @unique @map("person_id")
+
+  company   Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId Int?     @map("company_id")
+
+  @@index([cityId])
+  @@index([personId])
+  @@index([companyId])
+  @@map("addresses")
+}
+
+enum EmployeeStatus {
+  ACTIVE
+  SUSPENDED
+  TERMINATED
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum MaritalStatus {
+  SINGLE
+  MARRIED
+  DIVORCED
+  WIDOWED
+}
+
+enum PersonStatus {
+  ACTIVE
+  INACTIVE
+}
+
+/// Soft delete enabled: added isActive + deletedAt
+model Employee {
+  id                  Int            @id @default(autoincrement())
+  employeeCode        String?        @default("00000") // Número de legajo interno de la empresa
+  information         String?
+  status              EmployeeStatus @default(ACTIVE)
+  // Cuenta sueldo, para el reporte de depósitos de la liquidación
+  bankName            String?        @map("bank_name") @db.VarChar(60)
+  bankCbu             String?        @map("bank_cbu") @db.VarChar(22)
+  bankAlias           String?        @map("bank_alias") @db.VarChar(40)
+  // Retención alimentaria: el importe se carga en cada liquidación según el recibo
+  hasAlimonyRetention Boolean        @default(false) @map("has_alimony_retention")
+  alimonyReference    String?        @map("alimony_reference") @db.VarChar(100)
+  hireDate            DateTime
+  endDate             DateTime?
+  isActive            Boolean        @default(true)
+  deletedAt           DateTime?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  // Relations
+  companyId Int?
+  company   Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+
+  categoryId Int
+  category   EmployeeCategory @relation(fields: [categoryId], references: [id])
+
+  positionId Int
+  position   EmployeePosition @relation(fields: [positionId], references: [id])
+
+  personId Int    @unique
+  person   Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  vacations            EmployeeVacation[]
+  serverFiles          ServerFile[]
+  inspections          Inspection[]
+  EmployeeIncident     EmployeeIncident[]
+  terminations         EmployeeTermination[]
+  historyLog           HistoryLog[]
+  cashBoxesAsCustodian CashBox[]              @relation("CashBoxCustodian")
+  cashRenditions       CashRendition[]
+  cashPaymentOrders    PaymentOrder[]         @relation("PaymentOrderPayeeEmployee")
+  salaries             EmployeeSalary[]
+  accountEntries       EmployeeAccountEntry[]
+  payrollRunLines      PayrollRunLine[]
+
+  @@index([companyId])
+  @@index([categoryId])
+  @@index([positionId])
+  @@index([companyId, categoryId])
+  @@index([companyId, status])
+  @@index([deletedAt])
+  @@map("employees")
+}
+
+model EmployeeCategory {
+  id          Int     @id @default(autoincrement())
+  name        String  @db.VarChar(25)
+  code        String? @unique
+  information String?
+  isActive    Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  employees Employee[]
+
+  @@index([name])
+  @@index([code])
+  @@map("employee_categories")
+}
+
+model EmployeePosition {
+  id          Int     @id @default(autoincrement())
+  name        String  @db.VarChar(25)
+  code        String? @unique
+  information String?
+  isActive    Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  employees Employee[]
+
+  @@index([name])
+  @@index([code])
+  @@map("employee_positions")
+}
+
+model EmployeeVacation {
+  id             Int          @id @default(autoincrement())
+  detail         String?
+  days           Int          @default(0)
+  year           Int          @default(0)
+  startDate      DateTime
+  endDate        DateTime
+  settlementDate DateTime     @default(now())
+  type           VacationType @default(TAKEN)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  employeeId Int
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([employeeId])
+  @@index([startDate])
+  @@index([endDate])
+  @@map("employee_vacations")
+}
+
+model EmployeeTermination {
+  id               Int                       @id @default(autoincrement())
+  employeeId       Int                       @map("employee_id")
+  reason           EmployeeTerminationReason
+  effectiveDate    DateTime                  @map("effective_date") @db.Date
+  notes            String?                   @db.Text
+  recordedByUserId Int?                      @map("recorded_by_user_id")
+  createdAt        DateTime                  @default(now()) @map("created_at")
+
+  employee   Employee    @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  recordedBy User?       @relation("EmployeeTerminationRecordedBy", fields: [recordedByUserId], references: [id], onDelete: SetNull)
+  historyLog HistoryLog?
+
+  @@index([employeeId, effectiveDate])
+  @@index([recordedByUserId])
+  @@map("employee_terminations")
+}
+
+enum EmployeeTerminationReason {
+  RESIGNATION
+  DISMISSAL
+  RETIREMENT
+  END_OF_CONTRACT
+  OTHER
+}
+
+enum VacationType {
+  ASSIGNED // Días nuevos acreditados (carga administrativa)
+  TAKEN // Días efectivamente tomados  
+}
+
+/// Soft delete enabled: added isActive + deletedAt
+model Person {
+  id            Int            @id @default(autoincrement())
+  firstName     String         @db.VarChar(25)
+  lastName      String         @db.VarChar(25)
+  birthDate     DateTime?
+  dni           String?        @unique @db.VarChar(8) // dni no se modifica ni se traduce
+  cuil          String?        @unique @db.VarChar(13) // cuil no se modifica ni se traduce 12-12345678-1
+  gender        Gender?
+  maritalStatus MaritalStatus?
+  information   String?
+  status        PersonStatus?  @default(ACTIVE)
+  address       Address?
+  isActive      Boolean        @default(true)
+  deletedAt     DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  // Relations
+  contacts     ContactLink[]
+  employee     Employee?
+  relatives    Family[]      @relation("Person_Family")
+  isRelativeOf Family[]      @relation("Relative_Person")
+  historyLog   HistoryLog[]
+
+  @@index([lastName])
+  @@index([firstName])
+  @@index([deletedAt])
+  @@map("persons")
+}
+
+model Family {
+  id           Int    @id @default(autoincrement())
+  relationship String @map("relacion")
+
+  // Relations
+  personId Int
+  person   Person @relation("Person_Family", fields: [personId], references: [id], onDelete: Cascade)
+
+  relativeId Int
+  relative   Person @relation("Relative_Person", fields: [relativeId], references: [id], onDelete: Cascade)
+
+  @@index([personId])
+  @@index([relativeId])
+  @@map("family_relationships")
+}
+
+/// Soft delete enabled: added isActive + deletedAt
+model ServerFile {
+  id          Int       @id @default(autoincrement())
+  filename    String // Nombre original del archivo
+  mimetype    String // Tipo MIME (ej: application/pdf, image/png)
+  size        Int // Tamaño en bytes
+  path        String // Ruta donde se guarda el archivo (o URL en S3/MinIO)
+  description String? // Descripción opcional
+  isActive    Boolean   @default(true)
+  deletedAt   DateTime?
+  uploadedAt  DateTime  @default(now())
+
+  // Relaciones opcionales
+  employeeId Int?
+  companyId  Int?
+
+  employee Employee? @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  company  Company?  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([deletedAt])
+  @@map("server_files")
+}
+
+model DocumentAuditLog {
+  id           Int                 @id @default(autoincrement())
+  action       DocumentAuditAction
+  serverFileId Int
+  filename     String
+  mimetype     String
+  size         Int
+  description  String?
+  employeeId   Int?
+  companyId    Int?
+  eventDate    DateTime            @default(now())
+
+  @@index([serverFileId])
+  @@index([employeeId])
+  @@index([companyId])
+  @@index([eventDate])
+  @@map("document_audit_logs")
+}
+
+enum DocumentAuditAction {
+  LOGICAL_DELETE
+}
+
+// Inspection related models
+/// Soft delete enabled: added isActive + deletedAt
+model Inspection {
+  id          Int       @id @default(autoincrement())
+  date        DateTime  @default(now())
+  description String?   @db.Text
+  observation String?   @db.Text
+  isActive    Boolean   @default(true)
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  equipmentId Int       @map("equipment_id")
+  equipment   Equipment @relation(fields: [equipmentId], references: [id])
+
+  employeeId Int      @map("employee_id")
+  employee   Employee @relation(fields: [employeeId], references: [id])
+
+  inspectionTypeId Int?            @map("inspection_type_id")
+  inspectionType   InspectionType? @relation(fields: [inspectionTypeId], references: [id])
+
+  @@index([equipmentId])
+  @@index([employeeId])
+  @@index([inspectionTypeId])
+  @@index([deletedAt])
+  @@map("inspections")
+}
+
+model InspectionType {
+  id          Int     @id @default(autoincrement())
+  name        String  @unique @db.VarChar(25)
+  description String?
+
+  // Relations
+  inspections Inspection[]
+
+  @@map("inspection_types")
+}
+
+model Presentation {
+  id          Int       @id @default(autoincrement())
+  name        String    @db.VarChar(25)
+  code        String?   @unique @db.VarChar(10)
+  information String?
+  Product     Product[]
+
+  @@map("presentations")
+}
+
+model Brand {
+  id          Int       @id @default(autoincrement())
+  name        String    @unique @db.VarChar(25)
+  information String?
+  code        String    @unique
+  isActive    Boolean   @default(true)
+  deletedAt   DateTime?
+
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  Part           Part[]
+  Product        Product[]
+  EquipmentModel EquipmentModel[]
+  TireModel      TireModel[]
+
+  @@index([name])
+  @@index([deletedAt])
+  @@map("brands")
+}
+
+model Unit {
+  id           Int       @id @default(autoincrement())
+  name         String    @db.VarChar(25)
+  abbreviation String    @unique
+  isActive     Boolean   @default(true)
+  deletedAt    DateTime?
+
+  @@index([name])
+  @@index([deletedAt])
+  @@map("units")
+}
+
+// Modelo general para eventos diversos
+/// Soft delete enabled: added isActive + deletedAt
+model HistoryLog {
+  id          Int           @id @default(autoincrement())
+  title       String // Título del evento
+  description String? // Descripción detallada
+  type        HistoryType // Tipo de evento
+  severity    SeverityLevel @default(INFO)
+  eventDate   DateTime      @default(now()) // Cuándo ocurrió el evento
+  isActive    Boolean       @default(true)
+  deletedAt   DateTime?
+  createdAt   DateTime      @default(now())
+
+  // Relaciones polimórficas - puede pertenecer a múltiples entidades
+  employeeId            Int?
+  companyId             Int?
+  equipmentId           Int?
+  personId              Int?
+  employeeTerminationId Int? @unique @map("employee_termination_id")
+
+  // Relations
+  employee            Employee?            @relation(fields: [employeeId], references: [id])
+  company             Company?             @relation(fields: [companyId], references: [id])
+  equipment           Equipment?           @relation(fields: [equipmentId], references: [id])
+  person              Person?              @relation(fields: [personId], references: [id])
+  employeeTermination EmployeeTermination? @relation(fields: [employeeTerminationId], references: [id], onDelete: SetNull)
+
+  // Metadata adicional
+  metadata String? // Datos específicos del evento en JSON (stored as string)
+
+  @@index([employeeId])
+  @@index([companyId])
+  @@index([equipmentId])
+  @@index([personId])
+  @@index([type])
+  @@index([eventDate])
+  @@index([deletedAt])
+  @@map("history_logs")
+}
+
+enum HistoryType {
+  EMPLOYEE_ILLNESS // Enfermedad empleado
+  EMPLOYEE_WARNING // Llamado de atención
+  EMPLOYEE_ACHIEVEMENT // Logro/reconocimiento
+  EMPLOYEE_HIRE // Contratación de empleado
+  EMPLOYEE_TERMINATION // Baja laboral de empleado
+  VACATION_ASSIGNED // Vacaciones asignadas
+  VACATION_TAKEN // Vacaciones tomadas
+  COMPANY_REMINDER // Recordatorio empresa
+  COMPANY_EVENT // Evento corporativo
+  EQUIPMENT_MAINTENANCE // Mantenimiento equipo
+  EQUIPMENT_ACCIDENT // Accidente equipo
+  EQUIPMENT_REPAIR // Reparación
+  PERSONAL_EVENT // Evento personal
+  GENERAL_NOTE // Nota general
+  EMPLOYEE_SALARY_CHANGE // Cambio de sueldo acordado
+}
+
+enum SeverityLevel {
+  INFO // Informativo
+  WARNING // Advertencia
+  CRITICAL // Crítico
+  SUCCESS // Exitoso
+}
+
+// Tablas específicas para casos que requieren estructura fija
+model EmployeeIncident {
+  id          Int                  @id @default(autoincrement())
+  type        EmployeeIncidentType
+  description String
+  startDate   DateTime? // Fecha inicio enfermedad/incidente
+  endDate     DateTime? // Fecha fin
+  doctorNote  Boolean              @default(false) // ¿Tiene certificado médico?
+  paidLeave   Boolean              @default(false) // ¿Es licencia paga?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  employeeId Int
+  employee   Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId])
+  @@index([type])
+  @@index([startDate])
+  @@map("employee_incidents")
+}
+
+enum EmployeeIncidentType {
+  SICK_LEAVE // Licencia por enfermedad
+  DISCIPLINARY // Medida disciplinaria
+  WARNING // Llamado de atención formal
+  ACCIDENT // Accidente laboral
+  FAMILY_EMERGENCY // Emergencia familiar
+  UNJUSTIFIED_ABSENCE // Ausencia sin justificar
+  VACATION_LEAVE // Licencia por vacaciones
+}
+
+model EquipmentMaintenance {
+  id          Int             @id @default(autoincrement())
+  type        MaintenanceType
+  description String
+  cost        Decimal?        @db.Decimal(10, 2)
+  startDate   DateTime
+  endDate     DateTime?
+  technician  String? // Nombre del técnico/taller
+  warranty    Boolean         @default(false) // ¿En garantía?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  equipmentId Int
+  equipment   Equipment @relation(fields: [equipmentId], references: [id])
+
+  @@index([equipmentId])
+  @@index([type])
+  @@index([startDate])
+  @@map("equipment_maintenance")
+}
+
+enum MaintenanceType {
+  PREVENTIVE // Mantenimiento preventivo
+  CORRECTIVE // Mantenimiento correctivo
+  ACCIDENT_REPAIR // Reparación por accidente
+  ROUTINE_CHECK // Revisión rutinaria
+}
+
+// ====================
+// 🔧 EQUIPOS
+// ====================
+
+/// Soft delete enabled: added isActive + deletedAt
+model Equipment {
+  id           Int             @id @default(autoincrement())
+  internalCode String?         @unique // Código interno (ej: EQ-00123)
+  name         String?         @db.VarChar(50)
+  description  String?
+  observation  String?
+  year         Int?
+  licensePlate String?         @unique
+  chassis      String?         @unique
+  engine       String?         @unique
+  color        String?
+  fuelType     FuelType        @default(NONE)
+  status       EquipmentStatus @default(ACTIVE)
+  isActive     Boolean         @default(true)
+  deletedAt    DateTime?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  // Relaciones
+  companyId Int?     @map("company_id")
+  company   Company? @relation(fields: [companyId], references: [id])
+
+  categoryId Int?               @map("category_id")
+  category   EquipmentCategory? @relation(fields: [categoryId], references: [id])
+
+  typeId Int?           @map("type_id")
+  type   EquipmentType? @relation(fields: [typeId], references: [id])
+
+  modelId Int?            @map("model_id")
+  model   EquipmentModel? @relation(fields: [modelId], references: [id])
+
+  // Plantilla de ejes que originó la configuración actual (trazabilidad; los
+  // ejes del equipo pueden ajustarse luego sin perder la referencia).
+  axleTemplateId Int?          @map("axle_template_id")
+  axleTemplate   AxleTemplate? @relation(fields: [axleTemplateId], references: [id], onDelete: SetNull)
+
+  parts                 EquipmentPart[]
+  inspections           Inspection[]
+  EquipmentMaintenance  EquipmentMaintenance[]
+  historyLog            HistoryLog[]
+  EquipmentAxle         EquipmentAxle[]
+  equipmentTransactions EquipmentTransaction[]
+
+  @@index([companyId])
+  @@index([categoryId])
+  @@index([typeId])
+  @@index([modelId])
+  @@index([axleTemplateId])
+  @@index([year])
+  @@index([deletedAt])
+  @@map("equipment")
+}
+
+enum EquipmentStatus {
+  ACTIVE
+  INACTIVE
+  MAINTENANCE
+  RETIRED
+  SOLD
+}
+
+enum FuelType {
+  DIESEL
+  GASOLINE
+  ELECTRIC
+  HYBRID
+  LPG
+  CNG
+  NONE
+}
+
+enum EquipmentTransactionType {
+  PURCHASE
+  SALE
+}
+
+enum Currency {
+  ARS
+  USD
+  EUR
+}
+
+model EquipmentTransaction {
+  id Int @id @default(autoincrement())
+
+  // Tipo de operación
+  type EquipmentTransactionType
+
+  // Fechas
+  transactionDate DateTime @default(now())
+
+  // Importes
+  amount       Decimal  @db.Decimal(15, 2) // importe en moneda original
+  currency     Currency @default(ARS)
+  exchangeRate Decimal? @db.Decimal(15, 6) // obligatorio si currency != ARS
+  amountARS    Decimal? @db.Decimal(15, 2) // denormalizado (muy útil)
+
+  observation String?
+
+  // Relaciones
+  equipmentId Int
+  equipment   Equipment @relation(fields: [equipmentId], references: [id])
+
+  companyId Int
+  company   Company @relation(fields: [companyId], references: [id])
+  // 👉 company = proveedor (compra) o cliente (venta)
+
+  // BaseModel
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([equipmentId])
+  @@index([companyId])
+  @@index([type])
+  @@index([transactionDate])
+  @@map("equipment_transactions")
+}
+
+model EquipmentCategory {
+  id          Int     @id @default(autoincrement())
+  code        String? @unique
+  name        String  @unique @db.VarChar(25)
+  description String?
+
+  // Relaciones
+  equipment Equipment[]
+  types     EquipmentType[]
+
+  @@map("equipment_categories")
+}
+
+model EquipmentType {
+  id            Int                @id @default(autoincrement())
+  code          String?            @unique
+  name          String             @db.VarChar(25)
+  description   String?
+  categoryId    Int?               @map("category_id")
+  // Relaciones
+  equipment     Equipment[]
+  category      EquipmentCategory? @relation(fields: [categoryId], references: [id])
+  models        EquipmentModel[]
+  axleTemplates AxleTemplate[]
+
+  @@unique([name, categoryId])
+  @@index([categoryId])
+  @@map("equipment_types")
+}
+
+/// Soft delete enabled: added isActive + deletedAt
+model EquipmentModel {
+  id          Int       @id @default(autoincrement())
+  code        String?   @unique
+  name        String    @db.VarChar(25)
+  year        Int?
+  description String?
+  typeId      Int?      @map("type_id")
+  brandId     Int?      @map("brand_id")
+  isActive    Boolean   @default(true)
+  deletedAt   DateTime?
+
+  // Relaciones
+  brand     Brand?               @relation(fields: [brandId], references: [id])
+  type      EquipmentType?       @relation(fields: [typeId], references: [id])
+  equipment Equipment[]
+  parts     EquipmentModelPart[]
+
+  @@index([typeId])
+  @@index([brandId])
+  @@index([deletedAt])
+  @@map("equipment_models")
+}
+
+model EquipmentAxle {
+  id          Int      @id @default(autoincrement())
+  equipmentId Int
+  order       Int // Eje 1, Eje 2, etc.
+  axleType    AxleType
+  wheelCount  Int
+  description String?
+  // Medida de neumático que usa el eje (todas sus posiciones la heredan)
+  tireSizeId  Int?     @map("tire_size_id")
+
+  equipment     Equipment            @relation(fields: [equipmentId], references: [id])
+  tireSize      TireSize?            @relation(fields: [tireSizeId], references: [id], onDelete: SetNull)
+  tirePositions TirePositionConfig[]
+
+  @@unique([equipmentId, order])
+  @@index([equipmentId])
+  @@map("equipment_axles")
+}
+
+// ====================
+// 🛞 PLANTILLAS DE EJES
+// ====================
+
+/// Configuración de ejes reutilizable (camión 6x4, acoplado 3 ejes, etc.).
+/// Al aplicarse a un equipo se clonan sus ejes y posiciones en
+/// EquipmentAxle / TirePositionConfig.
+/// Soft delete enabled: isActive + deletedAt
+model AxleTemplate {
+  id              Int       @id @default(autoincrement())
+  code            String?   @unique @db.VarChar(50) // Ej: CAMION_6X4
+  name            String    @db.VarChar(100)
+  description     String?
+  equipmentTypeId Int? // Tipo de equipo para el que se sugiere por defecto
+  isActive        Boolean   @default(true)
+  deletedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  equipmentType EquipmentType?     @relation(fields: [equipmentTypeId], references: [id], onDelete: SetNull)
+  axles         AxleTemplateAxle[]
+  equipment     Equipment[]
+
+  @@index([equipmentTypeId])
+  @@index([deletedAt])
+  @@map("axle_templates")
+}
+
+model AxleTemplateAxle {
+  id          Int      @id @default(autoincrement())
+  templateId  Int
+  order       Int // Eje 1 (adelante) .. N (atrás)
+  axleType    AxleType
+  wheelCount  Int
+  description String?
+  // Medida sugerida (opcional); se copia al eje del equipo al aplicar
+  tireSizeId  Int?     @map("tire_size_id")
+
+  template  AxleTemplate           @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  tireSize  TireSize?              @relation(fields: [tireSizeId], references: [id], onDelete: SetNull)
+  positions AxleTemplatePosition[]
+
+  @@unique([templateId, order])
+  @@map("axle_template_axles")
+}
+
+/// Posición de rueda dentro de un eje de plantilla. positionNumber es la
+/// numeración visible 1..N de la plantilla, de adelante hacia atrás y de
+/// izquierda a derecha (Izq Ext, Izq Int | chasis | Der Int, Der Ext), por lo
+/// que también define el orden físico dentro del eje.
+model AxleTemplatePosition {
+  id             Int          @id @default(autoincrement())
+  templateAxleId Int
+  positionNumber Int
+  positionKey    TirePosition
+  side           TireSide
+  isDual         Boolean      @default(false)
+
+  templateAxle AxleTemplateAxle @relation(fields: [templateAxleId], references: [id], onDelete: Cascade)
+
+  @@unique([templateAxleId, positionKey])
+  @@index([templateAxleId])
+  @@map("axle_template_positions")
+}
+
+// ====================
+// 🧱 PARTES
+// ====================
+
+/// Soft delete enabled: added isActive + deletedAt
+model Part {
+  id          Int       @id @default(autoincrement())
+  code        String?   @unique
+  name        String?   @db.VarChar(25)
+  description String?
+  information String?
+  isActive    Boolean   @default(true)
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relaciones
+  brandId Int?
+  brand   Brand? @relation(fields: [brandId], references: [id])
+
+  categoryId Int?
+  category   PartCategory? @relation(fields: [categoryId], references: [id])
+
+  companies  PartOrderCompany[]
+  models     EquipmentModelPart[]
+  equipments EquipmentPart[]
+
+  @@index([code])
+  @@index([name])
+  @@index([brandId])
+  @@index([deletedAt])
+  @@map("parts")
+}
+
+model PartCategory {
+  id          Int      @id @default(autoincrement())
+  code        String?  @unique
+  name        String   @unique @db.VarChar(25)
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  parts Part[]
+
+  @@map("part_categories")
+}
+
+// Relaciones N:M extendidas
+model PartOrderCompany {
+  companyId Int
+  partId    Int
+  price     Decimal? @db.Decimal(10, 2)
+  stock     Int?     @default(0)
+  createdAt DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id])
+  part    Part    @relation(fields: [partId], references: [id])
+
+  @@id([companyId, partId])
+  @@map("part_company")
+}
+
+model EquipmentModelPart {
+  modelId   Int
+  partId    Int
+  createdAt DateTime @default(now())
+
+  model EquipmentModel @relation(fields: [modelId], references: [id])
+  part  Part           @relation(fields: [partId], references: [id])
+
+  @@id([modelId, partId])
+  @@map("part_equipment_model")
+}
+
+model EquipmentPart {
+  equipmentId Int
+  partId      Int
+  quantity    Int?     @default(1)
+  createdAt   DateTime @default(now())
+
+  part      Part      @relation(fields: [partId], references: [id])
+  equipment Equipment @relation(fields: [equipmentId], references: [id])
+
+  @@id([equipmentId, partId])
+  @@map("part_equipment")
+}
+
+// ====================
+// 📦 PRODUCTOS
+// ====================
+
+/// Soft delete enabled: added isActive + deletedAt
+model Product {
+  id            Int       @id @default(autoincrement())
+  name          String    @db.VarChar(25)
+  code          String?   @unique
+  information   String?
+  stockQuantity Int?      @default(0)
+  unitPrice     Decimal?  @db.Decimal(10, 2)
+  isActive      Boolean   @default(true)
+  deletedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relaciones
+  brandId Int?
+  brand   Brand? @relation(fields: [brandId], references: [id])
+
+  presentationId Int?
+  presentation   Presentation? @relation(fields: [presentationId], references: [id])
+
+  companies ProductCompany[]
+
+  @@index([name])
+  @@index([brandId])
+  @@index([deletedAt])
+  @@map("products")
+}
+
+// Relaciones empresa-producto extendidas
+model ProductCompany {
+  productId Int
+  companyId Int
+  price     Decimal? @db.Decimal(10, 2)
+  stock     Int?     @default(0)
+  createdAt DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id])
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@id([productId, companyId])
+  @@map("product_company")
+}
+
+// ====================
+// 🛞 NEUMÁTICOS (TIRES MODULE)
+// ====================
+
+// --- ENUMS ---
+
+enum TireStatus {
+  IN_STOCK // En stock
+  IN_USE // Montado en un equipo
+  UNDER_REPAIR // En reparación
+  RECAP // En recapado
+  DISCARDED // Dado de baja
+}
+
+enum TirePosition {
+  //# Delanteros (tractor o chasis)
+  DI // Delantero Izquierdo
+  DD // Delantero Derecho
+
+  //# Ejes simples
+  E1I
+  E1D
+  E2I
+  E2D
+  E3I
+  E3D
+  E4I
+  E4D
+
+  //# Duales - Eje 1
+  E1II // Eje 1 Izquierdo Interno
+  E1ID // Eje 1 Izquierdo Externo
+  E1DI // Eje 1 Derecho Interno
+  E1DD // Eje 1 Derecho Externo
+
+  //# Duales - Eje 2
+  E2II // Eje 2 Izquierdo Interno
+  E2ID // Eje 2 Izquierdo Externo
+  E2DI // Eje 2 Derecho Interno
+  E2DD // Eje 2 Derecho Externo
+
+  //# Duales - Eje 3
+  E3II // Eje 3 Izquierdo Interno
+  E3ID // Eje 3 Izquierdo Externo
+  E3DI // Eje 3 Derecho Interno
+  E3DD // Eje 3 Derecho Externo
+
+  //# Duales - Eje 4
+  E4II // Eje 4 Izquierdo Interno
+  E4ID // Eje 4 Izquierdo Externo
+  E4DI // Eje 4 Derecho Interno
+  E4DD // Eje 4 Derecho Externo
+
+  //# Auxilios (eje SPARE del equipo)
+  SP1 // Auxilio 1
+  SP2 // Auxilio 2
+
+  //# Otros
+  SPARE // Rueda de auxilio (sin posición numerada; datos viejos)
+  UNKNOWN // Sin posición definida
+}
+
+enum TireEventType {
+  ASSIGNMENT
+  UNASSIGNMENT
+  ROTATION
+  INSPECTION
+  RECAP
+  DISCARD
+  OTHER
+}
+
+// --- MODELOS PRINCIPALES ---
+
+// 📏 MEDIDA genérica del neumático
+model TireSize {
+  id          Int      @id @default(autoincrement())
+  mainCode    String   @unique @db.VarChar(25) // Ej: "380/90R46"
+  width       Int? // 380
+  aspectRatio Int? // 90
+  rimDiameter Decimal? @db.Decimal(4, 1) // 46
+  information String? // Notas técnicas, 
+
+  aliases           TireSizeAlias[]
+  models            TireModel[]
+  equipmentAxles    EquipmentAxle[]
+  axleTemplateAxles AxleTemplateAxle[]
+
+  @@map("tire_sizes")
+}
+
+// 🔄 Alias alternativos para la misma medida
+model TireSizeAlias {
+  id         Int      @id @default(autoincrement())
+  aliasCode  String   @unique @db.VarChar(25) // Ej: "14.9R46"
+  tireSizeId Int
+  tireSize   TireSize @relation(fields: [tireSizeId], references: [id])
+
+  @@index([tireSizeId])
+  @@map("tire_size_aliases")
+}
+
+// 🧩 MODELO comercial de neumático (marca + características técnicas)
+model TireModel {
+  id           Int     @id @default(autoincrement())
+  brandId      Int
+  sizeId       Int
+  name         String  @db.VarChar(50) // Ej: "Agribib"
+  construction String? // "R" (Radial), "D" (Diagonal)
+  loadIndex    Int?
+  speedSymbol  String? // Ej: "A8", "B", "L"
+  plyRating    String? // Ej: "8PR"
+  treadPattern String? // Ej: "R-1W", "LSW", etc.
+  information  String? // Notas técnicas, presión recomendada, etc.
+
+  brand Brand    @relation(fields: [brandId], references: [id])
+  size  TireSize @relation(fields: [sizeId], references: [id])
+  tires Tire[]
+
+  @@index([brandId])
+  @@index([sizeId])
+  @@map("tire_models")
+}
+
+// 🔹 NEUMÁTICO físico individual
+/// Soft delete enabled: added isActive + deletedAt
+model Tire {
+  id           Int           @id @default(autoincrement())
+  serialNumber String        @unique
+  modelId      Int
+  position     TirePosition?
+  status       TireStatus    @default(IN_STOCK)
+  totalKm      Int?          @default(0)
+  recapCount   Int           @default(0) // DENORMALIZACIÓN: nº total recapados
+  lastRecapAt  DateTime? // denormalización para consultas rápidas
+  lastRecapId  Int? // FK opcional al último TireRecap
+  isActive     Boolean       @default(true)
+  deletedAt    DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  model TireModel @relation(fields: [modelId], references: [id])
+
+  assignments TireAssignment[]
+  rotations   TireRotation[]
+  recaps      TireRecap[]
+  inspections TireInspection[]
+  events      TireEvent[]
+
+  @@index([modelId])
+  @@index([deletedAt])
+  @@map("tires")
+}
+
+// 📍 Asignación del neumático a un equipo
+model TireAssignment {
+  id               Int       @id @default(autoincrement())
+  tireId           Int
+  positionConfigId Int // referencia a TirePositionConfig
+  startDate        DateTime  @default(now())
+  endDate          DateTime?
+  kmAtStart        Int?
+  kmAtEnd          Int?
+
+  tire           Tire               @relation(fields: [tireId], references: [id])
+  positionConfig TirePositionConfig @relation(fields: [positionConfigId], references: [id])
+
+  @@index([tireId])
+  @@index([positionConfigId])
+  @@map("tire_assignments")
+}
+
+// 🔁 Rotaciones entre posiciones o equipos
+model TireRotation {
+  id              Int           @id @default(autoincrement())
+  tireId          Int
+  fromEquipmentId Int?
+  toEquipmentId   Int?
+  fromPosition    TirePosition?
+  toPosition      TirePosition?
+  rotationDate    DateTime      @default(now())
+  kmAtRotation    Int?
+
+  tire Tire @relation(fields: [tireId], references: [id])
+
+  @@index([tireId])
+  @@map("tire_rotations")
+}
+
+// 🔧 Registro de recapados
+model TireRecap {
+  id          Int      @id @default(autoincrement())
+  tireId      Int
+  provider    String?  @db.VarChar(100)
+  recapDate   DateTime @default(now())
+  cost        Decimal? @db.Decimal(10, 2)
+  notes       String?
+  recapNumber Int      @default(1)
+  kmAtRecap   Int? // Muy importante: kms acumulados al momento del recap
+  recapType   String? // Ej: "full", "partial", "delamination_repair"
+  createdBy   Int? // userId que realizó el registro
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tire Tire @relation(fields: [tireId], references: [id])
+
+  @@index([tireId])
+  @@map("tire_recaps")
+}
+
+// 🔍 Inspecciones periódicas
+model TireInspection {
+  id             Int      @id @default(autoincrement())
+  tireId         Int
+  inspectionDate DateTime @default(now())
+  pressure       Decimal? @db.Decimal(5, 2)
+  treadDepth     Decimal? @db.Decimal(5, 2)
+  observation    String?
+
+  tire Tire @relation(fields: [tireId], references: [id])
+
+  @@index([tireId])
+  @@map("tire_inspections")
+}
+
+enum CashBoxType {
+  MAIN
+  SECONDARY
+}
+
+enum CashBoxStatus {
+  OPEN
+  CLOSED
+}
+
+enum CashMovementType {
+  INCOME
+  EXPENSE
+  TRANSFER_IN
+  TRANSFER_OUT
+  OPENING_BALANCE
+  ADJUSTMENT
+}
+
+enum CashPaymentPurpose {
+  EXPENSE
+  EMPLOYEE_ADVANCE // Fondos a rendir (se concilian con rendiciones)
+  SALARY
+  SALARY_ADVANCE // Adelanto de sueldo: se descuenta de la cuenta corriente del empleado
+  OTHER
+}
+
+enum CashRenditionStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum PaymentOrderStatus {
+  DRAFT
+  PENDING
+  PAID
+  REVERSED
+  CANCELLED
+}
+
+model CashBox {
+  id                  Int           @id @default(autoincrement())
+  name                String        @db.VarChar(255)
+  description         String?       @db.VarChar(191)
+  type                CashBoxType
+  status              CashBoxStatus @default(OPEN)
+  initialBalance      Decimal       @db.Decimal(15, 2)
+  parentId            Int?
+  responsibleUserId   Int?
+  responsibleName     String?       @db.VarChar(191)
+  custodianEmployeeId Int?
+  companyId           Int
+  createdById         Int?
+  openedAt            DateTime?     @db.DateTime(3)
+  closedAt            DateTime?     @db.DateTime(3)
+  isActive            Boolean       @default(true)
+  deletedAt           DateTime?     @db.DateTime(3)
+  createdAt           DateTime      @default(now()) @db.DateTime(3)
+  updatedAt           DateTime      @updatedAt @db.DateTime(3)
+
+  parent            CashBox?         @relation("CashBoxHierarchy", fields: [parentId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  children          CashBox[]        @relation("CashBoxHierarchy")
+  responsibleUser   User?            @relation("CashBoxResponsibleUser", fields: [responsibleUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  custodianEmployee Employee?        @relation("CashBoxCustodian", fields: [custodianEmployeeId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  createdBy         User?            @relation("CashBoxCreatedBy", fields: [createdById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  company           Company          @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  movements         CashMovement[]
+  closures          CashBoxClosure[]
+  renditions        CashRendition[]
+  paymentOrders     PaymentOrder[]
+  sourceTransfers   CashTransfer[]   @relation("CashTransferSource")
+  targetTransfers   CashTransfer[]   @relation("CashTransferDestination")
+
+  @@index([companyId])
+  @@index([parentId])
+  @@index([deletedAt])
+  @@index([responsibleUserId], map: "cash_boxes_responsibleUserId_fkey")
+  @@index([custodianEmployeeId])
+  @@index([createdById])
+  @@map("cash_boxes")
+}
+
+model CashMovement {
+  id                   Int                 @id @default(autoincrement())
+  cashBoxId            Int
+  type                 CashMovementType
+  amount               Decimal             @db.Decimal(15, 2)
+  description          String?             @db.VarChar(191)
+  counterpartyName     String?             @db.VarChar(191)
+  counterpartyDocument String?             @db.VarChar(191)
+  counterpartyAddress  String?             @db.VarChar(191)
+  category             String?             @db.VarChar(191)
+  purpose              CashPaymentPurpose?
+  expenseCategoryCode  String?             @db.VarChar(50)
+  receiptNumber        String?             @unique @db.VarChar(80)
+  movementDate         DateTime            @default(now()) @db.DateTime(3)
+  createdById          Int?
+  approvedById         Int?
+  transferId           String?             @db.VarChar(191)
+  paymentOrderId       Int?                @unique
+  renditionItemId      Int?
+  renditionReturnId    Int?
+  cashTransferId       Int?
+  reversalOfId         Int?
+  createdAt            DateTime            @default(now()) @db.DateTime(3)
+
+  cashBox         CashBox              @relation(fields: [cashBoxId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  createdBy       User?                @relation("CashMovementCreatedBy", fields: [createdById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  approvedBy      User?                @relation("CashMovementApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  paymentOrder    PaymentOrder?        @relation(fields: [paymentOrderId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  renditionItem   CashRenditionItem?   @relation(fields: [renditionItemId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  renditionReturn CashRendition?       @relation("CashRenditionReturns", fields: [renditionReturnId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  expenseCategory CashExpenseCategory? @relation(fields: [expenseCategoryCode], references: [code], onDelete: SetNull, onUpdate: Cascade)
+  cashTransfer    CashTransfer?        @relation(fields: [cashTransferId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  reversalOf      CashMovement?        @relation("CashMovementReversals", fields: [reversalOfId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  reversals       CashMovement[]       @relation("CashMovementReversals")
+  receipt         CashReceipt?
+  documents       CashDocument[]
+
+  @@index([cashBoxId])
+  @@index([paymentOrderId])
+  @@index([createdById])
+  @@index([approvedById], map: "cash_movements_approvedById_fkey")
+  @@index([renditionItemId], map: "cash_movements_renditionItemId_fkey")
+  @@index([renditionReturnId])
+  @@index([expenseCategoryCode])
+  @@index([cashTransferId])
+  @@index([reversalOfId], map: "cash_movements_reversalOfId_fkey")
+  @@map("cash_movements")
+}
+
+model CashReceipt {
+  id             Int      @id @default(autoincrement())
+  cashMovementId Int      @unique
+  receiptNumber  String   @unique @db.VarChar(80)
+  createdAt      DateTime @default(now()) @db.DateTime(3)
+
+  cashMovement CashMovement @relation(fields: [cashMovementId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@map("cash_receipts")
+}
+
+model CashBoxClosure {
+  id             Int      @id @default(autoincrement())
+  cashBoxId      Int
+  systemBalance  Decimal  @db.Decimal(15, 2)
+  countedBalance Decimal  @db.Decimal(15, 2)
+  difference     Decimal  @db.Decimal(15, 2)
+  observations   String?  @db.VarChar(191)
+  closedById     Int?
+  approvedById   Int?
+  closedAt       DateTime @default(now()) @db.DateTime(3)
+  createdAt      DateTime @default(now()) @db.DateTime(3)
+
+  cashBox    CashBox @relation(fields: [cashBoxId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  closedBy   User?   @relation("CashBoxClosureClosedBy", fields: [closedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  approvedBy User?   @relation("CashBoxClosureApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([cashBoxId])
+  @@index([closedById], map: "cash_box_closures_closedById_fkey")
+  @@index([approvedById], map: "cash_box_closures_approvedById_fkey")
+  @@map("cash_box_closures")
+}
+
+model CashRendition {
+  id                    Int                 @id @default(autoincrement())
+  number                String              @unique @db.VarChar(50)
+  cashBoxId             Int
+  description           String?             @db.VarChar(191)
+  rejectionReason       String?             @db.VarChar(191)
+  status                CashRenditionStatus @default(DRAFT)
+  totalAmount           Decimal             @default(0) @db.Decimal(15, 2)
+  employeeId            Int?
+  advancePaymentOrderId Int?
+  submittedById         Int?
+  approvedById          Int?
+  rejectedById          Int?
+  returnedById          Int?
+  returnedAmount        Decimal             @default(0) @db.Decimal(15, 2)
+  returnedAt            DateTime?           @db.DateTime(3)
+  submittedAt           DateTime?           @db.DateTime(3)
+  approvedAt            DateTime?           @db.DateTime(3)
+  createdAt             DateTime            @default(now()) @db.DateTime(3)
+  updatedAt             DateTime            @updatedAt @db.DateTime(3)
+
+  cashBox             CashBox             @relation(fields: [cashBoxId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  submittedBy         User?               @relation("CashRenditionSubmittedBy", fields: [submittedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  approvedBy          User?               @relation("CashRenditionApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  rejectedBy          User?               @relation("CashRenditionRejectedBy", fields: [rejectedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  returnedBy          User?               @relation("CashRenditionReturnedBy", fields: [returnedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  advancePaymentOrder PaymentOrder?       @relation(fields: [advancePaymentOrderId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  returnMovements     CashMovement[]      @relation("CashRenditionReturns")
+  employee            Employee?           @relation(fields: [employeeId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  items               CashRenditionItem[]
+
+  @@index([cashBoxId])
+  @@index([employeeId])
+  @@index([advancePaymentOrderId])
+  @@index([status])
+  @@index([submittedById], map: "cash_renditions_submittedById_fkey")
+  @@index([approvedById], map: "cash_renditions_approvedById_fkey")
+  @@index([rejectedById])
+  @@index([returnedById])
+  @@map("cash_renditions")
+}
+
+model CashRenditionItem {
+  id                  Int       @id @default(autoincrement())
+  renditionId         Int
+  description         String    @db.VarChar(191)
+  category            String?   @db.VarChar(191)
+  expenseCategoryCode String?   @db.VarChar(50)
+  amount              Decimal   @db.Decimal(15, 2)
+  expenseDate         DateTime? @db.DateTime(3)
+  receiptNumber       String?   @db.VarChar(191)
+  attachmentPath      String?   @db.VarChar(191)
+  createdAt           DateTime  @default(now()) @db.DateTime(3)
+
+  rendition       CashRendition        @relation(fields: [renditionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  expenseCategory CashExpenseCategory? @relation(fields: [expenseCategoryCode], references: [code], onDelete: SetNull, onUpdate: Cascade)
+  movements       CashMovement[]
+  documents       CashDocument[]
+
+  @@index([renditionId])
+  @@index([expenseCategoryCode])
+  @@map("cash_rendition_items")
+}
+
+model PaymentOrder {
+  id                  Int                 @id @default(autoincrement())
+  number              String              @unique @db.VarChar(50)
+  payeeName           String?             @db.VarChar(191)
+  payeeDocument       String?             @db.VarChar(191)
+  payeeAddress        String?             @db.VarChar(191)
+  amount              Decimal             @db.Decimal(15, 2)
+  amountInWords       String?             @db.VarChar(191)
+  concept             String?             @db.VarChar(191)
+  purpose             CashPaymentPurpose?
+  expenseCategoryCode String?             @db.VarChar(50)
+  issueDate           DateTime            @default(now()) @db.DateTime(3)
+  paymentDate         DateTime?           @db.DateTime(3)
+  status              PaymentOrderStatus  @default(DRAFT)
+  cashBoxId           Int?
+  companyId           Int
+  payeeCompanyId      Int?
+  payeeEmployeeId     Int?
+  createdById         Int
+  paidById            Int?
+  reversedById        Int?
+  reversedAt          DateTime?           @db.DateTime(3)
+  reversalReason      String?             @db.VarChar(191)
+  receiptPath         String?             @db.VarChar(191)
+  /// Fila de la liquidación que originó el pago en efectivo del sueldo.
+  payrollLineId       Int?                @map("payroll_line_id")
+  createdAt           DateTime            @default(now()) @db.DateTime(3)
+  updatedAt           DateTime            @updatedAt @db.DateTime(3)
+
+  payrollLine     PayrollRunLine?      @relation(fields: [payrollLineId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  accountEntry    EmployeeAccountEntry?
+  cashBox         CashBox?             @relation(fields: [cashBoxId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  company         Company              @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  payeeCompany    Company?             @relation("PaymentOrderPayeeCompany", fields: [payeeCompanyId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  payeeEmployee   Employee?            @relation("PaymentOrderPayeeEmployee", fields: [payeeEmployeeId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  expenseCategory CashExpenseCategory? @relation(fields: [expenseCategoryCode], references: [code], onDelete: SetNull, onUpdate: Cascade)
+  createdBy       User                 @relation("PaymentOrderCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  paidBy          User?                @relation("PaymentOrderPaidBy", fields: [paidById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  reversedBy      User?                @relation("PaymentOrderReversedBy", fields: [reversedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  movement        CashMovement?
+  renditions      CashRendition[]
+
+  @@index([companyId])
+  @@index([cashBoxId])
+  @@index([createdById])
+  @@index([status])
+  @@index([paidById], map: "payment_orders_paidById_fkey")
+  @@index([reversedById])
+  @@index([payeeCompanyId])
+  @@index([payeeEmployeeId])
+  @@index([expenseCategoryCode])
+  @@map("payment_orders")
+}
+
+model CashExpenseCategory {
+  code            String   @id @db.VarChar(50)
+  name            String   @db.VarChar(100)
+  isActive        Boolean  @default(true)
+  requiresReceipt Boolean  @default(true)
+  createdAt       DateTime @default(now()) @db.DateTime(3)
+
+  movements      CashMovement[]
+  renditionItems CashRenditionItem[]
+  paymentOrders  PaymentOrder[]
+
+  @@map("cash_expense_categories")
+}
+
+model CashTransfer {
+  id                   Int      @id @default(autoincrement())
+  number               String   @unique @db.VarChar(50)
+  sourceCashBoxId      Int
+  destinationCashBoxId Int
+  amount               Decimal  @db.Decimal(15, 2)
+  description          String?  @db.VarChar(191)
+  createdById          Int
+  reversalOfId         Int?     @unique
+  createdAt            DateTime @default(now()) @db.DateTime(3)
+
+  sourceCashBox      CashBox        @relation("CashTransferSource", fields: [sourceCashBoxId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  destinationCashBox CashBox        @relation("CashTransferDestination", fields: [destinationCashBoxId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  createdBy          User           @relation("CashTransferCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  reversalOf         CashTransfer?  @relation("CashTransferReversals", fields: [reversalOfId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  reversals          CashTransfer[] @relation("CashTransferReversals")
+  movements          CashMovement[]
+
+  @@index([sourceCashBoxId])
+  @@index([destinationCashBoxId])
+  @@index([createdById])
+  @@map("cash_transfers")
+}
+
+enum CashDocumentKind {
+  CASH_RECEIPT
+  PAYMENT_RECEIPT
+  INVOICE
+  OTHER
+}
+
+model CashDocument {
+  id                  Int              @id @default(autoincrement())
+  kind                CashDocumentKind
+  originalName        String           @db.VarChar(255)
+  storagePath         String           @db.VarChar(500)
+  mimeType            String           @db.VarChar(100)
+  sizeBytes           Int
+  sha256              String?          @db.Char(64)
+  cashMovementId      Int?
+  cashRenditionItemId Int?
+  uploadedById        Int?
+  createdAt           DateTime         @default(now()) @db.DateTime(3)
+  deletedAt           DateTime?        @db.DateTime(3)
+
+  cashMovement  CashMovement?      @relation(fields: [cashMovementId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  renditionItem CashRenditionItem? @relation(fields: [cashRenditionItemId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  uploadedBy    User?              @relation("CashDocumentUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([cashMovementId])
+  @@index([cashRenditionItemId])
+  @@index([uploadedById])
+  @@index([deletedAt])
+  @@map("cash_documents")
+}
+
+// 🕓 Historial de eventos (timeline)
+model TireEvent {
+  id          Int           @id @default(autoincrement())
+  tireId      Int
+  eventType   TireEventType
+  eventDate   DateTime      @default(now())
+  userId      Int?
+  description String?       @db.Text
+  metadata    String?       @db.Text // JSON string con detalles extra
+  createdAt   DateTime      @default(now())
+
+  tire Tire @relation(fields: [tireId], references: [id])
+
+  @@index([tireId])
+  @@index([eventType])
+  @@map("tire_events")
+}
+
+model TirePositionConfig {
+  id             Int      @id @default(autoincrement())
+  axleId         Int
+  positionKey    String // Ej: "E1I", "E1D", "E2II", etc.
+  positionNumber Int? // Numeración visible 1..N en el diagrama del equipo
+  side           TireSide
+  isDual         Boolean  @default(false)
+
+  axle        EquipmentAxle    @relation(fields: [axleId], references: [id])
+  assignments TireAssignment[]
+
+  @@unique([axleId, positionKey])
+  @@index([axleId])
+  @@map("tire_position_configs")
+}
+
+enum AxleType {
+  FRONT
+  DRIVE
+  TRAILER
+  TAG
+  SPARE // Auxilios: 1 o 2 posiciones (SP1, SP2) que no ruedan
+}
+
+enum TireSide {
+  LEFT
+  RIGHT
+  INNER
+  OUTER
+}
+
+// ── Cuentas corrientes del personal ──────────────────────────────────────
+// Ver PLAN-NOMINA-CUENTAS-CORRIENTES.md (versión 1, fase A).
+
+/// Sueldo acordado con el empleado, con historial por fecha de vigencia.
+/// No se edita: un cambio crea un registro nuevo.
+model EmployeeSalary {
+  id            Int      @id @default(autoincrement())
+  employeeId    Int      @map("employee_id")
+  amount        Decimal  @db.Decimal(15, 2)
+  effectiveFrom DateTime @map("effective_from") @db.Date
+  reason        String?  @db.VarChar(191)
+  createdById   Int      @map("created_by_id")
+  createdAt     DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  employee  Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  createdBy User     @relation("EmployeeSalaryCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([employeeId, effectiveFrom])
+  @@index([createdById])
+  @@map("employee_salaries")
+}
+
+enum EmployeeAccountCategory {
+  SALDO_INICIAL // Saldo de apertura (debe o haber)
+  HABERES // Sueldo del período (haber)
+  PAGO // Pago al empleado (debe)
+  ADELANTO // Adelanto de sueldo (debe)
+  OTRO_PAGO // Gastos, bonos y otros créditos (haber)
+  DESCUENTO // Otros descuentos (debe)
+  AJUSTE // Corrección administrativa (debe o haber)
+}
+
+enum EmployeePaymentMethod {
+  DEPOSITO_CA // Depósito en caja de ahorro del empleado
+  DEPOSITO_CJ // Depósito en cuenta judicial (retenciones)
+  EFECTIVO
+}
+
+/// Movimiento de la cuenta corriente de un empleado. Es inmutable: los
+/// errores se corrigen con una reversa (`reversalOfId`). Saldo = Σ(haber − debe),
+/// positivo cuando la empresa le debe al empleado.
+model EmployeeAccountEntry {
+  id            Int                     @id @default(autoincrement())
+  employeeId    Int                     @map("employee_id")
+  companyId     Int                     @map("company_id")
+  date          DateTime                @db.Date
+  category      EmployeeAccountCategory
+  paymentMethod EmployeePaymentMethod?  @map("payment_method")
+  detail        String?                 @db.VarChar(191)
+  debit         Decimal                 @default(0) @db.Decimal(15, 2)
+  credit        Decimal                 @default(0) @db.Decimal(15, 2)
+  periodYear    Int?                    @map("period_year")
+  periodMonth   Int?                    @map("period_month")
+  notes         String?                 @db.Text
+  reversalOfId  Int?                    @unique @map("reversal_of_id")
+  payrollLineId Int?                    @map("payroll_line_id")
+  /// Pago en efectivo hecho por Tesorería (orden SALARY o SALARY_ADVANCE).
+  paymentOrderId Int?                   @unique @map("payment_order_id")
+  createdById   Int                     @map("created_by_id")
+  createdAt     DateTime                @default(now()) @map("created_at") @db.DateTime(3)
+
+  employee    Employee              @relation(fields: [employeeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  company     Company               @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  createdBy   User                  @relation("EmployeeAccountEntryCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  reversalOf  EmployeeAccountEntry? @relation("EmployeeAccountEntryReversal", fields: [reversalOfId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  reversal    EmployeeAccountEntry? @relation("EmployeeAccountEntryReversal")
+  payrollLine PayrollRunLine?       @relation(fields: [payrollLineId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  paymentOrder PaymentOrder?        @relation(fields: [paymentOrderId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([employeeId, date, id])
+  @@index([payrollLineId])
+  @@index([companyId, date])
+  @@index([createdById])
+  @@map("employee_account_entries")
+}
+
+// ── Liquidación del mes (fase B de PLAN-NOMINA-CUENTAS-CORRIENTES.md) ──
+
+enum PayrollRunStatus {
+  DRAFT
+  CONFIRMED
+  REVERSED
+}
+
+/// Liquidación mensual de una empresa. Al confirmarla se acreditan los haberes
+/// en la cuenta corriente de cada empleado; al registrar los depósitos, los
+/// débitos por banco. `activeKey` impide dos liquidaciones vivas del mismo mes.
+model PayrollRun {
+  id                     Int              @id @default(autoincrement())
+  companyId              Int              @map("company_id")
+  periodYear             Int              @map("period_year")
+  periodMonth            Int              @map("period_month")
+  status                 PayrollRunStatus @default(DRAFT)
+  activeKey              String?          @unique @map("active_key") @db.VarChar(20)
+  notes                  String?          @db.Text
+  salaryDate             DateTime?        @map("salary_date") @db.Date
+  depositsDate           DateTime?        @map("deposits_date") @db.Date
+  createdById            Int              @map("created_by_id")
+  createdAt              DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  confirmedById          Int?             @map("confirmed_by_id")
+  confirmedAt            DateTime?        @map("confirmed_at") @db.DateTime(3)
+  depositsRegisteredById Int?             @map("deposits_registered_by_id")
+  depositsRegisteredAt   DateTime?        @map("deposits_registered_at") @db.DateTime(3)
+  reversedById           Int?             @map("reversed_by_id")
+  reversedAt             DateTime?        @map("reversed_at") @db.DateTime(3)
+  reverseReason          String?          @map("reverse_reason") @db.VarChar(191)
+
+  company              Company          @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  createdBy            User             @relation("PayrollRunCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  confirmedBy          User?            @relation("PayrollRunConfirmedBy", fields: [confirmedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  depositsRegisteredBy User?            @relation("PayrollRunDepositsBy", fields: [depositsRegisteredById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  reversedBy           User?            @relation("PayrollRunReversedBy", fields: [reversedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  lines                PayrollRunLine[]
+
+  @@index([companyId, periodYear, periodMonth])
+  @@index([createdById])
+  @@index([confirmedById])
+  @@index([depositsRegisteredById])
+  @@index([reversedById])
+  @@map("payroll_runs")
+}
+
+/// Una fila por empleado. `previousBalance` se congela al confirmar; en
+/// borrador se recalcula al consultar.
+model PayrollRunLine {
+  id              Int      @id @default(autoincrement())
+  runId           Int      @map("run_id")
+  employeeId      Int      @map("employee_id")
+  previousBalance Decimal  @default(0) @map("previous_balance") @db.Decimal(15, 2)
+  salary          Decimal  @default(0) @db.Decimal(15, 2)
+  netDeposit      Decimal  @default(0) @map("net_deposit") @db.Decimal(15, 2)
+  judicialDeposit Decimal  @default(0) @map("judicial_deposit") @db.Decimal(15, 2)
+  createdAt       DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  run            PayrollRun             @relation(fields: [runId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  employee       Employee               @relation(fields: [employeeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  accountEntries EmployeeAccountEntry[]
+  paymentOrders  PaymentOrder[]
+
+  @@unique([runId, employeeId])
+  @@index([employeeId])
+  @@map("payroll_run_lines")
+}

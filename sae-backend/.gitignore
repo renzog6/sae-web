@@ -1,0 +1,33 @@
+# Nestjs specific
+/dist
+/node_modules
+/build
+/tmp
+/prisma/seeds-data
+/storage/uploads
+/storage/reports
+
+# Logs
+logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+
+# prisma
+/prisma/*.json
+
+# dotenv environment variable files
+.env
+.env.development
+.env.test
+.env.production
+
+# Generated Prisma 7 client
+/generated/
+
+# temp directory
+.temp
+.tmp
