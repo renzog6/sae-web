@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 4 de diciembre de 2026 (tesorería)
+**Última actualización:** 7 de diciembre de 2026 (cuentas corrientes de empleados, fase A)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -52,6 +52,10 @@ de desarrollo `3305`.
 - El frontend usa `NEXT_PUBLIC_API_URL=http://localhost:3305/api` en desarrollo.
 - Las fechas se almacenan como instantes UTC y se convierten a la zona local en la
   interfaz cuando corresponde, por ejemplo `America/Argentina/Buenos_Aires`.
+- La cuenta corriente de cada empleado (sólo ADMIN) se opera desde la ficha,
+  `/employees/:id/account`. Es un ledger inmutable: el saldo se calcula, las
+  correcciones son reversas y un saldo positivo es lo que la empresa le debe al
+  empleado. El sueldo acordado tiene historial por fecha de vigencia.
 - Tesorería se opera desde `/treasury`; el backend conserva movimientos
   contabilizados, sus reversas, conciliaciones y recibos PDF como parte del
   historial financiero.
@@ -229,6 +233,9 @@ cambios recientes de tesorería.
 2. Ejecutar y confirmar el CI posterior a la implementación de tesorería y la
    regeneración del contrato OpenAPI.
 3. Actualizar el remoto del frontend de `sae-fronted` a `sae-frontend`.
+4. La base de desarrollo no tiene la tabla `equipment_transactions` que declara
+   el esquema de Prisma (`prisma migrate diff` la propone). Revisar si falta una
+   migración.
 
 ### Prioridad media
 
@@ -272,6 +279,8 @@ cambios recientes de tesorería.
   `/tires/assignments`.
 - `PLAN-AUXILIOS-NEUMATICOS.md`: neumáticos auxiliares por equipo.
 - `PLAN-STOCK-NEUMATICOS.md`: pantalla de stock frente a demanda por medida.
+- `PLAN-NOMINA-CUENTAS-CORRIENTES.md`: propuesta de nómina y cuentas corrientes
+  de empleados, con el alcance de V1 y el progreso por fase.
 - `CLAUDE.md`: guía operativa para agentes de IA (Claude Code).
 
 ## Commits recientes

@@ -37,6 +37,17 @@ comprobantes fiscales ni liquidaciones de sueldo; los comprobantes separados de
 transferencias quedan fuera de esta fase. El estado, las reglas y los pasos
 pendientes están en [PLAN-TESORERIA-CAJAS.md](./PLAN-TESORERIA-CAJAS.md).
 
+## Cuentas corrientes de empleados
+
+Desde la ficha del empleado, la pestaña "Cuenta corriente" (sólo ADMIN) registra
+el sueldo acordado, con historial por fecha de vigencia, y una cuenta corriente
+con debe, haber y saldo corrido: haberes del mes, depósitos (caja de ahorro o
+judicial), pagos en efectivo, adelantos, descuentos y ajustes. Los movimientos no
+se editan ni se borran: se corrigen con una reversa. El estado de cuenta se
+exporta a Excel. El alcance y las fases siguientes (liquidación del mes,
+integración con Tesorería) están en
+[PLAN-NOMINA-CUENTAS-CORRIENTES.md](./PLAN-NOMINA-CUENTAS-CORRIENTES.md).
+
 ## Ejes y neumáticos
 
 Las configuraciones de ejes se administran como plantillas reutilizables en
