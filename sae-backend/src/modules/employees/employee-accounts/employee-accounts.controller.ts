@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  Patch,
   ParseIntPipe,
   Post,
   Query,
@@ -23,6 +24,7 @@ import { AccountRangeQueryDto } from "./dto/account-range-query.dto";
 import { CreateAccountEntryDto } from "./dto/create-account-entry.dto";
 import { CreateEmployeeSalaryDto } from "./dto/create-employee-salary.dto";
 import { ReverseAccountEntryDto } from "./dto/reverse-account-entry.dto";
+import { UpdatePaymentInfoDto } from "./dto/update-payment-info.dto";
 import { EmployeeAccountsService } from "./employee-accounts.service";
 
 /** Sueldo acordado y cuenta corriente de un empleado. Sólo ADMIN. */
@@ -57,6 +59,18 @@ export class EmployeeAccountsController {
     @CurrentUserId() userId: number | undefined,
   ) {
     return this.service.deleteSalary(employeeId, salaryId, this.requireUser(userId));
+  }
+
+  @Patch("payment-info")
+  @ApiOperation({
+    summary: "Actualizar los datos de liquidación: cuenta sueldo y retención alimentaria",
+    description: "Un texto vacío borra el dato; un campo ausente no se modifica.",
+  })
+  updatePaymentInfo(
+    @Param("employeeId", ParseIntPipe) employeeId: number,
+    @Body() dto: UpdatePaymentInfoDto,
+  ) {
+    return this.service.updatePaymentInfo(employeeId, dto);
   }
 
   @Get("account")

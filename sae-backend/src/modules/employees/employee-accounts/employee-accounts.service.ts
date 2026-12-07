@@ -15,6 +15,8 @@ import { AccountRangeQueryDto } from "./dto/account-range-query.dto";
 import { CreateAccountEntryDto } from "./dto/create-account-entry.dto";
 import { CreateEmployeeSalaryDto } from "./dto/create-employee-salary.dto";
 import { ReverseAccountEntryDto } from "./dto/reverse-account-entry.dto";
+import { UpdatePaymentInfoDto } from "./dto/update-payment-info.dto";
+import { lockEmployees } from "./employee-account.lock";
 import {
   CATEGORIES_WITH_PAYMENT_METHOD,
   CATEGORY_LABELS,
@@ -33,6 +35,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const ENTRY_INCLUDE = {
   createdBy: { select: { id: true, name: true, username: true } },
   reversal: { select: { id: true } },
+  payrollLine: { select: { runId: true } },
 } satisfies Prisma.EmployeeAccountEntryInclude;
 
 /**
@@ -186,6 +189,11 @@ export class EmployeeAccountsService {
           id: employee.id,
           companyId: employee.companyId,
           name: `${employee.person.lastName} ${employee.person.firstName}`,
+          bankName: employee.bankName,
+          bankCbu: employee.bankCbu,
+          bankAlias: employee.bankAlias,
+          hasAlimonyRetention: employee.hasAlimonyRetention,
+          alimonyReference: employee.alimonyReference,
         },
         currentSalary: salaries.data.current,
         currentBalance: currentBalance.toFixed(2),
@@ -306,6 +314,11 @@ export class EmployeeAccountsService {
       if (original.reversal) {
         throw new ConflictException("El movimiento ya fue reversado");
       }
+      if (original.payrollLineId != null) {
+        throw new ConflictException(
+          "El movimiento es de una liquidación de sueldos; para corregirlo, anulá la liquidación desde Sueldos",
+        );
+      }
 
       const label = original.detail ?? CATEGORY_LABELS[original.category];
       const reversal = await tx.employeeAccountEntry.create({
@@ -392,6 +405,32 @@ export class EmployeeAccountsService {
     };
   }
 
+  /** Cuenta sueldo y retención alimentaria, que usa la liquidación del mes. */
+  async updatePaymentInfo(employeeId: number, dto: UpdatePaymentInfoDto) {
+    await this.requireEmployee(employeeId);
+    const clean = (value: string | undefined) =>
+      value === undefined ? undefined : value.trim() || null;
+    const employee = await this.prisma.employee.update({
+      where: { id: employeeId },
+      data: {
+        bankName: clean(dto.bankName),
+        bankCbu: clean(dto.bankCbu),
+        bankAlias: clean(dto.bankAlias),
+        hasAlimonyRetention: dto.hasAlimonyRetention,
+        alimonyReference: clean(dto.alimonyReference),
+      },
+      select: {
+        id: true,
+        bankName: true,
+        bankCbu: true,
+        bankAlias: true,
+        hasAlimonyRetention: true,
+        alimonyReference: true,
+      },
+    });
+    return { data: employee };
+  }
+
   // ── Auxiliares ───────────────────────────────────────────────────────
 
   private async buildStatement(employeeId: number, range: AccountRangeQueryDto) {
@@ -444,11 +483,8 @@ export class EmployeeAccountsService {
   }
 
   /** Serializa las operaciones sobre la cuenta de un mismo empleado. */
-  private async lockEmployee(tx: Prisma.TransactionClient, employeeId: number) {
-    const rows = await tx.$queryRaw<{ id: number }[]>`
-      SELECT id FROM employees WHERE id = ${employeeId} FOR UPDATE
-    `;
-    if (rows.length === 0) throw new NotFoundException("Empleado no encontrado");
+  private lockEmployee(tx: Prisma.TransactionClient, employeeId: number) {
+    return lockEmployees(tx, [employeeId]);
   }
 
   private money(value: Prisma.Decimal) {

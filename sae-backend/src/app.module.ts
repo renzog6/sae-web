@@ -21,6 +21,7 @@ import { PersonsModule } from "./modules/persons/persons.module";
 import { ServerFilesModule } from "./server-files/server-files.module";
 import { HistoryModule } from "./modules/history/history.module";
 import { TiresModule } from "./modules/tires/tires.module";
+import { DashboardModule } from "./modules/dashboard/dashboard.module";
 import { LoggerMiddleware } from "@common/logger/logger.middleware";
 import { ReportsModule } from "@reports/reports.module";
 import { ValidatorsModule } from "@modules/validators/validators.module";
@@ -60,6 +61,7 @@ import { ValidatorsModule } from "@modules/validators/validators.module";
     ServerFilesModule,
     HistoryModule,
     TiresModule,
+    DashboardModule,
     ReportsModule,
     ValidatorsModule,
   ],

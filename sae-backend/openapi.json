@@ -6390,6 +6390,46 @@
         ]
       }
     },
+    "/api/employees/{employeeId}/payment-info": {
+      "patch": {
+        "description": "Un texto vacío borra el dato; un campo ausente no se modifica.",
+        "operationId": "EmployeeAccountsController_updatePaymentInfo",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePaymentInfoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Actualizar los datos de liquidación: cuenta sueldo y retención alimentaria",
+        "tags": [
+          "employee-accounts"
+        ]
+      }
+    },
     "/api/employees/{employeeId}/account": {
       "get": {
         "description": "Saldo actual, saldo al inicio del rango, movimientos con saldo corrido y totales. `from` y `to` son opcionales (YYYY-MM-DD, inclusive).",
@@ -6572,6 +6612,431 @@
         "summary": "Exportar la cuenta corriente a Excel",
         "tags": [
           "employee-accounts"
+        ]
+      }
+    },
+    "/api/payroll/runs": {
+      "get": {
+        "operationId": "PayrollController_list",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "periodYear",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 2026,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Liquidaciones, de la más reciente a la más vieja",
+        "tags": [
+          "payroll"
+        ]
+      },
+      "post": {
+        "description": "Agrega a los empleados activos de la empresa con el sueldo acordado vigente al último día del mes.",
+        "operationId": "PayrollController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePayrollRunDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Crear el borrador de la liquidación del mes",
+        "tags": [
+          "payroll"
+        ]
+      }
+    },
+    "/api/payroll/runs/{id}": {
+      "get": {
+        "operationId": "PayrollController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Liquidación con sus filas, efectivo sugerido y totales",
+        "tags": [
+          "payroll"
+        ]
+      },
+      "delete": {
+        "operationId": "PayrollController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Eliminar un borrador",
+        "tags": [
+          "payroll"
+        ]
+      }
+    },
+    "/api/payroll/runs/{id}/lines": {
+      "patch": {
+        "description": "Los haberes sólo se editan en borrador. El neto y la retención se pueden corregir hasta registrar los depósitos.",
+        "operationId": "PayrollController_updateLines",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePayrollLinesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Actualizar haberes, neto del recibo y retención judicial",
+        "tags": [
+          "payroll"
+        ]
+      },
+      "post": {
+        "operationId": "PayrollController_addLine",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddPayrollLineDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Agregar un empleado al borrador",
+        "tags": [
+          "payroll"
+        ]
+      }
+    },
+    "/api/payroll/runs/{id}/lines/{lineId}": {
+      "delete": {
+        "operationId": "PayrollController_removeLine",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Quitar un empleado del borrador",
+        "tags": [
+          "payroll"
+        ]
+      }
+    },
+    "/api/payroll/runs/{id}/confirm": {
+      "post": {
+        "operationId": "PayrollController_confirm",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayrollDateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Confirmar: acredita los haberes en las cuentas corrientes",
+        "tags": [
+          "payroll"
+        ]
+      }
+    },
+    "/api/payroll/runs/{id}/deposits": {
+      "post": {
+        "operationId": "PayrollController_registerDeposits",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayrollDateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Registrar los depósitos en caja de ahorro y cuenta judicial",
+        "tags": [
+          "payroll"
+        ]
+      }
+    },
+    "/api/payroll/runs/{id}/reverse": {
+      "post": {
+        "operationId": "PayrollController_reverse",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReversePayrollRunDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Anular la liquidación: reversa todos sus movimientos",
+        "tags": [
+          "payroll"
+        ]
+      }
+    },
+    "/api/payroll/runs/{id}/deposits-report": {
+      "get": {
+        "operationId": "PayrollController_depositsReport",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "format",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "pdf",
+              "type": "string",
+              "enum": [
+                "pdf",
+                "xlsx"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reporte de depósitos en PDF o Excel",
+        "tags": [
+          "payroll"
+        ]
+      }
+    },
+    "/api/payroll/runs/{id}/alimony-report": {
+      "get": {
+        "operationId": "PayrollController_alimonyReport",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Excel de las retenciones alimentarias del mes",
+        "tags": [
+          "payroll"
         ]
       }
     },
@@ -13017,6 +13482,27 @@
         ]
       }
     },
+    "/api/dashboard/summary": {
+      "get": {
+        "description": "Conteos de personal, equipos y neumáticos. Para ADMIN suma tesorería pendiente, el estado de la liquidación del mes anterior y los saldos de las cuentas del personal.",
+        "operationId": "DashboardController_summary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Resumen del tablero de inicio",
+        "tags": [
+          "dashboard"
+        ]
+      }
+    },
     "/api/reports/generate": {
       "post": {
         "description": "Generates a report in the specified format with optional filters",
@@ -15005,6 +15491,36 @@
           "effectiveFrom"
         ]
       },
+      "UpdatePaymentInfoDto": {
+        "type": "object",
+        "properties": {
+          "bankName": {
+            "type": "string",
+            "maxLength": 60,
+            "example": "Banco Nación"
+          },
+          "bankCbu": {
+            "type": "string",
+            "description": "CBU de 22 dígitos",
+            "example": "0110599520000001234567"
+          },
+          "bankAlias": {
+            "type": "string",
+            "description": "Alias de 6 a 20 caracteres",
+            "example": "juan.perez.sueldo"
+          },
+          "hasAlimonyRetention": {
+            "type": "boolean",
+            "description": "Tiene retención alimentaria: la liquidación le pide el importe del mes, que se deposita en la cuenta judicial"
+          },
+          "alimonyReference": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Expediente, juzgado o cuenta judicial de la retención",
+            "example": "Expte. 1234/2024 · Cta. judicial 5678/9"
+          }
+        }
+      },
       "CreateAccountEntryDto": {
         "type": "object",
         "properties": {
@@ -15070,6 +15586,111 @@
             "type": "string",
             "description": "Motivo de la reversa",
             "example": "Importe mal cargado"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "CreatePayrollRunDto": {
+        "type": "object",
+        "properties": {
+          "companyId": {
+            "type": "number",
+            "description": "Empresa que liquida"
+          },
+          "periodYear": {
+            "type": "number",
+            "example": 2026
+          },
+          "periodMonth": {
+            "type": "number",
+            "example": 11,
+            "minimum": 1,
+            "maximum": 12
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "companyId",
+          "periodYear",
+          "periodMonth"
+        ]
+      },
+      "PayrollLineUpdateDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "Id de la fila de la liquidación"
+          },
+          "salary": {
+            "type": "string",
+            "description": "Haberes del mes (texto decimal). Sólo en borrador.",
+            "example": "2600000.00"
+          },
+          "netDeposit": {
+            "type": "string",
+            "description": "Neto del recibo del estudio contable, que se deposita en la caja de ahorro",
+            "example": "1594149.48"
+          },
+          "judicialDeposit": {
+            "type": "string",
+            "description": "Retención judicial que se deposita en la cuenta judicial",
+            "example": "473537.37"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "UpdatePayrollLinesDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayrollLineUpdateDto"
+            }
+          }
+        },
+        "required": [
+          "lines"
+        ]
+      },
+      "AddPayrollLineDto": {
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "employeeId"
+        ]
+      },
+      "PayrollDateDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "YYYY-MM-DD, no futura",
+            "example": "2026-12-05"
+          }
+        },
+        "required": [
+          "date"
+        ]
+      },
+      "ReversePayrollRunDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 191
           }
         },
         "required": [
