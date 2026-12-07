@@ -76,4 +76,8 @@ export const routes = {
   treasury: {
     root: "/treasury",
   },
+
+  payroll: {
+    root: "/payroll",
+  },
 } as const;

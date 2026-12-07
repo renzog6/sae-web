@@ -52,13 +52,24 @@ export interface EmployeeAccountEntry {
   reversalOfId: number | null;
   createdAt: string;
   createdBy?: UserRef;
+  /** Si lo generó una liquidación de sueldos */
+  payrollLine?: { runId: number } | null;
   /** Saldo después del movimiento */
   balance: string;
   reversed: boolean;
 }
 
 export interface EmployeeAccount {
-  employee: { id: number; companyId: number | null; name: string };
+  employee: {
+    id: number;
+    companyId: number | null;
+    name: string;
+    bankName: string | null;
+    bankCbu: string | null;
+    bankAlias: string | null;
+    hasAlimonyRetention: boolean;
+    alimonyReference: string | null;
+  };
   currentSalary: EmployeeSalary | null;
   currentBalance: string;
   from: string | null;

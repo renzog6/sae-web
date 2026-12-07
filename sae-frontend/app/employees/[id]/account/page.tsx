@@ -4,6 +4,7 @@
 import { useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { useSession } from "next-auth/react";
+import Link from "next/link";
 import { FileDown, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ import {
 } from "@/components/treasury/treasury-ui";
 import {
   AccountEntryDialog,
+  PaymentInfoDialog,
   ReverseEntryDialog,
   SalaryDialog,
 } from "@/components/employees/employee-account-dialogs";
@@ -63,12 +65,15 @@ function SummaryTile({
   caption,
   tone,
   action,
+  compact,
 }: {
   label: string;
   value: string;
   caption?: string;
   tone?: "positive" | "negative";
   action?: React.ReactNode;
+  /** Texto largo (CBU): letra más chica y corte de línea */
+  compact?: boolean;
 }) {
   return (
     <div className="rounded-lg border bg-card p-4">
@@ -78,7 +83,8 @@ function SummaryTile({
       </div>
       <p
         className={cn(
-          "mt-1 text-2xl font-semibold tabular-nums",
+          "mt-1 font-semibold tabular-nums",
+          compact ? "break-all font-mono text-base" : "text-2xl",
           tone === "negative" && "text-red-600",
         )}
       >
@@ -108,6 +114,7 @@ export default function EmployeeAccountPage() {
 
   const [entryOpen, setEntryOpen] = useState(false);
   const [salaryOpen, setSalaryOpen] = useState(false);
+  const [bankOpen, setBankOpen] = useState(false);
   const [toReverse, setToReverse] = useState<EmployeeAccountEntry | null>(null);
   const [salaryToDelete, setSalaryToDelete] = useState<EmployeeSalary | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -154,7 +161,7 @@ export default function EmployeeAccountPage() {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
         {data ? (
           <SummaryTile
             label="Saldo actual"
@@ -177,6 +184,36 @@ export default function EmployeeAccountPage() {
             <Button size="sm" variant="outline" onClick={() => setSalaryOpen(true)}>
               <Pencil className="mr-1.5 h-3.5 w-3.5" />
               Cambiar
+            </Button>
+          }
+        />
+        <SummaryTile
+          compact={!!(data?.employee.bankCbu || data?.employee.bankAlias)}
+          label="Datos de liquidación"
+          value={
+            data
+              ? data.employee.bankCbu || data.employee.bankAlias || "Sin cargar"
+              : "…"
+          }
+          caption={[
+            data?.employee.bankCbu || data?.employee.bankAlias
+              ? [data.employee.bankName, data.employee.bankCbu && data.employee.bankAlias]
+                  .filter(Boolean)
+                  .join(" · ") || "Para el reporte de depósitos"
+              : "CBU o alias para el reporte de depósitos",
+            data?.employee.hasAlimonyRetention
+              ? `Con retención alimentaria${data.employee.alimonyReference ? ` (${data.employee.alimonyReference})` : ""}`
+              : "Sin retención alimentaria",
+          ].join(" · ")}
+          action={
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!data}
+              onClick={() => setBankOpen(true)}
+            >
+              <Pencil className="mr-1.5 h-3.5 w-3.5" />
+              Editar
             </Button>
           }
         />
@@ -311,6 +348,13 @@ export default function EmployeeAccountPage() {
                     <StatusBadge tone="danger">Reversado</StatusBadge>
                   ) : entry.reversalOfId != null ? (
                     <StatusBadge tone="neutral">Reversa</StatusBadge>
+                  ) : entry.payrollLine ? (
+                    <Link
+                      href="/payroll"
+                      title="Generado por la liquidación de sueldos; se corrige anulándola"
+                    >
+                      <StatusBadge tone="info">Liquidación</StatusBadge>
+                    </Link>
                   ) : (
                     <Button
                       size="sm"
@@ -406,6 +450,14 @@ export default function EmployeeAccountPage() {
         open={salaryOpen}
         onOpenChange={setSalaryOpen}
       />
+      {data && (
+        <PaymentInfoDialog
+          employeeId={employeeId}
+          current={data.employee}
+          open={bankOpen}
+          onOpenChange={setBankOpen}
+        />
+      )}
       <ReverseEntryDialog
         employeeId={employeeId}
         entry={toReverse}

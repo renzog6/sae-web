@@ -56,7 +56,14 @@ SAE Frontend is a Next.js 16 App Router application using TypeScript 5.x, Tailwi
 - **🧾 Employee accounts**: ADMIN-only "Cuenta corriente" tab in the employee
   profile with the agreed salary history, a running-balance ledger (salary,
   bank/judicial deposits, cash payments, advances, deductions, adjustments),
-  reversals instead of edits, and Excel export.
+  reversals instead of edits, Excel export, and the payroll data (bank account
+  and the food-support withholding flag).
+- **🧮 Payroll**: ADMIN-only `/payroll` screen for the monthly run per company:
+  editable draft, confirm (credits salaries), register deposits, void, deposits
+  report (PDF/Excel) and a food-support withholdings Excel.
+- **🏠 Dashboard and navigation**: the home dashboard shows live figures from
+  `/dashboard/summary` and pending tasks; the sidebar is grouped by area, stays
+  fixed on desktop and collapses to icons.
 - **💵 Treasury**: The authenticated `/treasury` workspace supports cash boxes,
   balances, income/expense movements, company/employee payments, transfers,
   advances, and employee expense renditions. ADMIN manages financial approvals;

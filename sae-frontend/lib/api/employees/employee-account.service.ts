@@ -9,6 +9,7 @@ import type {
   EmployeeSalary,
   ReverseAccountEntryDto,
 } from "@/lib/types/domain/employee-account";
+import type { UpdatePaymentInfoDto } from "@/lib/types/domain/payroll";
 
 interface ApiResponse<T> {
   data: T;
@@ -83,6 +84,15 @@ export const EmployeeAccountService = {
     return (
       await ApiClient.post<ApiResponse<EmployeeAccountEntry>>(
         `/employees/${employeeId}/account/entries/${entryId}/reverse`,
+        dto,
+      )
+    ).data;
+  },
+  /** Cuenta sueldo y retención alimentaria; un texto vacío borra el dato */
+  async updatePaymentInfo(employeeId: number, dto: UpdatePaymentInfoDto) {
+    return (
+      await ApiClient.patch<ApiResponse<UpdatePaymentInfoDto & { id: number }>>(
+        `/employees/${employeeId}/payment-info`,
         dto,
       )
     ).data;

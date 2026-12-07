@@ -1882,6 +1882,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/employees/{employeeId}/payment-info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Actualizar los datos de liquidación: cuenta sueldo y retención alimentaria
+         * @description Un texto vacío borra el dato; un campo ausente no se modifica.
+         */
+        patch: operations["EmployeeAccountsController_updatePaymentInfo"];
+        trace?: never;
+    };
     "/api/employees/{employeeId}/account": {
         parameters: {
             query?: never;
@@ -1945,6 +1965,168 @@ export interface paths {
         };
         /** Exportar la cuenta corriente a Excel */
         get: operations["EmployeeAccountsController_exportAccount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liquidaciones, de la más reciente a la más vieja */
+        get: operations["PayrollController_list"];
+        put?: never;
+        /**
+         * Crear el borrador de la liquidación del mes
+         * @description Agrega a los empleados activos de la empresa con el sueldo acordado vigente al último día del mes.
+         */
+        post: operations["PayrollController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liquidación con sus filas, efectivo sugerido y totales */
+        get: operations["PayrollController_findOne"];
+        put?: never;
+        post?: never;
+        /** Eliminar un borrador */
+        delete: operations["PayrollController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/runs/{id}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Agregar un empleado al borrador */
+        post: operations["PayrollController_addLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Actualizar haberes, neto del recibo y retención judicial
+         * @description Los haberes sólo se editan en borrador. El neto y la retención se pueden corregir hasta registrar los depósitos.
+         */
+        patch: operations["PayrollController_updateLines"];
+        trace?: never;
+    };
+    "/api/payroll/runs/{id}/lines/{lineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Quitar un empleado del borrador */
+        delete: operations["PayrollController_removeLine"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/runs/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirmar: acredita los haberes en las cuentas corrientes */
+        post: operations["PayrollController_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/runs/{id}/deposits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Registrar los depósitos en caja de ahorro y cuenta judicial */
+        post: operations["PayrollController_registerDeposits"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/runs/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Anular la liquidación: reversa todos sus movimientos */
+        post: operations["PayrollController_reverse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/runs/{id}/deposits-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reporte de depósitos en PDF o Excel */
+        get: operations["PayrollController_depositsReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/runs/{id}/alimony-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Excel de las retenciones alimentarias del mes */
+        get: operations["PayrollController_alimonyReport"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4073,6 +4255,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resumen del tablero de inicio
+         * @description Conteos de personal, equipos y neumáticos. Para ADMIN suma tesorería pendiente, el estado de la liquidación del mes anterior y los saldos de las cuentas del personal.
+         */
+        get: operations["DashboardController_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reports/generate": {
         parameters: {
             query?: never;
@@ -5168,6 +5370,27 @@ export interface components {
              */
             reason?: string;
         };
+        UpdatePaymentInfoDto: {
+            /** @example Banco Nación */
+            bankName?: string;
+            /**
+             * @description CBU de 22 dígitos
+             * @example 0110599520000001234567
+             */
+            bankCbu?: string;
+            /**
+             * @description Alias de 6 a 20 caracteres
+             * @example juan.perez.sueldo
+             */
+            bankAlias?: string;
+            /** @description Tiene retención alimentaria: la liquidación le pide el importe del mes, que se deposita en la cuenta judicial */
+            hasAlimonyRetention?: boolean;
+            /**
+             * @description Expediente, juzgado o cuenta judicial de la retención
+             * @example Expte. 1234/2024 · Cta. judicial 5678/9
+             */
+            alimonyReference?: string;
+        };
         CreateAccountEntryDto: {
             /**
              * @description Fecha del movimiento, YYYY-MM-DD
@@ -5203,6 +5426,50 @@ export interface components {
              * @description Motivo de la reversa
              * @example Importe mal cargado
              */
+            reason: string;
+        };
+        CreatePayrollRunDto: {
+            /** @description Empresa que liquida */
+            companyId: number;
+            /** @example 2026 */
+            periodYear: number;
+            /** @example 11 */
+            periodMonth: number;
+            notes?: string;
+        };
+        PayrollLineUpdateDto: {
+            /** @description Id de la fila de la liquidación */
+            id: number;
+            /**
+             * @description Haberes del mes (texto decimal). Sólo en borrador.
+             * @example 2600000.00
+             */
+            salary?: string;
+            /**
+             * @description Neto del recibo del estudio contable, que se deposita en la caja de ahorro
+             * @example 1594149.48
+             */
+            netDeposit?: string;
+            /**
+             * @description Retención judicial que se deposita en la cuenta judicial
+             * @example 473537.37
+             */
+            judicialDeposit?: string;
+        };
+        UpdatePayrollLinesDto: {
+            lines: components["schemas"]["PayrollLineUpdateDto"][];
+        };
+        AddPayrollLineDto: {
+            employeeId: number;
+        };
+        PayrollDateDto: {
+            /**
+             * @description YYYY-MM-DD, no futura
+             * @example 2026-12-05
+             */
+            date: string;
+        };
+        ReversePayrollRunDto: {
             reason: string;
         };
         CreateCashBoxDto: Record<string, never>;
@@ -10488,6 +10755,29 @@ export interface operations {
             };
         };
     };
+    EmployeeAccountsController_updatePaymentInfo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePaymentInfoDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     EmployeeAccountsController_findAccount: {
         parameters: {
             query?: {
@@ -10570,6 +10860,260 @@ export interface operations {
             header?: never;
             path: {
                 employeeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayrollController_list: {
+        parameters: {
+            query?: {
+                companyId?: number;
+                periodYear?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayrollController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePayrollRunDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayrollController_findOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayrollController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayrollController_addLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddPayrollLineDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayrollController_updateLines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePayrollLinesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayrollController_removeLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                lineId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayrollController_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayrollDateDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayrollController_registerDeposits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayrollDateDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayrollController_reverse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReversePayrollRunDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayrollController_depositsReport: {
+        parameters: {
+            query?: {
+                format?: "pdf" | "xlsx";
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayrollController_alimonyReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
             };
             cookie?: never;
         };
@@ -14974,6 +15518,23 @@ export interface operations {
             };
             /** @description Item not found with the specified ID */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DashboardController_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

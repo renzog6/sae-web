@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import { FormDialogShell } from "@/components/treasury/cash-box-dialogs";
 import { Field, SelectField, formatMoney } from "@/components/treasury/treasury-ui";
 import { EmployeeAccountService } from "@/lib/api/employees/employee-account.service";
@@ -430,6 +431,136 @@ export function ReverseEntryDialog({
           </DialogFooter>
         </form>
       )}
+    </FormDialogShell>
+  );
+}
+
+// ── Datos de liquidación: cuenta sueldo y retención alimentaria ─────────
+
+export function PaymentInfoDialog({
+  employeeId,
+  current,
+  open,
+  onOpenChange,
+}: {
+  employeeId: number;
+  current: {
+    bankName: string | null;
+    bankCbu: string | null;
+    bankAlias: string | null;
+    hasAlimonyRetention: boolean;
+    alimonyReference: string | null;
+  };
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const [bankName, setBankName] = useState(current.bankName ?? "");
+  const [bankCbu, setBankCbu] = useState(current.bankCbu ?? "");
+  const [bankAlias, setBankAlias] = useState(current.bankAlias ?? "");
+  const [hasAlimony, setHasAlimony] = useState(current.hasAlimonyRetention);
+  const [alimonyReference, setAlimonyReference] = useState(current.alimonyReference ?? "");
+  const action = useEmployeeAccountAction(
+    employeeId,
+    () =>
+      EmployeeAccountService.updatePaymentInfo(employeeId, {
+        bankName: bankName.trim(),
+        bankCbu: bankCbu.replace(/\s/g, ""),
+        bankAlias: bankAlias.trim(),
+        hasAlimonyRetention: hasAlimony,
+        alimonyReference: hasAlimony ? alimonyReference.trim() : "",
+      }),
+    "Datos de liquidación actualizados",
+    () => onOpenChange(false),
+  );
+  const cbu = bankCbu.replace(/\s/g, "");
+  const cbuInvalid = cbu !== "" && !/^\d{22}$/.test(cbu);
+  const aliasInvalid = bankAlias.trim() !== "" && !/^[A-Za-z0-9.-]{6,20}$/.test(bankAlias.trim());
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!cbuInvalid && !aliasInvalid && !action.isPending) action.mutate(undefined);
+  }
+
+  return (
+    <FormDialogShell
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Datos de liquidación"
+      description="La cuenta sueldo sale en el reporte de depósitos. Dejá vacío un campo para borrarlo."
+    >
+      <form className="space-y-4" onSubmit={submit}>
+        <Field label="Banco" htmlFor="bank-name">
+          <Input
+            id="bank-name"
+            maxLength={60}
+            placeholder="Ej.: Banco Nación"
+            value={bankName}
+            onChange={(e) => setBankName(e.target.value)}
+          />
+        </Field>
+        <Field label="CBU (22 dígitos)" htmlFor="bank-cbu">
+          <Input
+            id="bank-cbu"
+            inputMode="numeric"
+            aria-invalid={cbuInvalid}
+            value={bankCbu}
+            onChange={(e) => setBankCbu(e.target.value)}
+          />
+          {cbuInvalid && (
+            <p className="text-xs text-destructive">El CBU debe tener 22 dígitos.</p>
+          )}
+        </Field>
+        <Field label="Alias" htmlFor="bank-alias">
+          <Input
+            id="bank-alias"
+            maxLength={20}
+            aria-invalid={aliasInvalid}
+            value={bankAlias}
+            onChange={(e) => setBankAlias(e.target.value)}
+          />
+          {aliasInvalid && (
+            <p className="text-xs text-destructive">
+              De 6 a 20 caracteres: letras, números, punto o guion.
+            </p>
+          )}
+        </Field>
+        <div className="space-y-3 rounded-md border p-3">
+          <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+            <Checkbox
+              id="alimony-flag"
+              checked={hasAlimony}
+              onCheckedChange={(value) => setHasAlimony(value === true)}
+              className="mt-0.5"
+            />
+            <span>
+              <span className="font-medium">Tiene retención alimentaria</span>
+              <span className="block text-xs text-muted-foreground">
+                La liquidación le pide el importe de cada mes, según el recibo del estudio
+                contable, y lo registra como depósito en la cuenta judicial.
+              </span>
+            </span>
+          </label>
+          {hasAlimony && (
+            <Field label="Expediente o cuenta judicial (opcional)" htmlFor="alimony-reference">
+              <Input
+                id="alimony-reference"
+                maxLength={100}
+                placeholder="Ej.: Expte. 1234/2024 · Cta. judicial 5678/9"
+                value={alimonyReference}
+                onChange={(e) => setAlimonyReference(e.target.value)}
+              />
+            </Field>
+          )}
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            Cancelar
+          </Button>
+          <Button type="submit" disabled={cbuInvalid || aliasInvalid || action.isPending}>
+            {action.isPending ? "Guardando…" : "Guardar"}
+          </Button>
+        </DialogFooter>
+      </form>
     </FormDialogShell>
   );
 }

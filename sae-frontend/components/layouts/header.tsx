@@ -24,6 +24,7 @@ import {
 import { Menu, Bell, User, Settings, LogOut } from "lucide-react";
 
 import { GlobalSearch } from "@/components/ui/global-search";
+import { useDashboardSummary } from "@/lib/hooks/useDashboard";
 
 interface HeaderProps {
   onMenuClick: () => void;
@@ -46,13 +47,16 @@ export function Header({ onMenuClick }: HeaderProps) {
     tires: "Neumáticos",
     treasury: "Tesorería",
     account: "Cuenta corriente",
+    payroll: "Sueldos",
   };
 
   const segments = (pathname || "/")
     .split("?")[0]
     .split("#")[0]
     .split("/")
-    .filter(Boolean);
+    .filter(Boolean)
+    // «Inicio» ya enlaza al tablero
+    .filter((seg, idx) => !(idx === 0 && seg === "dashboard"));
 
   const crumbs = segments.map((seg, idx) => {
     const href = "/" + segments.slice(0, idx + 1).join("/");
@@ -85,6 +89,8 @@ export function Header({ onMenuClick }: HeaderProps) {
           size="icon"
           className="mr-4 text-laurel-700"
           onClick={onMenuClick}
+          aria-label="Mostrar u ocultar el menú"
+          title="Menú"
         >
           <Menu className="w-5 h-5" />
         </Button>
@@ -133,16 +139,7 @@ export function Header({ onMenuClick }: HeaderProps) {
           <GlobalSearch />
         </div>
 
-        <Button
-          variant="ghost"
-          size="icon"
-          className="relative text-laurel-600"
-        >
-          <Bell className="w-5 h-5" />
-          <span className="absolute flex items-center justify-center w-4 h-4 text-xs text-white bg-destructive/100 rounded-full -top-1 -right-1">
-            3
-          </span>
-        </Button>
+        <PendingBell isAdmin={session?.user?.role === "ADMIN"} />
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -182,5 +179,39 @@ export function Header({ onMenuClick }: HeaderProps) {
         </DropdownMenu>
       </div>
     </header>
+  );
+}
+
+/** Campana con las tareas pendientes de tesorería y sueldos (sólo ADMIN) */
+function PendingBell({ isAdmin }: { isAdmin: boolean }) {
+  const summary = useDashboardSummary(isAdmin);
+  if (!isAdmin) return null;
+  const admin = summary.data?.admin;
+  const payrollPending = admin
+    ? admin.payroll.runs.length === 0 ||
+      admin.payroll.runs.some((r) => r.status === "DRAFT" || !r.depositsRegistered)
+    : false;
+  const count = admin
+    ? admin.treasury.pendingPaymentOrders +
+      admin.treasury.submittedRenditions +
+      (payrollPending ? 1 : 0)
+    : 0;
+  return (
+    <Button
+      asChild
+      variant="ghost"
+      size="icon"
+      className="relative text-laurel-600"
+      title={count ? `${count} tareas pendientes` : "Sin tareas pendientes"}
+    >
+      <Link href="/dashboard" aria-label={`Pendientes: ${count}`}>
+        <Bell className="w-5 h-5" />
+        {count > 0 && (
+          <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-white">
+            {count > 9 ? "9+" : count}
+          </span>
+        )}
+      </Link>
+    </Button>
   );
 }

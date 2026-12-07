@@ -3,7 +3,8 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { mainMenu } from "@/lib/navigation";
+import { useSession } from "next-auth/react";
+import { visibleNavGroups } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { Search } from "lucide-react";
 import {
@@ -19,6 +20,8 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 export function GlobalSearch() {
   const [open, setOpen] = useState(false);
   const router = useRouter();
+  const { data: session } = useSession();
+  const groups = visibleNavGroups(session?.user?.role);
 
   // ⌨️ Ctrl + K / Cmd + K abre/cierra el buscador
   useEffect(() => {
@@ -59,18 +62,26 @@ export function GlobalSearch() {
             <CommandInput placeholder="Buscar sección..." />
             <CommandList>
               <CommandEmpty>No se encontraron resultados.</CommandEmpty>
-              <CommandGroup heading="Navegación principal">
-                {mainMenu.map((item) => (
-                  <CommandItem
-                    key={item.href}
-                    onSelect={() => handleSelect(item.href)}
-                    className="flex items-center gap-2 cursor-pointer"
-                  >
-                    <item.icon className="w-4 h-4 text-muted-foreground" />
-                    <span>{item.title}</span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
+              {groups.map((group) => (
+                <CommandGroup key={group.title} heading={group.title}>
+                  {group.items.map((item) => (
+                    <CommandItem
+                      key={item.href}
+                      value={`${item.title} ${item.description ?? ""}`}
+                      onSelect={() => handleSelect(item.href)}
+                      className="flex items-center gap-2 cursor-pointer"
+                    >
+                      <item.icon className="w-4 h-4 text-muted-foreground" />
+                      <span>{item.title}</span>
+                      {item.description && (
+                        <span className="ml-auto truncate text-xs text-muted-foreground">
+                          {item.description}
+                        </span>
+                      )}
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              ))}
             </CommandList>
           </Command>
         </DialogContent>
