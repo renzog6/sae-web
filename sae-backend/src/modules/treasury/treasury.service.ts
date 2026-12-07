@@ -10,10 +10,15 @@ import {
   CashMovementType,
   CashPaymentPurpose,
   CashRenditionStatus,
+  EmployeeStatus,
   PaymentOrderStatus,
   Role,
   Prisma,
 } from "../../../generated/prisma/client";
+import {
+  recordTreasuryPayment,
+  reverseTreasuryPayment,
+} from "../employees/employee-accounts/employee-account.treasury";
 import { PDFDocument } from "pdf-lib";
 import {
   CashReceiptPdfService,
@@ -30,11 +35,13 @@ import { CreatePaymentOrderDto } from "./dto/create-payment-order.dto";
 import { CreateRenditionItemDto } from "./dto/create-rendition-item.dto";
 import { ReverseCashMovementDto } from "./dto/reverse-cash-movement.dto";
 import { ReturnCashRenditionDto } from "./dto/return-cash-rendition.dto";
+import { ListPaymentOrdersQueryDto } from "./dto/list-payment-orders-query.dto";
 
 const RECEIPT_PURPOSE_LABELS: Record<CashPaymentPurpose, string> = {
   EXPENSE: "Gasto",
-  EMPLOYEE_ADVANCE: "Adelanto a empleado",
+  EMPLOYEE_ADVANCE: "Fondos a rendir",
   SALARY: "Sueldo",
+  SALARY_ADVANCE: "Adelanto de sueldo",
   OTHER: "Otros",
 };
 
@@ -665,18 +672,36 @@ export class TreasuryService {
   }
 
   async createPaymentOrder(dto: CreatePaymentOrderDto, actor: TreasuryActor) {
+    return this.prisma.$transaction(
+      async (tx) => ({ data: await this.issuePaymentOrder(tx, dto, actor) }),
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
+  }
+
+  /**
+   * Emite una orden PENDING dentro de una transacción ajena. La liquidación de
+   * sueldos la usa para generar todas las órdenes de efectivo juntas
+   * (`payrollLineId`).
+   */
+  async issuePaymentOrder(
+    tx: Prisma.TransactionClient,
+    dto: CreatePaymentOrderDto,
+    actor: TreasuryActor,
+    options: { payrollLineId?: number } = {},
+  ) {
     const amount = new Prisma.Decimal(dto.amount);
     if (!amount.gt(0)) throw new BadRequestException("El importe debe ser positivo");
     this.validatePayee(dto.payeeCompanyId, dto.payeeEmployeeId, dto.purpose);
 
-    const box = await this.requireOpenCashBox(this.prisma, dto.cashBoxId);
+    await this.lockCashBoxes(tx, [dto.cashBoxId]);
+    const box = await this.requireOpenCashBox(tx, dto.cashBoxId);
     if (box.companyId !== dto.companyId) {
       throw new BadRequestException(
         "La caja y la orden de pago deben pertenecer a la misma empresa",
       );
     }
 
-    const company = await this.prisma.company.findFirst({
+    const company = await tx.company.findFirst({
       where: { id: dto.companyId, isActive: true, deletedAt: null },
       select: { id: true },
     });
@@ -686,7 +711,7 @@ export class TreasuryService {
     let payeeDocument: string | undefined;
     let payeeAddress: string | undefined;
     if (dto.payeeCompanyId != null) {
-      const payee = await this.prisma.company.findFirst({
+      const payee = await tx.company.findFirst({
         where: { id: dto.payeeCompanyId, isActive: true, deletedAt: null },
         select: {
           name: true,
@@ -712,11 +737,15 @@ export class TreasuryService {
       payeeDocument = payee.cuit;
       payeeAddress = this.formatReceiptAddress(payee.addresses[0]);
     } else {
-      const employee = await this.prisma.employee.findFirst({
+      // Un sueldo se puede pagar a un empleado dado de baja (liquidación final).
+      const employee = await tx.employee.findFirst({
         where: {
           id: dto.payeeEmployeeId,
           companyId: dto.companyId,
-          status: "ACTIVE",
+          status:
+            dto.purpose === CashPaymentPurpose.SALARY
+              ? { in: [EmployeeStatus.ACTIVE, EmployeeStatus.TERMINATED] }
+              : EmployeeStatus.ACTIVE,
           isActive: true,
           deletedAt: null,
         },
@@ -743,7 +772,9 @@ export class TreasuryService {
       });
       if (!employee) {
         throw new BadRequestException(
-          "El empleado destinatario debe estar activo y pertenecer a la empresa emisora",
+          dto.purpose === CashPaymentPurpose.SALARY
+            ? "El empleado destinatario debe pertenecer a la empresa emisora"
+            : "El empleado destinatario debe estar activo y pertenecer a la empresa emisora",
         );
       }
       payeeName = `${employee.person.lastName} ${employee.person.firstName}`;
@@ -752,7 +783,7 @@ export class TreasuryService {
     }
 
     if (dto.purpose === CashPaymentPurpose.EXPENSE) {
-      await this.requireExpenseCategory(dto.expenseCategoryCode);
+      await this.requireExpenseCategory(dto.expenseCategoryCode, tx);
     } else if (dto.expenseCategoryCode) {
       throw new BadRequestException(
         "La categoría de gasto sólo corresponde a pagos de tipo gasto",
@@ -774,40 +805,63 @@ export class TreasuryService {
       payeeEmployeeId: dto.payeeEmployeeId,
       createdById: actor.id,
       status: PaymentOrderStatus.PENDING,
+      payrollLineId: options.payrollLineId,
     };
-    return this.prisma.$transaction(
-      async (tx) => {
-        await this.lockCashBoxes(tx, [box.id]);
-        await this.requireOpenCashBox(tx, box.id);
-        if (
-          dto.purpose === CashPaymentPurpose.EMPLOYEE_ADVANCE &&
-          dto.payeeEmployeeId != null
-        ) {
-          const unfinishedRendition = await tx.cashRendition.findFirst({
-            where: {
-              cashBoxId: box.id,
-              employeeId: dto.payeeEmployeeId,
-              advancePaymentOrderId: null,
-              status: {
-                in: [CashRenditionStatus.DRAFT, CashRenditionStatus.SUBMITTED],
-              },
-            },
-            select: { id: true },
-          });
-          if (unfinishedRendition) {
-            throw new ConflictException(
-              "No se puede emitir un adelanto mientras el empleado tenga una rendición sin adelanto pendiente",
-            );
-          }
-        }
-        return { data: await tx.paymentOrder.create({ data }) };
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
-    );
+    if (
+      dto.purpose === CashPaymentPurpose.EMPLOYEE_ADVANCE &&
+      dto.payeeEmployeeId != null
+    ) {
+      const unfinishedRendition = await tx.cashRendition.findFirst({
+        where: {
+          cashBoxId: box.id,
+          employeeId: dto.payeeEmployeeId,
+          advancePaymentOrderId: null,
+          status: {
+            in: [CashRenditionStatus.DRAFT, CashRenditionStatus.SUBMITTED],
+          },
+        },
+        select: { id: true },
+      });
+      if (unfinishedRendition) {
+        throw new ConflictException(
+          "No se puede emitir un adelanto mientras el empleado tenga una rendición sin adelanto pendiente",
+        );
+      }
+    }
+    return tx.paymentOrder.create({ data });
   }
 
-  async findPaymentOrders() {
+  /** Anula una orden pendiente: no movió dinero, así que no deja rastro en caja. */
+  async cancelPaymentOrder(id: number, dto: ReverseCashMovementDto, actor: TreasuryActor) {
+    const reason = dto.reason.trim();
+    if (!reason) throw new BadRequestException("Indicá el motivo");
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockPaymentOrder(tx, id);
+      const order = await tx.paymentOrder.findUniqueOrThrow({ where: { id } });
+      if (order.status !== PaymentOrderStatus.PENDING) {
+        throw new ConflictException("Sólo se anulan órdenes pendientes de pago");
+      }
+      const updated = await tx.paymentOrder.update({
+        where: { id },
+        data: {
+          status: PaymentOrderStatus.CANCELLED,
+          reversedById: actor.id,
+          reversedAt: new Date(),
+          reversalReason: reason.slice(0, 191),
+        },
+      });
+      return { data: updated };
+    });
+  }
+
+  async findPaymentOrders(query: ListPaymentOrdersQueryDto = {}) {
     const orders = await this.prisma.paymentOrder.findMany({
+      where: {
+        ...(query.purpose ? { purpose: query.purpose } : {}),
+        ...(query.status ? { status: query.status } : {}),
+        ...(query.payeeEmployeeId ? { payeeEmployeeId: query.payeeEmployeeId } : {}),
+        ...(query.payrollRunId ? { payrollLine: { runId: query.payrollRunId } } : {}),
+      },
       include: {
         company: { select: { id: true, name: true, businessName: true } },
         payeeCompany: { select: { id: true, name: true, businessName: true } },
@@ -950,6 +1004,8 @@ export class TreasuryService {
           paidById: actor.id,
         },
       });
+      // Sueldo o adelanto de sueldo: débito en la cuenta corriente del empleado.
+      await recordTreasuryPayment(tx, order, actor.id);
       const withReceipt = await this.issueMovementReceipt(tx, movement.id);
       return { data: { order, movement: withReceipt } };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
@@ -1035,6 +1091,7 @@ export class TreasuryService {
           reversalReason: dto.reason.trim(),
         },
       });
+      await reverseTreasuryPayment(tx, order, dto.reason.trim(), actor.id);
       const withReceipt = await this.issueMovementReceipt(tx, movement.id);
       return { data: { order: updated, movement: withReceipt } };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
@@ -1884,7 +1941,8 @@ export class TreasuryService {
     }
     if (
       (purpose === CashPaymentPurpose.EMPLOYEE_ADVANCE ||
-        purpose === CashPaymentPurpose.SALARY) &&
+        purpose === CashPaymentPurpose.SALARY ||
+        purpose === CashPaymentPurpose.SALARY_ADVANCE) &&
       payeeEmployeeId == null
     ) {
       throw new BadRequestException(
@@ -1893,11 +1951,14 @@ export class TreasuryService {
     }
   }
 
-  private async requireExpenseCategory(code?: string) {
+  private async requireExpenseCategory(
+    code?: string,
+    client: Prisma.TransactionClient | PrismaService = this.prisma,
+  ) {
     if (!code) {
       throw new BadRequestException("La categoría del gasto es obligatoria");
     }
-    const category = await this.prisma.cashExpenseCategory.findFirst({
+    const category = await client.cashExpenseCategory.findFirst({
       where: { code, isActive: true },
     });
     if (!category) throw new BadRequestException("Categoría de gasto inválida");

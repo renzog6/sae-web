@@ -7,10 +7,15 @@ import {
 import {
   EmployeeAccountCategory,
   EmployeePaymentMethod,
+  CashPaymentPurpose,
   EmployeeStatus,
+  PaymentOrderStatus,
   PayrollRunStatus,
   Prisma,
+  Role,
 } from "../../../../generated/prisma/client";
+import { TreasuryService } from "../../treasury/treasury.service";
+import { CreateCashOrdersDto } from "./dto/create-cash-orders.dto";
 import { PrismaService } from "@prisma/prisma.service";
 import { lockEmployees } from "../employee-accounts/employee-account.lock";
 import { parseDateOnly, todayDateOnly } from "../employee-accounts/employee-account.math";
@@ -53,6 +58,19 @@ const LINE_INCLUDE = {
       person: { select: { firstName: true, lastName: true, cuil: true, dni: true } },
     },
   },
+  paymentOrders: {
+    where: { status: { not: PaymentOrderStatus.CANCELLED } },
+    orderBy: { id: "asc" },
+    select: {
+      id: true,
+      number: true,
+      status: true,
+      amount: true,
+      issueDate: true,
+      paymentDate: true,
+      cashBox: { select: { id: true, name: true } },
+    },
+  },
 } satisfies Prisma.PayrollRunLineInclude;
 
 type LineWithEmployee = Prisma.PayrollRunLineGetPayload<{ include: typeof LINE_INCLUDE }>;
@@ -61,14 +79,16 @@ type LineWithEmployee = Prisma.PayrollRunLineGetPayload<{ include: typeof LINE_I
  * Liquidación del mes (fase B de PLAN-NOMINA-CUENTAS-CORRIENTES.md).
  *
  * Borrador → confirmar (acredita los haberes) → registrar depósitos (debita
- * caja de ahorro y cuenta judicial). Anular reversa todos los movimientos que
- * generó. El efectivo sugerido se informa; su pago llega en la fase C.
+ * caja de ahorro y cuenta judicial) → generar pagos en efectivo (órdenes de
+ * Tesorería; el débito en la cuenta lo registra Tesorería al pagarlas).
+ * Anular reversa todos los movimientos que generó.
  */
 @Injectable()
 export class PayrollService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly reports: PayrollReportService,
+    private readonly treasury: TreasuryService,
   ) {}
 
   async list(query: ListPayrollRunsQueryDto) {
@@ -113,12 +133,18 @@ export class PayrollService {
       .map((line) => this.serializeLine(line, live?.get(line.employeeId)))
       .sort((a, b) => a.employeeName.localeCompare(b.employeeName, "es"));
 
+    const sum = (key: "cashPaid" | "cashPending") =>
+      lines.reduce((t, l) => t.plus(l[key]), new Prisma.Decimal(0)).toFixed(2);
     return {
       data: {
         ...run,
         periodLabel: periodLabel(run.periodYear, run.periodMonth),
         lines,
-        totals: this.serializeTotals(payrollTotals(lines)),
+        totals: {
+          ...this.serializeTotals(payrollTotals(lines)),
+          cashPaid: sum("cashPaid"),
+          cashPending: sum("cashPending"),
+        },
       },
     };
   }
@@ -431,6 +457,30 @@ export class PayrollService {
           where: { runId: id },
           select: { employeeId: true },
         });
+        // Efectivo: lo pagado se devuelve primero en Tesorería; lo pendiente se anula.
+        const orders = await tx.$queryRaw<{ id: number; status: PaymentOrderStatus }[]>`
+          SELECT po.id, po.status FROM payment_orders po
+          JOIN payroll_run_lines l ON l.id = po.payroll_line_id
+          WHERE l.run_id = ${id} ORDER BY po.id FOR UPDATE
+        `;
+        const paid = orders.filter((o) => o.status === PaymentOrderStatus.PAID).length;
+        if (paid > 0) {
+          throw new ConflictException(
+            `Hay ${paid} pago(s) en efectivo ya hechos. Registrá la devolución en Tesorería antes de anular`,
+          );
+        }
+        const pending = orders.filter((o) => o.status === PaymentOrderStatus.PENDING);
+        if (pending.length > 0) {
+          await tx.paymentOrder.updateMany({
+            where: { id: { in: pending.map((o) => o.id) }, status: PaymentOrderStatus.PENDING },
+            data: {
+              status: PaymentOrderStatus.CANCELLED,
+              reversedById: userId,
+              reversedAt: new Date(),
+              reversalReason: `Anulación de la liquidación: ${reason}`.slice(0, 191),
+            },
+          });
+        }
         await lockEmployees(
           tx,
           lines.map((l) => l.employeeId),
@@ -477,6 +527,74 @@ export class PayrollService {
       { timeout: 30_000 },
     );
     return this.findOne(id);
+  }
+
+  /**
+   * Crea una orden de pago de Tesorería (finalidad «Sueldo») por cada fila
+   * elegida. Al pagarla el cajero, Tesorería debita «Pago / Efectivo» en la
+   * cuenta del empleado. Una fila con una orden pendiente o pagada no admite
+   * otra: si el importe estaba mal, se anula la orden en Tesorería y se genera
+   * de nuevo.
+   */
+  async createCashOrders(id: number, dto: CreateCashOrdersDto, userId: number) {
+    const lineIds = dto.lines.map((l) => l.lineId);
+    if (new Set(lineIds).size !== lineIds.length) {
+      throw new BadRequestException("Hay filas repetidas");
+    }
+    let created = 0;
+    await this.prisma.$transaction(
+      async (tx) => {
+        const run = await this.lockRun(tx, id);
+        if (run.status !== PayrollRunStatus.CONFIRMED) {
+          throw new ConflictException(
+            run.status === PayrollRunStatus.DRAFT
+              ? "Primero hay que confirmar la liquidación"
+              : "La liquidación está anulada",
+          );
+        }
+        const lines = new Map(
+          (
+            await tx.payrollRunLine.findMany({
+              where: { runId: id, id: { in: lineIds } },
+              include: LINE_INCLUDE,
+            })
+          ).map((l) => [l.id, l]),
+        );
+        const label = periodLabel(run.periodYear, run.periodMonth);
+        const actor = { id: userId, companyId: run.companyId, role: Role.ADMIN };
+        for (const item of dto.lines) {
+          const line = lines.get(item.lineId);
+          if (!line) {
+            throw new BadRequestException(`La fila ${item.lineId} no pertenece a esta liquidación`);
+          }
+          if (!new Prisma.Decimal(item.amount).gt(0)) {
+            throw new BadRequestException(`El efectivo de ${this.employeeName(line)} debe ser mayor a cero`);
+          }
+          if (line.paymentOrders.some((o) => o.status === PaymentOrderStatus.PENDING)) {
+            throw new ConflictException(
+              `${this.employeeName(line)} ya tiene una orden de efectivo pendiente de pago`,
+            );
+          }
+          await this.treasury.issuePaymentOrder(
+            tx,
+            {
+              cashBoxId: dto.cashBoxId,
+              companyId: run.companyId,
+              payeeEmployeeId: line.employeeId,
+              amount: item.amount,
+              purpose: CashPaymentPurpose.SALARY,
+              concept: `Sueldo ${label} - efectivo`,
+            },
+            actor,
+            { payrollLineId: line.id },
+          );
+          created += 1;
+        }
+      },
+      { timeout: 30_000, isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
+    const result = await this.findOne(id);
+    return { ...result, created };
   }
 
   async depositsReport(id: number, format: "pdf" | "xlsx", userId: number) {
@@ -634,6 +752,19 @@ export class PayrollService {
   private serializeLine(line: LineWithEmployee, liveBalance?: Prisma.Decimal) {
     const previousBalance = liveBalance ?? line.previousBalance;
     const { employee } = line;
+    const cashSum = (status: PaymentOrderStatus) =>
+      line.paymentOrders
+        .filter((o) => o.status === status)
+        .reduce((t, o) => t.plus(o.amount), new Prisma.Decimal(0));
+    const suggested = suggestedCash(
+      previousBalance,
+      line.salary,
+      line.netDeposit,
+      line.judicialDeposit,
+    );
+    const cashPaid = cashSum(PaymentOrderStatus.PAID);
+    const cashPending = cashSum(PaymentOrderStatus.PENDING);
+    const remaining = suggested.minus(cashPaid).minus(cashPending);
     return {
       id: line.id,
       employeeId: line.employeeId,
@@ -651,12 +782,20 @@ export class PayrollService {
       salary: line.salary.toFixed(2),
       netDeposit: line.netDeposit.toFixed(2),
       judicialDeposit: line.judicialDeposit.toFixed(2),
-      suggestedCash: suggestedCash(
-        previousBalance,
-        line.salary,
-        line.netDeposit,
-        line.judicialDeposit,
-      ).toFixed(2),
+      suggestedCash: suggested.toFixed(2),
+      cashPaid: cashPaid.toFixed(2),
+      cashPending: cashPending.toFixed(2),
+      /** Efectivo que falta ordenar: sugerido − pagado − pendiente (mín. 0). */
+      cashRemaining: (remaining.gt(0) ? remaining : new Prisma.Decimal(0)).toFixed(2),
+      cashOrders: line.paymentOrders.map((o) => ({
+        id: o.id,
+        number: o.number,
+        status: o.status,
+        amount: o.amount.toFixed(2),
+        issueDate: o.issueDate,
+        paymentDate: o.paymentDate,
+        cashBox: o.cashBox,
+      })),
     };
   }
 

@@ -7,5 +7,6 @@ import { CashMovementsExcelService } from "./cash-movements-excel.service";
 @Module({
   controllers: [TreasuryController],
   providers: [TreasuryService, CashReceiptPdfService, CashMovementsExcelService],
+  exports: [TreasuryService],
 })
 export class TreasuryModule {}

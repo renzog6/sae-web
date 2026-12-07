@@ -584,7 +584,8 @@ correcciones son reversas. Los importes viajan como texto decimal (`"1594149.48"
 
 Una liquidación por empresa y mes. Confirmar acredita los haberes en las cuentas
 corrientes; registrar depósitos debita la caja de ahorro y la cuenta judicial;
-anular reversa todo lo que generó.
+el efectivo se paga con órdenes de Tesorería; anular reversa todo lo que generó
+(y se bloquea si hay efectivo pagado sin devolver).
 
 - `GET /payroll/runs?companyId=&periodYear=` - Liquidaciones con totales
 - `POST /payroll/runs` - Crear el borrador (`companyId`, `periodYear`, `periodMonth`)
@@ -594,7 +595,8 @@ anular reversa todo lo que generó.
 - `POST /payroll/runs/:id/lines` / `DELETE /payroll/runs/:id/lines/:lineId` - Agregar o quitar empleados del borrador
 - `POST /payroll/runs/:id/confirm` - Confirmar (`date`)
 - `POST /payroll/runs/:id/deposits` - Registrar depósitos (`date`)
-- `POST /payroll/runs/:id/reverse` - Anular (`reason`)
+- `POST /payroll/runs/:id/cash-orders` - Generar órdenes «Sueldo» en Tesorería (`cashBoxId`, `lines[{lineId, amount}]`)
+- `POST /payroll/runs/:id/reverse` - Anular (`reason`); anula las órdenes de efectivo pendientes
 - `GET /payroll/runs/:id/deposits-report?format=pdf|xlsx` - Reporte de depósitos
 - `GET /payroll/runs/:id/alimony-report` - Excel de retenciones alimentarias
 
@@ -619,10 +621,15 @@ los movimientos; las transferencias actualizan ambas cajas atómicamente.
 - `GET /treasury/transfers` - Consultar transferencias (ADMIN)
 - `POST /treasury/transfers` - Crear transferencia (ADMIN)
 - `POST /treasury/transfers/:id/reverse` - Reversar transferencia (ADMIN)
-- `GET /treasury/payment-orders` - Consultar órdenes de pago (ADMIN)
+- `GET /treasury/payment-orders?purpose=&status=&payeeEmployeeId=&payrollRunId=` - Consultar órdenes de pago (ADMIN)
 - `POST /treasury/payment-orders` - Crear orden de pago (ADMIN)
 - `POST /treasury/payment-orders/:id/pay` - Pagar una orden (ADMIN)
+- `POST /treasury/payment-orders/:id/cancel` - Anular una orden pendiente (`reason`, ADMIN)
 - `POST /treasury/payment-orders/:id/reverse` - Registrar reembolso y reversa (ADMIN)
+
+Las órdenes `SALARY` y `SALARY_ADVANCE` («Adelanto de sueldo») debitan la cuenta
+corriente del empleado al pagarse y la reversan con la devolución. `SALARY` admite
+empleados dados de baja (liquidación final). `EMPLOYEE_ADVANCE` son fondos a rendir.
 - `GET /treasury/renditions` - Consultar rendiciones
 - `POST /treasury/renditions` - Comenzar rendición
 - `GET /treasury/renditions/:id` - Ver una rendición

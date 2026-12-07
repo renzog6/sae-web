@@ -1382,8 +1382,9 @@ enum CashMovementType {
 
 enum CashPaymentPurpose {
   EXPENSE
-  EMPLOYEE_ADVANCE
+  EMPLOYEE_ADVANCE // Fondos a rendir (se concilian con rendiciones)
   SALARY
+  SALARY_ADVANCE // Adelanto de sueldo: se descuenta de la cuenta corriente del empleado
   OTHER
 }
 
@@ -1614,9 +1615,13 @@ model PaymentOrder {
   reversedAt          DateTime?           @db.DateTime(3)
   reversalReason      String?             @db.VarChar(191)
   receiptPath         String?             @db.VarChar(191)
+  /// Fila de la liquidación que originó el pago en efectivo del sueldo.
+  payrollLineId       Int?                @map("payroll_line_id")
   createdAt           DateTime            @default(now()) @db.DateTime(3)
   updatedAt           DateTime            @updatedAt @db.DateTime(3)
 
+  payrollLine     PayrollRunLine?      @relation(fields: [payrollLineId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  accountEntry    EmployeeAccountEntry?
   cashBox         CashBox?             @relation(fields: [cashBoxId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   company         Company              @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   payeeCompany    Company?             @relation("PaymentOrderPayeeCompany", fields: [payeeCompanyId], references: [id], onDelete: SetNull, onUpdate: Cascade)
@@ -1815,6 +1820,8 @@ model EmployeeAccountEntry {
   notes         String?                 @db.Text
   reversalOfId  Int?                    @unique @map("reversal_of_id")
   payrollLineId Int?                    @map("payroll_line_id")
+  /// Pago en efectivo hecho por Tesorería (orden SALARY o SALARY_ADVANCE).
+  paymentOrderId Int?                   @unique @map("payment_order_id")
   createdById   Int                     @map("created_by_id")
   createdAt     DateTime                @default(now()) @map("created_at") @db.DateTime(3)
 
@@ -1824,6 +1831,7 @@ model EmployeeAccountEntry {
   reversalOf  EmployeeAccountEntry? @relation("EmployeeAccountEntryReversal", fields: [reversalOfId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   reversal    EmployeeAccountEntry? @relation("EmployeeAccountEntryReversal")
   payrollLine PayrollRunLine?       @relation(fields: [payrollLineId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  paymentOrder PaymentOrder?        @relation(fields: [paymentOrderId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([employeeId, date, id])
   @@index([payrollLineId])
@@ -1894,6 +1902,7 @@ model PayrollRunLine {
   run            PayrollRun             @relation(fields: [runId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   employee       Employee               @relation(fields: [employeeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   accountEntries EmployeeAccountEntry[]
+  paymentOrders  PaymentOrder[]
 
   @@unique([runId, employeeId])
   @@index([employeeId])

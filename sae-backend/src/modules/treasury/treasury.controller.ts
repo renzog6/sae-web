@@ -25,6 +25,7 @@ import { CreateCashTransferDto } from "./dto/create-cash-transfer.dto";
 import { CreatePaymentOrderDto } from "./dto/create-payment-order.dto";
 import { CreateRenditionItemDto } from "./dto/create-rendition-item.dto";
 import { ListCashMovementsQueryDto } from "./dto/list-cash-movements-query.dto";
+import { ListPaymentOrdersQueryDto } from "./dto/list-payment-orders-query.dto";
 import { ExportCashMovementsQueryDto } from "./dto/export-cash-movements-query.dto";
 import { MovementReceiptsDto } from "./dto/movement-receipts.dto";
 import { ReverseCashMovementDto } from "./dto/reverse-cash-movement.dto";
@@ -225,9 +226,11 @@ export class TreasuryController {
   }
 
   @Get("payment-orders")
-  @ApiOperation({ summary: "List payment orders" })
-  findPaymentOrders() {
-    return this.treasuryService.findPaymentOrders();
+  @ApiOperation({
+    summary: "List payment orders, filtered by purpose, status, employee or payroll run",
+  })
+  findPaymentOrders(@Query() query: ListPaymentOrdersQueryDto) {
+    return this.treasuryService.findPaymentOrders(query);
   }
 
   @Post("payment-orders")
@@ -246,6 +249,16 @@ export class TreasuryController {
     @Req() req: { user: TreasuryActor },
   ) {
     return this.treasuryService.payPaymentOrder(id, req.user);
+  }
+
+  @Post("payment-orders/:id/cancel")
+  @ApiOperation({ summary: "Cancel a pending payment order with a reason" })
+  cancelPaymentOrder(
+    @Param("id", ParseIntPipe) id: number,
+    @Body() dto: ReverseCashMovementDto,
+    @Req() req: { user: TreasuryActor },
+  ) {
+    return this.treasuryService.cancelPaymentOrder(id, dto, req.user);
   }
 
   @Post("payment-orders/:id/reverse")

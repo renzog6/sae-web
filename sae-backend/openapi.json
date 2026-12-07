@@ -6930,6 +6930,46 @@
         ]
       }
     },
+    "/api/payroll/runs/{id}/cash-orders": {
+      "post": {
+        "description": "Una orden «Sueldo» pendiente por fila. Al pagarla en Tesorería se debita «Pago / Efectivo» en la cuenta del empleado.",
+        "operationId": "PayrollController_createCashOrders",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCashOrdersDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Generar las órdenes de pago en efectivo en Tesorería",
+        "tags": [
+          "payroll"
+        ]
+      }
+    },
     "/api/payroll/runs/{id}/reverse": {
       "post": {
         "operationId": "PayrollController_reverse",
@@ -7473,7 +7513,7 @@
             "bearer": []
           }
         ],
-        "summary": "List payment orders",
+        "summary": "List payment orders, filtered by purpose, status, employee or payroll run",
         "tags": [
           "treasury"
         ]
@@ -7531,6 +7571,45 @@
           }
         ],
         "summary": "Pay a pending order from its assigned cash box",
+        "tags": [
+          "treasury"
+        ]
+      }
+    },
+    "/api/treasury/payment-orders/{id}/cancel": {
+      "post": {
+        "operationId": "TreasuryController_cancelPaymentOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseCashMovementDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancel a pending payment order with a reason",
         "tags": [
           "treasury"
         ]
@@ -15683,6 +15762,43 @@
         },
         "required": [
           "date"
+        ]
+      },
+      "CashOrderLineDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "number",
+            "description": "Id de la fila de la liquidación"
+          },
+          "amount": {
+            "type": "string",
+            "description": "Efectivo a pagar; por defecto el sugerido, se puede redondear",
+            "example": "530000.00"
+          }
+        },
+        "required": [
+          "lineId",
+          "amount"
+        ]
+      },
+      "CreateCashOrdersDto": {
+        "type": "object",
+        "properties": {
+          "cashBoxId": {
+            "type": "number",
+            "description": "Caja abierta de la empresa desde la que se paga"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CashOrderLineDto"
+            }
+          }
+        },
+        "required": [
+          "cashBoxId",
+          "lines"
         ]
       },
       "ReversePayrollRunDto": {

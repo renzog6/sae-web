@@ -36,6 +36,7 @@ const ENTRY_INCLUDE = {
   createdBy: { select: { id: true, name: true, username: true } },
   reversal: { select: { id: true } },
   payrollLine: { select: { runId: true } },
+  paymentOrder: { select: { id: true, number: true, status: true } },
 } satisfies Prisma.EmployeeAccountEntryInclude;
 
 /**
@@ -313,6 +314,11 @@ export class EmployeeAccountsService {
       }
       if (original.reversal) {
         throw new ConflictException("El movimiento ya fue reversado");
+      }
+      if (original.paymentOrderId != null) {
+        throw new ConflictException(
+          "El movimiento es un pago en efectivo de Tesorería; para corregirlo, registrá la devolución de la orden en Tesorería",
+        );
       }
       if (original.payrollLineId != null) {
         throw new ConflictException(

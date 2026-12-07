@@ -16,6 +16,7 @@ import { Response } from "express";
 import { Role, Roles } from "@common/decorators/roles.decorator";
 import { CurrentUserId } from "@common/decorators/current-user.decorator";
 import { AddPayrollLineDto } from "./dto/add-payroll-line.dto";
+import { CreateCashOrdersDto } from "./dto/create-cash-orders.dto";
 import { CreatePayrollRunDto } from "./dto/create-payroll-run.dto";
 import { DepositsReportQueryDto } from "./dto/deposits-report-query.dto";
 import { ListPayrollRunsQueryDto } from "./dto/list-payroll-runs-query.dto";
@@ -103,6 +104,20 @@ export class PayrollController {
     @CurrentUserId() userId: number | undefined,
   ) {
     return this.service.registerDeposits(id, dto, this.requireUser(userId));
+  }
+
+  @Post(":id/cash-orders")
+  @ApiOperation({
+    summary: "Generar las órdenes de pago en efectivo en Tesorería",
+    description:
+      "Una orden «Sueldo» pendiente por fila. Al pagarla en Tesorería se debita «Pago / Efectivo» en la cuenta del empleado.",
+  })
+  createCashOrders(
+    @Param("id", ParseIntPipe) id: number,
+    @Body() dto: CreateCashOrdersDto,
+    @CurrentUserId() userId: number | undefined,
+  ) {
+    return this.service.createCashOrders(id, dto, this.requireUser(userId));
   }
 
   @Post(":id/reverse")
