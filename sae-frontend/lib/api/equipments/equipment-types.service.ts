@@ -1,0 +1,63 @@
+// filepath: sae-frontend/lib/api/equipments/equipment-types.service.ts
+
+import { BaseApiService } from "@/lib/api/base-api.service";
+import { ApiClient } from "@/lib/api/apiClient";
+import { ApiErrorHandler } from "@/lib/utils/api-error-handler";
+import { QueryBuilder } from "@/lib/api/queryBuilder";
+
+import {
+  EquipmentType,
+  CreateEquipmentTypeDto,
+  UpdateEquipmentTypeDto,
+} from "@/lib/types/domain/equipment";
+
+import { BaseQueryParams, PaginatedResponse } from "@/lib/types/core/api";
+
+// Query params extendidos
+export interface EquipmentTypesQueryParams extends BaseQueryParams {
+  categoryId?: number;
+}
+
+class EquipmentTypesServiceClass extends BaseApiService<
+  EquipmentType,
+  CreateEquipmentTypeDto,
+  UpdateEquipmentTypeDto
+> {
+  protected basePath = "/equipment-types";
+
+  /**
+   * Override: getAll con filtros extendidos
+   */
+  async getAll(
+    filter?: EquipmentTypesQueryParams
+  ): Promise<PaginatedResponse<EquipmentType>> {
+    return ApiErrorHandler.handleApiCall(
+      async () => {
+        const finalUrl = QueryBuilder.buildUrl(this.basePath, filter);
+
+        return ApiClient.get<PaginatedResponse<EquipmentType>>(finalUrl);
+      },
+      this.constructor.name,
+      "getAll",
+      { filter }
+    );
+  }
+
+  /**
+   * GET por categoría
+   * GET /equipments/types/category/:categoryId
+   */
+  async getByCategory(categoryId: number): Promise<EquipmentType[]> {
+    return ApiErrorHandler.handleApiCall(
+      async () => {
+        const url = `${this.basePath}/by-category/${categoryId}`;
+        return ApiClient.get<EquipmentType[]>(url);
+      },
+      this.constructor.name,
+      "getByCategory",
+      { categoryId }
+    );
+  }
+}
+
+export const EquipmentTypesService = new EquipmentTypesServiceClass();
