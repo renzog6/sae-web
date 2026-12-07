@@ -6,6 +6,7 @@ import type {
   PayrollDateDto,
   PayrollRun,
   PayrollRunSummary,
+  PayrollReceiptsPreview,
   ReversePayrollRunDto,
   UpdatePayrollLinesDto,
 } from "@/lib/types/domain/payroll";
@@ -74,6 +75,17 @@ export const PayrollService = {
         dto,
       )
     );
+  },
+  /** Lee el «Resumen de Sueldos» en PDF; no escribe nada */
+  async previewReceipts(id: number, file: File) {
+    const form = new FormData();
+    form.append("file", file);
+    return (
+      await ApiClient.post<ApiResponse<PayrollReceiptsPreview>>(
+        `${base}/${id}/receipts-preview`,
+        form,
+      )
+    ).data;
   },
   async reverse(id: number, dto: ReversePayrollRunDto) {
     return (await ApiClient.post<ApiResponse<PayrollRun>>(`${base}/${id}/reverse`, dto)).data;

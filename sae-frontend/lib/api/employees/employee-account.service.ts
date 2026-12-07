@@ -3,10 +3,13 @@ import { ApiClient } from "@/lib/api/apiClient";
 import type {
   CreateAccountEntryDto,
   CreateEmployeeSalaryDto,
+  CreateOpeningBalancesDto,
   EmployeeAccount,
   EmployeeAccountEntry,
+  EmployeeBalances,
   EmployeeSalaries,
   EmployeeSalary,
+  OpeningBalancesPreview,
   ReverseAccountEntryDto,
 } from "@/lib/types/domain/employee-account";
 import type { UpdatePaymentInfoDto } from "@/lib/types/domain/payroll";
@@ -103,5 +106,57 @@ export const EmployeeAccountService = {
       `/employees/${employeeId}/account/export${rangeQuery(range)}`,
     );
     saveBlob(blob, fileName);
+  },
+};
+
+export interface BalancesQuery {
+  companyId: number;
+  /** YYYY-MM-DD inclusive; por defecto hoy */
+  date?: string;
+  includeTerminated?: boolean;
+}
+
+function balancesQuery(query: BalancesQuery) {
+  const params = new URLSearchParams({ companyId: String(query.companyId) });
+  if (query.date) params.set("date", query.date);
+  if (query.includeTerminated) params.set("includeTerminated", "true");
+  return `?${params.toString()}`;
+}
+
+/** Saldos de todos los empleados y carga del saldo inicial (sólo ADMIN) */
+export const EmployeeBalancesService = {
+  async getBalances(query: BalancesQuery) {
+    return (
+      await ApiClient.get<ApiResponse<EmployeeBalances>>(
+        `/employee-accounts/balances${balancesQuery(query)}`,
+      )
+    ).data;
+  },
+  async exportBalances(query: BalancesQuery, fileName: string) {
+    const blob = await ApiClient.getBlob(
+      `/employee-accounts/balances/export${balancesQuery(query)}`,
+    );
+    saveBlob(blob, fileName);
+  },
+  /** Lee la planilla histórica y propone el saldo de cada hoja; no escribe nada */
+  async previewOpeningBalances(file: File, companyId: number, cutoffDate: string) {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("companyId", String(companyId));
+    form.append("cutoffDate", cutoffDate);
+    return (
+      await ApiClient.post<ApiResponse<OpeningBalancesPreview>>(
+        "/employee-accounts/opening-balances/preview",
+        form,
+      )
+    ).data;
+  },
+  async createOpeningBalances(dto: CreateOpeningBalancesDto) {
+    return (
+      await ApiClient.post<ApiResponse<{ created: number; date: string }>>(
+        "/employee-accounts/opening-balances",
+        dto,
+      )
+    ).data;
   },
 };

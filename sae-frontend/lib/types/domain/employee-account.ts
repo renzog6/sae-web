@@ -115,3 +115,69 @@ export const accountCategorySide: Record<
 
 export const categoriesWithPaymentMethod: ReadonlySet<EmployeeAccountCategory> =
   new Set(["PAGO", "ADELANTO"]);
+
+// ── Saldos de todos los empleados y saldo inicial (fase D) ──────────────
+
+export type CreateOpeningBalancesDto =
+  components["schemas"]["CreateOpeningBalancesDto"];
+
+export type EmployeeStatus = "ACTIVE" | "SUSPENDED" | "TERMINATED";
+
+export interface EmployeeBalanceRow {
+  employeeId: number;
+  employeeCode: string | null;
+  name: string;
+  cuil: string | null;
+  status: EmployeeStatus;
+  /** Saldo con signo: positivo, la empresa le debe al empleado */
+  balance: string;
+  entries: number;
+  /** YYYY-MM-DD */
+  lastEntryDate: string | null;
+  hasOpeningBalance: boolean;
+}
+
+export interface EmployeeBalances {
+  companyId: number;
+  /** YYYY-MM-DD */
+  date: string;
+  totals: { inFavorOfEmployees: string; inFavorOfCompany: string; net: string };
+  rows: EmployeeBalanceRow[];
+}
+
+export interface OpeningBalanceSheet {
+  sheetName: string;
+  title: string;
+  hireDate: string | null;
+  /** Saldo calculado al corte, con cada importe redondeado a centavos */
+  balance: string;
+  /** Saldo que muestra la planilla en la última fila sumada */
+  sheetBalance: string | null;
+  rowsCounted: number;
+  rowsWithoutDate: number;
+  rowsAfterCutoff: number;
+  firstDate: string | null;
+  lastDate: string | null;
+  employeeId: number | null;
+  matchedBy: "TITLE" | "SHEET_NAME" | null;
+  candidateIds: number[];
+  duplicateMatch: boolean;
+  existingOpening: { date: string; amount: string } | null;
+  existingEntries: number;
+  firstEntryDate: string | null;
+}
+
+export interface OpeningBalancesPreview {
+  cutoffDate: string;
+  fileName: string;
+  employees: Array<{
+    id: number;
+    employeeCode: string | null;
+    name: string;
+    cuil: string | null;
+    status: EmployeeStatus;
+    hasOpeningBalance: boolean;
+  }>;
+  sheets: OpeningBalanceSheet[];
+  skipped: Array<{ sheetName: string; reason: string }>;
+}

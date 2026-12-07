@@ -30,7 +30,7 @@ SAE Frontend is a Next.js 16 App Router application using TypeScript 5.x, Tailwi
 
 - **Version**: 1.1.0
 - **License**: MIT
-- **Framework**: Next.js 16.4.3 (App Router)
+- **Framework**: Next.js 16.5.1 (App Router)
 - **Language**: TypeScript 5.x (strict mode)
 - **UI Framework**: Tailwind CSS 4 + shadcn/ui
 
@@ -62,7 +62,10 @@ SAE Frontend is a Next.js 16 App Router application using TypeScript 5.x, Tailwi
   editable draft, confirm (credits salaries), register deposits, cash payments
   as Treasury payment orders, void, deposits report (PDF/Excel) and a
   food-support withholdings Excel. Salary advances in cash are issued from the
-  employee account and debited when Treasury pays them.
+  employee account and debited when Treasury pays them. The «Saldos» tab lists
+  every employee balance at a date, exports it to Excel and imports opening
+  balances from the legacy spreadsheet with a reviewable preview. «Importar
+  netos (PDF)» fills each line net from the accountant payroll summary PDF.
 - **🏠 Dashboard and navigation**: the home dashboard shows live figures from
   `/dashboard/summary` and pending tasks; the sidebar is grouped by area, stays
   fixed on desktop and collapses to icons.
@@ -171,7 +174,7 @@ The project separates route rendering, reusable UI, API access, server-data hook
 
 ### 🚀 Core Enterprise Framework
 
-- **Next.js** 16.4.3 - React framework with App Router
+- **Next.js** 16.5.1 - React framework with App Router
 - **React** 19.3.1
 - **TypeScript** 5.x - Strict static typing
 

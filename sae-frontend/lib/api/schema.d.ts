@@ -1973,6 +1973,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/employee-accounts/balances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Saldos de las cuentas corrientes de los empleados de una empresa
+         * @description Saldo al día indicado (inclusive). Los dados de baja aparecen si tienen saldo o con `includeTerminated`.
+         */
+        get: operations["EmployeeBalancesController_findBalances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/employee-accounts/balances/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Exportar los saldos a Excel */
+        get: operations["EmployeeBalancesController_exportBalances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/employee-accounts/opening-balances/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leer la planilla histórica y proponer el saldo inicial de cada empleado
+         * @description Una hoja por empleado con las columnas Fecha, Debe y Haber. Suma las filas con fecha hasta el corte y busca el empleado por nombre. No escribe nada.
+         */
+        post: operations["EmployeeBalancesController_previewOpeningBalances"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/employee-accounts/opening-balances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registrar el saldo inicial de varios empleados
+         * @description Crea un movimiento «Saldo inicial» por empleado, todo o nada. 409 si alguno ya tiene saldo inicial vigente.
+         */
+        post: operations["EmployeeBalancesController_createOpeningBalances"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/payroll/runs": {
         parameters: {
             query?: never;
@@ -2098,6 +2175,26 @@ export interface paths {
          * @description Una orden «Sueldo» pendiente por fila. Al pagarla en Tesorería se debita «Pago / Efectivo» en la cuenta del empleado.
          */
         post: operations["PayrollController_createCashOrders"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/runs/{id}/receipts-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leer el «Resumen de Sueldos» en PDF del estudio contable
+         * @description Devuelve el neto de cada empleado del PDF, con la fila de la liquidación que le corresponde (por CUIL o, si no, por nombre). No escribe nada: los netos se aplican con PATCH :id/lines.
+         */
+        post: operations["PayrollController_previewReceipts"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5464,6 +5561,28 @@ export interface components {
              * @example Importe mal cargado
              */
             reason: string;
+        };
+        OpeningBalanceItemDto: {
+            employeeId: number;
+            /**
+             * @description Saldo con signo: positivo, la empresa le debe al empleado; negativo, el empleado le debe a la empresa
+             * @example 1269080.19
+             */
+            amount: string;
+        };
+        CreateOpeningBalancesDto: {
+            companyId: number;
+            /**
+             * @description Fecha del saldo inicial, YYYY-MM-DD
+             * @example 2026-11-30
+             */
+            date: string;
+            /**
+             * @description Detalle del movimiento
+             * @example Planilla al 30/11/2026
+             */
+            detail?: string;
+            items: components["schemas"]["OpeningBalanceItemDto"][];
         };
         CreatePayrollRunDto: {
             /** @description Empresa que liquida */
@@ -10924,6 +11043,102 @@ export interface operations {
             };
         };
     };
+    EmployeeBalancesController_findBalances: {
+        parameters: {
+            query: {
+                /** @description Empresa */
+                companyId: number;
+                /** @description Saldo al día (inclusive), YYYY-MM-DD. Por defecto, hoy. */
+                date?: string;
+                /** @description Incluir empleados dados de baja. Con `false` igual aparecen los que tienen saldo distinto de cero. */
+                includeTerminated?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EmployeeBalancesController_exportBalances: {
+        parameters: {
+            query: {
+                /** @description Empresa */
+                companyId: number;
+                /** @description Saldo al día (inclusive), YYYY-MM-DD. Por defecto, hoy. */
+                date?: string;
+                /** @description Incluir empleados dados de baja. Con `false` igual aparecen los que tienen saldo distinto de cero. */
+                includeTerminated?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EmployeeBalancesController_previewOpeningBalances: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    companyId: number;
+                    /** @example 2026-11-30 */
+                    cutoffDate: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EmployeeBalancesController_createOpeningBalances: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateOpeningBalancesDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     PayrollController_list: {
         parameters: {
             query?: {
@@ -11127,6 +11342,32 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CreateCashOrdersDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayrollController_previewReceipts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
             };
         };
         responses: {

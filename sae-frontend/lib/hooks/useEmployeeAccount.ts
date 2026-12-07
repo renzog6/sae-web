@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   EmployeeAccountService,
+  EmployeeBalancesService,
   type AccountRange,
+  type BalancesQuery,
 } from "@/lib/api/employees/employee-account.service";
 
 export const employeeAccountKeys = {
@@ -50,5 +52,15 @@ export function useEmployeeAccountAction<TInput, TOutput>(
     onError: (error) => {
       toast.error(error instanceof Error ? error.message : "Ocurrió un error");
     },
+  });
+}
+
+/** Saldos de todos los empleados de una empresa. Comparte el prefijo
+ * "employee-account", así que se refresca con cualquier movimiento. */
+export function useEmployeeBalances(query: BalancesQuery | null) {
+  return useQuery({
+    queryKey: ["employee-account", "balances", query] as const,
+    queryFn: () => EmployeeBalancesService.getBalances(query!),
+    enabled: !!query && query.companyId > 0,
   });
 }

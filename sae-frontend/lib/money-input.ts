@@ -29,3 +29,23 @@ export function formatMoneyInput(value: string): string {
   const grouped = int.replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   return `${grouped},${dec.padEnd(2, "0")}`;
 }
+
+/** Como `normalizeMoney`, pero admite un signo menos adelante: "-1.234,50" → "-1234.50" */
+export function normalizeSignedMoney(value: string): string {
+  const trimmed = value.trim();
+  const negative = trimmed.startsWith("-");
+  const body = normalizeMoney(negative ? trimmed.slice(1) : trimmed);
+  return negative ? `-${body}` : body;
+}
+
+export function isValidSignedMoney(value: string) {
+  return /^-?\d{1,13}(?:\.\d{1,2})?$/.test(normalizeSignedMoney(value));
+}
+
+/** Como `formatMoneyInput`, conservando el signo menos */
+export function formatSignedMoneyInput(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed.startsWith("-")) return formatMoneyInput(trimmed);
+  const body = trimmed.slice(1);
+  return isValidMoney(body) ? `-${formatMoneyInput(body)}` : value;
+}

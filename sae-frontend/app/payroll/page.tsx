@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   FileDown,
   FileSpreadsheet,
+  FileUp,
   Landmark,
   Plus,
   Save,
@@ -45,6 +46,8 @@ import {
   normalizeMoney,
 } from "@/components/payroll/payroll-dialogs";
 import { DeleteConfirmationDialog } from "@/components/ui/delete-confirmation-dialog";
+import { BalancesPanel } from "@/components/payroll/balances-panel";
+import { ReceiptsImportDialog } from "@/components/payroll/receipts-import-dialog";
 import { PayrollService } from "@/lib/api/employees/payroll.service";
 import {
   usePayrollAction,
@@ -66,6 +69,8 @@ type EditableField = "salary" | "netDeposit" | "judicialDeposit";
 type LineEdits = Partial<Record<EditableField, string>>;
 
 const COMPANY_STORAGE_KEY = "sae.payroll.companyId";
+
+type PayrollView = "run" | "balances";
 
 const statusTone = {
   DRAFT: "neutral",
@@ -97,6 +102,7 @@ export default function PayrollPage() {
   const [companyId, setCompanyId] = useState<number>();
   const [period, setPeriod] = useState(previousMonth);
   const [selectedRunId, setSelectedRunId] = useState<number>();
+  const [view, setView] = useState<PayrollView>("run");
 
   // Empresas con su cantidad de empleados activos, las que tienen personal primero
   const companyOptions = useMemo(() => {
@@ -152,6 +158,34 @@ export default function PayrollPage() {
           <p className="text-sm text-muted-foreground">
             Liquidación del mes: haberes, depósitos por banco y efectivo a pagar.
           </p>
+          <div
+            role="tablist"
+            aria-label="Vista"
+            className="mt-3 inline-flex rounded-lg border bg-muted/40 p-0.5 text-sm"
+          >
+            {(
+              [
+                ["run", "Liquidación del mes"],
+                ["balances", "Saldos"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={view === key}
+                onClick={() => setView(key)}
+                className={cn(
+                  "rounded-md px-3 py-1.5 font-medium transition",
+                  view === key
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <SelectField
@@ -169,46 +203,63 @@ export default function PayrollPage() {
               </option>
             ))}
           </SelectField>
-          <Field label="Período" htmlFor="payroll-period" className="w-44">
-            <Input
-              id="payroll-period"
-              type="month"
-              value={period}
-              onChange={(e) => {
-                if (!e.target.value) return;
-                setPeriod(e.target.value);
-                setSelectedRunId(undefined);
-              }}
-            />
-          </Field>
+          {view === "run" && (
+            <Field label="Período" htmlFor="payroll-period" className="w-44">
+              <Input
+                id="payroll-period"
+                type="month"
+                value={period}
+                onChange={(e) => {
+                  if (!e.target.value) return;
+                  setPeriod(e.target.value);
+                  setSelectedRunId(undefined);
+                }}
+              />
+            </Field>
+          )}
         </div>
       </div>
 
       {companies.error && <QueryErrorState error={companies.error} />}
-      {runs.error && <QueryErrorState error={runs.error} />}
 
-      {runs.isLoading || (runId && run.isLoading) ? (
-        <Skeleton className="h-80" />
-      ) : run.error ? (
-        <QueryErrorState error={run.error} />
-      ) : run.data ? (
-        <RunView
-          key={`${run.data.id}-${run.data.status}-${run.data.depositsRegisteredAt ?? ""}`}
-          run={run.data}
-          onClose={selectedRunId ? () => setSelectedRunId(undefined) : undefined}
+      {view === "balances" ? (
+        companyId ? (
+          <BalancesPanel
+            companyId={companyId}
+            companyName={(() => {
+              const c = companyOptions.find((o) => o.id === companyId);
+              return c ? c.businessName || c.name : "";
+            })()}
+          />
+        ) : null
+      ) : (
+      <>
+        {runs.error && <QueryErrorState error={runs.error} />}
+
+        {runs.isLoading || (runId && run.isLoading) ? (
+          <Skeleton className="h-80" />
+        ) : run.error ? (
+          <QueryErrorState error={run.error} />
+        ) : run.data ? (
+          <RunView
+            key={`${run.data.id}-${run.data.status}-${run.data.depositsRegisteredAt ?? ""}`}
+            run={run.data}
+            onClose={selectedRunId ? () => setSelectedRunId(undefined) : undefined}
+          />
+        ) : companyId ? (
+          <CreateRunCard companyId={companyId} year={year} month={month} />
+        ) : null}
+
+        <HistoryCard
+          runs={runs.data ?? []}
+          selectedId={runId}
+          onSelect={(r) => {
+            setPeriod(`${r.periodYear}-${String(r.periodMonth).padStart(2, "0")}`);
+            setSelectedRunId(r.status === "REVERSED" ? r.id : undefined);
+          }}
         />
-      ) : companyId ? (
-        <CreateRunCard companyId={companyId} year={year} month={month} />
-      ) : null}
-
-      <HistoryCard
-        runs={runs.data ?? []}
-        selectedId={runId}
-        onSelect={(r) => {
-          setPeriod(`${r.periodYear}-${String(r.periodMonth).padStart(2, "0")}`);
-          setSelectedRunId(r.status === "REVERSED" ? r.id : undefined);
-        }}
-      />
+      </>
+      )}
     </div>
   );
 }
@@ -255,6 +306,7 @@ function RunView({ run, onClose }: { run: PayrollRun; onClose?: () => void }) {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [lineToRemove, setLineToRemove] = useState<PayrollRunLine | null>(null);
   const [cashOpen, setCashOpen] = useState(false);
+  const [receiptsOpen, setReceiptsOpen] = useState(false);
 
   const isDraft = run.status === "DRAFT";
   const depositsDone = !!run.depositsRegisteredAt;
@@ -440,6 +492,12 @@ function RunView({ run, onClose }: { run: PayrollRun; onClose?: () => void }) {
                   </Button>
                 )}
               </>
+            )}
+            {canEditDeposits && (
+              <Button size="sm" variant="outline" onClick={() => setReceiptsOpen(true)}>
+                <FileUp className="mr-2 h-4 w-4" />
+                Importar netos (PDF)
+              </Button>
             )}
             {canEditDeposits && (
               <Button
@@ -717,6 +775,23 @@ function RunView({ run, onClose }: { run: PayrollRun; onClose?: () => void }) {
       <ReversePayrollDialog run={run} open={reverseOpen} onOpenChange={setReverseOpen} />
       {isConfirmed && (
         <CashOrdersDialog run={run} open={cashOpen} onOpenChange={setCashOpen} />
+      )}
+      {receiptsOpen && (
+        <ReceiptsImportDialog
+          run={run}
+          open={receiptsOpen}
+          onOpenChange={setReceiptsOpen}
+          onApply={(nets) =>
+            setEdits((prev) => {
+              const next = { ...prev };
+              for (const [lineId, net] of Object.entries(nets)) {
+                const id = Number(lineId);
+                next[id] = { ...next[id], netDeposit: formatMoneyInput(net) };
+              }
+              return next;
+            })
+          }
+        />
       )}
       <AddEmployeeDialog run={run} open={addOpen} onOpenChange={setAddOpen} />
       <DeleteConfirmationDialog

@@ -112,3 +112,37 @@ export const payrollStatusLabels: Record<PayrollRunStatus, string> = {
 export function payrollPeriodLabel(year: number, month: number) {
   return `${String(month).padStart(2, "0")}/${year}`;
 }
+
+/** Fila del «Resumen de Sueldos» en PDF del estudio contable */
+export interface PayrollReceiptRow {
+  fileNumber: string;
+  name: string;
+  cuil: string;
+  grossWithDeductions: string;
+  grossWithoutDeductions: string;
+  familyAllowance: string;
+  deductions: string;
+  net: string;
+  /** El neto no cierra con haberes − retenciones */
+  netMismatch: boolean;
+  employeeId: number | null;
+  employeeName: string | null;
+  employeeCuil: string | null;
+  matchedBy: "CUIL" | "NAME" | null;
+  /** Fila de la liquidación; null si el empleado no está en ella */
+  lineId: number | null;
+  currentNet: string | null;
+}
+
+export interface PayrollReceiptsPreview {
+  fileName: string;
+  periodYear: number | null;
+  periodMonth: number | null;
+  companyCuit: string | null;
+  declaredCount: number | null;
+  declaredNet: string | null;
+  totalNet: string;
+  warnings: string[];
+  rows: PayrollReceiptRow[];
+  linesWithoutReceipt: number[];
+}
