@@ -1,0 +1,31 @@
+# Dependencias: la imagen instala las suyas (Linux). Copiar las locales rompe
+# los binarios de node_modules/.bin.
+node_modules
+npm-debug.log*
+
+# Salidas de build y caché
+.next
+out
+tsconfig.tsbuildinfo
+
+# Variables de entorno: llegan por build args y por el entorno del contenedor
+.env
+.env.*
+!.env.example
+
+# Herramientas y documentación que no hacen falta en la imagen
+.agents
+.vscode
+.idea
+docs
+*.md
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Git y Docker
+.git
+.gitignore
+Dockerfile
+.dockerignore
