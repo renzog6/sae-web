@@ -362,10 +362,11 @@ default page of 10.
 
 ## 📋 Data Tables
 
-New and migrated tables use `@/components/data-table` (see
-[PLAN-TABLAS.md](../PLAN-TABLAS.md)). `data-table.tsx`, `data-table-v2.tsx` and
-`pagination-bar.tsx` are the previous versions and will be removed once every
-table is migrated.
+List tables use `@/components/data-table` (see
+[PLAN-TABLAS.md](../PLAN-TABLAS.md)). The previous versions (`data-table-v2`,
+`pagination-bar`, `useServerDataTable`) were removed. Payroll, treasury and the
+employee account still use the table in `components/treasury/treasury-ui.tsx`
+until they are migrated.
 
 | Piece | Purpose |
 | --- | --- |
@@ -506,7 +507,7 @@ sae-frontend/
 │   ├── layouts/                       # Layout components
 │   ├── treasury/                      # Cash, payment, and rendition panels
 │   ├── forms/                         # Reusable forms
-│   └── data-table.tsx                 # Generic data table
+│   └── data-table/                    # Standard data table (import from index.ts)
 ├── lib/                               # Business logic & utilities
 │   ├── api/                           # API services
 │   │   ├── apiClient.ts               # HTTP client

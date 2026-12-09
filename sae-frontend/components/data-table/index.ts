@@ -1,9 +1,7 @@
 // filepath: sae-frontend/components/data-table/index.ts
 // API pública de la tabla estándar. Importar desde "@/components/data-table".
-// `data-table.tsx`, `data-table-v2.tsx` y `pagination-bar.tsx` son las
-// versiones anteriores y se eliminan al terminar la migración (PLAN-TABLAS.md).
 
-export { DataTable, type DataTableProps } from "./data-table-view";
+export { DataTable, type DataTableProps } from "./data-table";
 export { DataTableToolbar } from "./data-table-toolbar";
 export { DataTableColumnHeader } from "./data-table-column-header";
 export { DataTablePagination } from "./data-table-pagination";

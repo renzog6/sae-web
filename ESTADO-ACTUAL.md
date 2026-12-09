@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 9 de diciembre de 2026 (tablas: fases 0 a 4; limpieza de planes cerrados, skill de Hermes y CI)
+**Última actualización:** 9 de diciembre de 2026 (tablas: fases 0 a 4 y 6; limpieza de planes cerrados, skill de Hermes y CI)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -288,8 +288,12 @@ de desarrollo `3305`.
 - Tablas, fase 4: equipos, empleados, vacaciones, empresas, neumáticos y
   transacciones usan la tabla nueva en modo servidor (orden, filtros y
   paginación en el backend, estado en la URL, volver atrás conserva la vista).
-  Verificado en el navegador con los conteos de la base. `data-table-v2` y
-  `useServerDataTable` ya no se usan; se borran en la fase 6.
+  Verificado en el navegador con los conteos de la base.
+- Tablas, fase 6: borradas las tablas y hooks anteriores (V1, V2,
+  `PaginationBar`, `useServerDataTable`, `EntityErrorState`,
+  `EntityLoadingState`). Queda la tabla de `treasury-ui.tsx`, que se reemplaza
+  en la fase 5 (sueldos, tesorería, cuenta del empleado, auditoría y stock de
+  neumáticos).
 
 ### CI
 

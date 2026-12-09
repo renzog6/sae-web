@@ -1,6 +1,6 @@
 # Plan de implementación: estandarización de tablas del frontend
 
-**Estado:** en progreso (fases 0 a 4 hechas)
+**Estado:** en progreso (fases 0 a 4 y 6 hechas; falta la fase 5)
 **Última actualización:** 9 de diciembre de 2026
 
 Este plan se actualizará conforme avance la implementación. Se marcarán con `[x]`
@@ -249,9 +249,19 @@ Hoy conviven cuatro formas de armar una tabla:
 
 ### Fase 6: limpieza
 
-- [ ] Borrar `data-table-v2.tsx`, `pagination-bar.tsx`, `useServerDataTable` y
-      la tabla de `treasury-ui.tsx`.
-- [ ] Actualizar `README.md` y `ESTADO-ACTUAL.md`.
+- [x] Borrar `data-table-v2.tsx`, `pagination-bar.tsx` y `useServerDataTable`.
+- [ ] Borrar la tabla de `treasury-ui.tsx`: la usan sueldos, tesorería y la
+      cuenta del empleado; se hace junto con la fase 5.
+- [x] Actualizar `README.md` y `ESTADO-ACTUAL.md`.
+
+**Notas de implementación (fase 6)**
+
+- Borrados, sin usos: `data-table.tsx` (V1), `data-table-v2.tsx`,
+  `pagination-bar.tsx`, `components/hooks/` (`useDataTable` V1 y
+  `useServerDataTable`), `EntityErrorState` y `EntityLoadingState` (los
+  estados de carga y error ahora los dibuja `DataTable`).
+- `data-table-view.tsx` pasó a llamarse `data-table.tsx`; se sigue importando
+  desde `@/components/data-table`.
 
 ## Verificación por fase
 
