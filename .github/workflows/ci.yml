@@ -16,6 +16,10 @@ jobs:
   backend-quality:
     name: Backend quality
     runs-on: ubuntu-latest
+    env:
+      # prisma.config.ts exige DATABASE_URL al cargarse, aunque `prisma generate`
+      # no se conecta a la base. Este job no tiene MySQL.
+      DATABASE_URL: mysql://ci:ci@127.0.0.1:3306/ci
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -194,10 +198,7 @@ jobs:
         working-directory: sae-frontend
         run: npm ci
 
-      - name: Generate Prisma Client
-        working-directory: sae-backend
-        run: npm run prisma:generate
-
+      # Antes de generar: prisma.config.ts lee DATABASE_URL del .env.
       - name: Configure contract environment
         working-directory: sae-backend
         env:
@@ -210,6 +211,10 @@ jobs:
           echo "JWT_SECRET=$JWT_SECRET" >> .env
           echo "NODE_ENV=$NODE_ENV" >> .env
           echo "API_PREFIX=$API_PREFIX" >> .env
+
+      - name: Generate Prisma Client
+        working-directory: sae-backend
+        run: npm run prisma:generate
 
       - name: Apply migrations
         working-directory: sae-backend
