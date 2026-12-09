@@ -1,6 +1,6 @@
 # Plan de implementación: estandarización de tablas del frontend
 
-**Estado:** en progreso (fases 0 a 4 y 6 hechas; falta la fase 5)
+**Estado:** completo (fases 0 a 6)
 **Última actualización:** 9 de diciembre de 2026
 
 Este plan se actualizará conforme avance la implementación. Se marcarán con `[x]`
@@ -241,17 +241,44 @@ Hoy conviven cuatro formas de armar una tabla:
 
 ### Fase 5: tablas especiales
 
-- [ ] Empleado: historial, vacaciones y cuenta.
-- [ ] Auditoría de documentos.
-- [ ] Sueldos y saldos.
-- [ ] Tesorería: pagos, rendiciones, transferencias y cajas.
-- [ ] Stock de neumáticos.
+- [x] Empleado: historial, vacaciones y cuenta.
+- [x] Auditoría de documentos.
+- [x] Sueldos y saldos.
+- [x] Tesorería: pagos, rendiciones, transferencias y cajas.
+- [x] Stock de neumáticos.
+
+**Notas de implementación (fase 5)**
+
+- Listados → `DataTable` completo (modo `client`, con búsqueda, orden,
+  paginación y columnas recordadas): órdenes de pago (filtros de tipo y
+  estado), rendiciones (clic en la fila abre el detalle), transferencias,
+  liquidaciones anteriores, saldos de cuentas corrientes (filtro de estado,
+  100 filas por página como antes), historial y vacaciones del empleado
+  (acciones en el menú de tres puntos) y auditoría de documentos.
+- Tablas de cálculo o edición → `SimpleTable` / `SimpleCell`
+  (`components/data-table/simple-table.tsx`): mismo aspecto que `DataTable`
+  (borde, encabezado fijo, alineación por columna) sin orden ni paginación.
+  Líneas de la liquidación (totales en `footer`), cuenta corriente (saldo al
+  inicio, saldo acumulado y totales), historial de sueldo, ítems de rendición,
+  movimientos de caja (selección y descarga de recibos), importación de saldos
+  iniciales y de recibos, órdenes de efectivo y stock de neumáticos (incluido
+  el detalle desplegable).
+- Los encabezados de importes ahora se alinean a la derecha como sus celdas.
+- Los selectores sueltos de tipo y estado de pagos y el buscador propio de
+  saldos pasaron a la barra de la tabla.
+- Verificado en el navegador: vacaciones del empleado 6 (29), historial del
+  empleado 12 (7), auditoría (1), saldos (61), stock (32). Tesorería y
+  liquidaciones estaban vacías: se crearon dos cajas, una transferencia, dos
+  órdenes (una pagada), una rendición con un gasto y un borrador de
+  liquidación de 61 empleados; se revisaron filas, filtros, acciones por
+  estado, detalle y totales, y después se borró todo (tablas de tesorería y
+  liquidaciones otra vez en 0). La cuenta corriente sólo se vio vacía: no hay
+  movimientos en la base.
 
 ### Fase 6: limpieza
 
 - [x] Borrar `data-table-v2.tsx`, `pagination-bar.tsx` y `useServerDataTable`.
-- [ ] Borrar la tabla de `treasury-ui.tsx`: la usan sueldos, tesorería y la
-      cuenta del empleado; se hace junto con la fase 5.
+- [x] Borrar la tabla de `treasury-ui.tsx` (hecho con la fase 5).
 - [x] Actualizar `README.md` y `ESTADO-ACTUAL.md`.
 
 **Notas de implementación (fase 6)**

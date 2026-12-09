@@ -11,12 +11,11 @@ import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { FormDialogShell } from "@/components/treasury/cash-box-dialogs";
 import {
-  DataCell,
-  DataTable,
   Field,
   StatusBadge,
   formatMoney,
 } from "@/components/treasury/treasury-ui";
+import { SimpleCell, SimpleTable } from "@/components/data-table";
 import { PayrollService } from "@/lib/api/employees/payroll.service";
 import type {
   PayrollReceiptRow,
@@ -130,7 +129,17 @@ export function ReceiptsImportDialog({
             {preview.rows.length} empleado(s) · neto {formatMoney(preview.totalNet)}
           </p>
 
-          <DataTable headers={["", "En el PDF", "Neto", "Empleado", "Neto actual"]}>
+          <SimpleTable
+            maxHeight="50vh"
+            minWidth={560}
+            headers={[
+              { label: "", srLabel: "Cargar" },
+              "En el PDF",
+              { label: "Neto", align: "right" },
+              "Empleado",
+              { label: "Neto actual", align: "right" },
+            ]}
+          >
             {preview.rows.map((r) => {
               const key = rowKey(r);
               const cuilDiffers =
@@ -139,7 +148,7 @@ export function ReceiptsImportDialog({
                 r.employeeCuil.replace(/\D/g, "") !== r.cuil.replace(/\D/g, "");
               return (
                 <tr key={key} className={cn(r.lineId == null && "opacity-70")}>
-                  <DataCell>
+                  <SimpleCell>
                     <Checkbox
                       aria-label={`Cargar el neto de ${r.name}`}
                       disabled={r.lineId == null}
@@ -148,8 +157,8 @@ export function ReceiptsImportDialog({
                         setSelected((prev) => ({ ...prev, [key]: v === true }))
                       }
                     />
-                  </DataCell>
-                  <DataCell>
+                  </SimpleCell>
+                  <SimpleCell>
                     <div className="font-medium">{r.name}</div>
                     <div className="text-xs text-muted-foreground tabular-nums">
                       Legajo {r.fileNumber} · CUIL {r.cuil}
@@ -159,11 +168,11 @@ export function ReceiptsImportDialog({
                         El neto no cierra con haberes − retenciones
                       </div>
                     )}
-                  </DataCell>
-                  <DataCell className="whitespace-nowrap text-right font-medium tabular-nums">
+                  </SimpleCell>
+                  <SimpleCell className="whitespace-nowrap text-right font-medium tabular-nums">
                     {formatMoney(r.net)}
-                  </DataCell>
-                  <DataCell>
+                  </SimpleCell>
+                  <SimpleCell>
                     {r.employeeId == null ? (
                       <StatusBadge tone="danger">Sin coincidencia</StatusBadge>
                     ) : (
@@ -186,18 +195,18 @@ export function ReceiptsImportDialog({
                         )}
                       </div>
                     )}
-                  </DataCell>
-                  <DataCell className="whitespace-nowrap text-right tabular-nums text-muted-foreground">
+                  </SimpleCell>
+                  <SimpleCell className="whitespace-nowrap text-right tabular-nums text-muted-foreground">
                     {r.currentNet == null
                       ? "—"
                       : Number(r.currentNet) === 0
                         ? "sin cargar"
                         : formatMoney(r.currentNet)}
-                  </DataCell>
+                  </SimpleCell>
                 </tr>
               );
             })}
-          </DataTable>
+          </SimpleTable>
 
           {preview.linesWithoutReceipt.length > 0 && (
             <p className="text-xs text-muted-foreground">

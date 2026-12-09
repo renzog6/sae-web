@@ -1,6 +1,7 @@
 // filepath: sae-frontend/components/tire/tire-stock-view.tsx
 "use client";
 
+import { SimpleTable } from "@/components/data-table";
 import React, { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -247,25 +248,31 @@ export function TireStockView() {
       </div>
 
       {/* Tabla por medida */}
-      <div className="overflow-x-auto rounded-lg border bg-card">
-        <table className="w-full text-sm">
-          <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
-            <tr>
-              <th className="px-2 py-2 sm:px-3 font-medium">Medida</th>
-              <th className="whitespace-nowrap px-2 py-2 sm:px-3 text-right font-medium">En stock</th>
-              <th className="hidden px-2 py-2 sm:px-3 text-right font-medium md:table-cell">
-                En taller
-              </th>
-              <th className="hidden px-2 py-2 sm:px-3 text-right font-medium md:table-cell">
-                Montados
-              </th>
-              <th className="hidden px-2 py-2 sm:px-3 font-medium sm:table-cell">Flota</th>
-              <th className="px-2 py-2 sm:px-3 text-right font-medium">Libres</th>
-              <th className="px-2 py-2 sm:px-3 font-medium">Cobertura</th>
-              <th className="hidden w-8 px-2 py-2 sm:table-cell" aria-label="Desplegar" />
-            </tr>
-          </thead>
-          <tbody>
+      <SimpleTable
+        minWidth={0}
+        headers={[
+          { label: "Medida", className: "px-2 sm:px-3" },
+          { label: "En stock", align: "right", className: "px-2 sm:px-3" },
+          {
+            label: "En taller",
+            align: "right",
+            className: "hidden px-2 sm:px-3 md:table-cell",
+          },
+          {
+            label: "Montados",
+            align: "right",
+            className: "hidden px-2 sm:px-3 md:table-cell",
+          },
+          { label: "Flota", className: "hidden px-2 sm:px-3 sm:table-cell" },
+          { label: "Libres", align: "right", className: "px-2 sm:px-3" },
+          { label: "Cobertura", className: "px-2 sm:px-3" },
+          {
+            label: "",
+            srLabel: "Desplegar",
+            className: "hidden w-8 px-2 sm:table-cell",
+          },
+        ]}
+      >
             {isLoading ? (
               Array.from({ length: 5 }).map((_, i) => (
                 <tr key={i} className="border-b last:border-0">
@@ -314,9 +321,7 @@ export function TireStockView() {
                 />
               ))
             )}
-          </tbody>
-        </table>
-      </div>
+      </SimpleTable>
       <p className="text-xs text-muted-foreground">
         La demanda cuenta las posiciones de los ejes con medida definida en
         equipos activos. Los ejes sin medida no suman demanda: definila en el
@@ -541,20 +546,21 @@ function SizeDetail({ row }: { row: TireStockSizeRow }) {
             ))}
           </div>
         ) : (
-          <div className="max-h-64 overflow-y-auto rounded-md border bg-background">
-            <table className="w-full text-xs">
-              <thead className="sticky top-0 bg-muted/60 text-left text-muted-foreground">
-                <tr>
-                  <th className="px-2 py-1.5 font-medium">Serie</th>
-                  <th className="px-2 py-1.5 font-medium">Modelo</th>
-                  <th className="px-2 py-1.5 text-right font-medium">Km</th>
-                  <th className="px-2 py-1.5 text-right font-medium">Recap.</th>
-                  <th className="px-2 py-1.5 text-right font-medium">Ingreso</th>
-                </tr>
-              </thead>
-              <tbody>
+          <SimpleTable
+            size="xs"
+            maxHeight="16rem"
+            minWidth={0}
+            className="bg-background"
+            headers={[
+              { label: "Serie", className: "h-8 px-2" },
+              { label: "Modelo", className: "h-8 px-2" },
+              { label: "Km", align: "right", className: "h-8 px-2" },
+              { label: "Recap.", align: "right", className: "h-8 px-2" },
+              { label: "Ingreso", align: "right", className: "h-8 px-2" },
+            ]}
+          >
                 {tires.map((t) => (
-                  <tr key={t.id} className="border-t">
+                  <tr key={t.id}>
                     <td className="px-2 py-1.5">
                       <Link
                         href={`/tires/${t.id}`}
@@ -579,9 +585,7 @@ function SizeDetail({ row }: { row: TireStockSizeRow }) {
                     </td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
-          </div>
+          </SimpleTable>
         )}
       </section>
 

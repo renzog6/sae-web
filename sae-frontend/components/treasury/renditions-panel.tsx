@@ -24,9 +24,16 @@ import type {
 } from "@/lib/types/domain/treasury";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
-  DataCell,
   DataTable,
+  DataTableToolbar,
+  inSelectionFilter,
+  SimpleCell,
+  SimpleTable,
+  useDataTable,
+} from "@/components/data-table";
+import {
   EmptyState,
   employeeName,
   Field,
@@ -40,6 +47,10 @@ import {
   StatusBadge,
 } from "./treasury-ui";
 import { ConfirmDialog, FormDialogShell } from "./cash-box-dialogs";
+
+const RENDITION_STATUS_OPTIONS = (
+  ["DRAFT", "SUBMITTED", "APPROVED", "REJECTED"] as const
+).map((value) => ({ value, label: statusLabels[value] ?? value }));
 
 export function RenditionsPanel({ isAdmin }: { isAdmin: boolean }) {
   const {
@@ -55,9 +66,10 @@ export function RenditionsPanel({ isAdmin }: { isAdmin: boolean }) {
   } = useTreasuryCategories();
   const {
     data: renditions = [],
-    isLoading,
-    isError: renditionsError,
-    error: renditionsErrorDetail,
+    isPending,
+    isFetching,
+    error: renditionsError,
+    refetch,
   } = useTreasuryRenditions();
   const employeesQuery = useQuery({
     queryKey: ["employees", "treasury-select"],
@@ -69,6 +81,70 @@ export function RenditionsPanel({ isAdmin }: { isAdmin: boolean }) {
     ? ((employeesResponse?.data ?? []) as TreasuryEmployee[])
     : [];
   const [selectedRenditionId, setSelectedRenditionId] = useState(0);
+  const columns = useMemo<ColumnDef<CashRendition>[]>(
+    () => [
+      {
+        accessorKey: "number",
+        header: "Número",
+        cell: ({ row }) => (
+          <button
+            type="button"
+            onClick={() => setSelectedRenditionId(row.original.id)}
+            className="font-medium text-primary underline-offset-4 hover:underline"
+          >
+            {row.original.number}
+          </button>
+        ),
+      },
+      {
+        id: "employee",
+        header: "Empleado",
+        accessorFn: (item) => employeeName(item.employee),
+      },
+      {
+        id: "cashBox",
+        header: "Caja",
+        accessorFn: (item) => item.cashBox?.name || "—",
+      },
+      {
+        id: "advance",
+        header: "Adelanto",
+        accessorFn: (item) => item.advancePaymentOrder?.number ?? "Sin adelanto",
+      },
+      {
+        accessorKey: "createdAt",
+        header: "Fecha",
+        cell: ({ row }) => formatDate(row.original.createdAt),
+      },
+      {
+        id: "totalAmount",
+        header: "Total",
+        accessorFn: (item) => Number(item.totalAmount),
+        cell: ({ row }) => formatMoney(row.original.totalAmount),
+        meta: { align: "right" },
+      },
+      {
+        accessorKey: "status",
+        header: "Estado",
+        filterFn: inSelectionFilter,
+        cell: ({ row }) => (
+          <StatusBadge status={row.original.status}>
+            {statusLabels[row.original.status] ?? row.original.status}
+          </StatusBadge>
+        ),
+        meta: {
+          filter: { variant: "select", options: RENDITION_STATUS_OPTIONS },
+        },
+      },
+    ],
+    [],
+  );
+  const { table } = useDataTable({
+    data: renditions,
+    columns,
+    storageKey: "treasury-renditions",
+    initialState: { initialSorting: [{ id: "createdAt", desc: true }] },
+  });
   const [creating, setCreating] = useState(false);
   const [approving, setApproving] = useState(false);
   const [newCashBoxId, setNewCashBoxId] = useState(0);
@@ -350,58 +426,24 @@ export function RenditionsPanel({ isAdmin }: { isAdmin: boolean }) {
               : "Rendiciones de las cajas que tenés asignadas."
           }
         >
-          {renditionsError ? (
-            <QueryErrorState error={renditionsErrorDetail} />
-          ) : isLoading ? (
-            <p className="text-sm text-muted-foreground">Cargando rendiciones…</p>
-          ) : renditions.length === 0 ? (
-            <EmptyState>No hay rendiciones registradas.</EmptyState>
-          ) : (
-            <DataTable
-              headers={[
-                "Número",
-                "Empleado",
-                "Caja",
-                "Adelanto",
-                "Fecha",
-                "Total",
-                "Estado",
-              ]}
-            >
-              {renditions.map((item) => (
-                <tr
-                  key={item.id}
-                  className={
-                    selectedRenditionId === item.id ? "bg-primary/5" : undefined
-                  }
-                >
-                  <DataCell>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedRenditionId(item.id)}
-                      className="font-medium text-primary underline-offset-4 hover:underline"
-                    >
-                      {item.number}
-                    </button>
-                  </DataCell>
-                  <DataCell>{employeeName(item.employee)}</DataCell>
-                  <DataCell>{item.cashBox?.name || "—"}</DataCell>
-                  <DataCell>
-                    {item.advancePaymentOrder?.number ?? "Sin adelanto"}
-                  </DataCell>
-                  <DataCell>{formatDate(item.createdAt)}</DataCell>
-                  <DataCell className="text-right tabular-nums">
-                    {formatMoney(item.totalAmount)}
-                  </DataCell>
-                  <DataCell>
-                    <StatusBadge status={item.status}>
-                      {statusLabels[item.status] ?? item.status}
-                    </StatusBadge>
-                  </DataCell>
-                </tr>
-              ))}
-            </DataTable>
-          )}
+          <DataTable
+            table={table}
+            isLoading={isPending}
+            isFetching={isFetching}
+            error={renditionsError}
+            onRetry={() => refetch()}
+            onRowClick={(item) => setSelectedRenditionId(item.id)}
+            rowClassName={(row) =>
+              selectedRenditionId === row.original.id ? "bg-primary/5" : undefined
+            }
+            emptyMessage="No hay rendiciones registradas."
+            toolbar={
+              <DataTableToolbar
+                table={table}
+                searchPlaceholder="Buscar por número, empleado o caja..."
+              />
+            }
+          />
         </PanelCard>
 
       {selectedRenditionId > 0 && (
@@ -605,25 +647,31 @@ export function RenditionsPanel({ isAdmin }: { isAdmin: boolean }) {
             ) : null}
 
             {rendition.items?.length ? (
-              <DataTable
-                headers={["Fecha", "Detalle", "Categoría", "Comprobante", "Importe"]}
+              <SimpleTable
+                headers={[
+                  "Fecha",
+                  "Detalle",
+                  "Categoría",
+                  "Comprobante",
+                  { label: "Importe", align: "right" },
+                ]}
               >
                 {rendition.items.map((item) => (
                   <tr key={item.id}>
-                    <DataCell>{formatDate(item.expenseDate)}</DataCell>
-                    <DataCell>{item.description}</DataCell>
-                    <DataCell>{item.expenseCategory?.name ?? item.expenseCategoryCode ?? "—"}</DataCell>
-                    <DataCell>
+                    <SimpleCell>{formatDate(item.expenseDate)}</SimpleCell>
+                    <SimpleCell>{item.description}</SimpleCell>
+                    <SimpleCell>
+                      {item.expenseCategory?.name ?? item.expenseCategoryCode ?? "—"}
+                    </SimpleCell>
+                    <SimpleCell>
                       {item.receiptNumber ||
                         item.movements?.[0]?.receiptNumber ||
                         "—"}
-                    </DataCell>
-                    <DataCell className="text-right tabular-nums">
-                      {formatMoney(item.amount)}
-                    </DataCell>
+                    </SimpleCell>
+                    <SimpleCell align="right">{formatMoney(item.amount)}</SimpleCell>
                   </tr>
                 ))}
-              </DataTable>
+              </SimpleTable>
             ) : (
               <EmptyState>Esta rendición todavía no tiene gastos.</EmptyState>
             )}

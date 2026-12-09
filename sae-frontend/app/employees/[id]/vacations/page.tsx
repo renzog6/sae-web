@@ -3,14 +3,14 @@
 
 import { useMemo, useState } from "react";
 import { useParams } from "next/navigation";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  DataTable,
+  DataTableToolbar,
+  getActionsColumn,
+  inSelectionFilter,
+  useDataTable,
+} from "@/components/data-table";
 import { Button } from "@/components/ui/button";
 import { FileDown, FilePenLine } from "lucide-react";
 import type { EmployeeVacation } from "@/lib/types/domain/employee";
@@ -23,6 +23,8 @@ import { calcAge, formatDate, formatTenure } from "@/lib/utils/date";
 import { sumVacationDays } from "@/lib/utils/employee";
 import { ReportExportMenu } from "@/components/reports/report-export-menu";
 import { ReportType } from "@/lib/types";
+
+const EMPTY_VACATIONS: EmployeeVacation[] = [];
 
 export default function EmployeeVacationsDetailPage() {
   const params = useParams();
@@ -45,16 +47,93 @@ export default function EmployeeVacationsDetailPage() {
     null
   );
 
-  const vacationsSorted = useMemo<EmployeeVacation[]>(() => {
-    const v = employee?.vacations ?? [];
-    return v
-      .slice()
-      .sort(
-        (a: EmployeeVacation, b: EmployeeVacation) =>
-          new Date(b.settlementDate).getTime() -
-          new Date(a.settlementDate).getTime()
-      );
-  }, [employee?.vacations]);
+  const downloadPdf = downloadPdfMutation.mutate;
+  const columns = useMemo<ColumnDef<EmployeeVacation>[]>(
+    () => [
+      {
+        accessorKey: "settlementDate",
+        header: "Fecha",
+        cell: ({ row }) => formatDate(row.original.settlementDate),
+      },
+      {
+        accessorKey: "type",
+        header: "Tipo",
+        filterFn: inSelectionFilter,
+        cell: ({ row }) => (
+          <span
+            className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ${
+              row.original.type === "ASSIGNED"
+                ? "bg-emerald-100 text-emerald-800"
+                : "bg-blue-100 text-blue-800"
+            }`}
+          >
+            {vacationTypeLabels[row.original.type]}
+          </span>
+        ),
+        meta: {
+          filter: {
+            variant: "select",
+            options: Object.entries(vacationTypeLabels).map(([value, label]) => ({
+              value,
+              label,
+            })),
+          },
+        },
+      },
+      {
+        accessorKey: "days",
+        header: "Días",
+        cell: ({ row }) =>
+          typeof row.original.days === "number" ? row.original.days : "-",
+        meta: { align: "right" },
+      },
+      {
+        accessorKey: "year",
+        header: "Año",
+        filterFn: inSelectionFilter,
+        cell: ({ row }) =>
+          typeof row.original.year === "number" ? row.original.year : "-",
+        meta: { align: "right" },
+      },
+      {
+        id: "period",
+        header: "Periodo",
+        enableSorting: false,
+        cell: ({ row }) =>
+          row.original.type !== "ASSIGNED"
+            ? `${formatDate(row.original.startDate)} - ${formatDate(row.original.endDate)}`
+            : "-",
+      },
+      {
+        accessorKey: "detail",
+        header: "Detalle",
+        cell: ({ row }) => row.original.detail ?? "-",
+      },
+      getActionsColumn<EmployeeVacation>((v) => [
+        {
+          label: "Descargar constancia",
+          icon: FileDown,
+          hidden: v.type === "ASSIGNED",
+          onSelect: () => downloadPdf(v.id),
+        },
+        {
+          label: "Editar",
+          icon: FilePenLine,
+          onSelect: () => {
+            setEditVacation(v);
+            setOpenEdit(true);
+          },
+        },
+      ]),
+    ],
+    [downloadPdf],
+  );
+  const { table } = useDataTable({
+    data: employee?.vacations ?? EMPTY_VACATIONS,
+    columns,
+    storageKey: "employee-vacation-history",
+    initialState: { initialSorting: [{ id: "settlementDate", desc: true }] },
+  });
 
   // Years with available remaining days: sum(ASSIGNED) - sum(TAKEN) per year > 0
   const availableYears = useMemo<AvailableYear[]>(() => {
@@ -187,94 +266,18 @@ export default function EmployeeVacationsDetailPage() {
             <h2 className="flex items-center gap-2 mb-4 text-xl font-semibold text-slate-700">
               <span>📋</span> Historial
             </h2>
-            <div className="overflow-hidden border rounded-lg shadow-sm">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-slate-50">
-                    <TableHead>Fecha</TableHead>
-                    <TableHead>Tipo</TableHead>
-                    <TableHead>Días</TableHead>
-                    <TableHead>Año</TableHead>
-                    <TableHead>Periodo</TableHead>
-                    <TableHead>Detalle</TableHead>
-                    <TableHead className="text-right">Acciones</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {vacationsSorted.length ? (
-                    vacationsSorted.map((v) => (
-                      <TableRow
-                        key={v.id}
-                        className="transition-colors hover:bg-slate-50"
-                      >
-                        <TableCell>{formatDate(v.settlementDate)}</TableCell>
-                        <TableCell>
-                          <span
-                            className={`inline-flex items-center px-2 py-1 rounded-md text-xs font-medium ${v.type === "ASSIGNED"
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-blue-100 text-blue-800"
-                              }`}
-                          >
-                            {vacationTypeLabels[v.type]}
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          {typeof v.days === "number" ? v.days : "-"}
-                        </TableCell>
-                        <TableCell>
-                          {typeof v.year === "number" ? v.year : "-"}
-                        </TableCell>
-                        <TableCell>
-                          {v.type !== "ASSIGNED"
-                            ? `${formatDate(v.startDate)} - ${formatDate(
-                              v.endDate
-                            )}`
-                            : "-"}
-                        </TableCell>
-                        <TableCell>{v.detail ?? "-"}</TableCell>
-                        <TableCell>
-                          <div className="flex justify-end gap-2">
-                            {v.type !== "ASSIGNED" && employee && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => downloadPdfMutation.mutate(v.id)}
-                                className="bg-blue-100 hover:bg-blue-200"
-                              >
-                                <FileDown className="w-4 h-4" />
-                              </Button>
-                            )}
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => {
-                                setEditVacation(v);
-                                setOpenEdit(true);
-                              }}
-                              className="bg-amber-100 hover:bg-amber-200"
-                            >
-                              <FilePenLine className="w-4 h-4" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  ) : (
-                    <TableRow>
-                      <TableCell
-                        colSpan={7}
-                        className="h-24 text-center text-slate-500"
-                      >
-                        <div className="flex flex-col items-center gap-2">
-                          <span className="text-2xl">📭</span>
-                          No hay registros de vacaciones aún
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </div>
+            <DataTable
+              table={table}
+              emptyMessage={
+                <span className="flex flex-col items-center gap-2">
+                  <span className="text-2xl">📭</span>
+                  No hay registros de vacaciones aún
+                </span>
+              }
+              toolbar={
+                <DataTableToolbar table={table} searchPlaceholder="Buscar por detalle..." />
+              }
+            />
           </section>
       </div>
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useSession } from "next-auth/react";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
   Card,
   CardContent,
@@ -9,26 +10,74 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  DataTable,
+  DataTableToolbar,
+  useDataTable,
+} from "@/components/data-table";
 import { useServerFiles } from "@/lib/hooks/useServerFiles";
+import type { DocumentAuditLog } from "@/lib/types/domain/server-file";
 import { formatDate } from "@/lib/utils/date";
+
+const ownerLabel = (entry: DocumentAuditLog) =>
+  entry.employeeId != null
+    ? `Empleado #${entry.employeeId}`
+    : entry.companyId != null
+      ? `Empresa #${entry.companyId}`
+      : "Sin titular";
+
+const columns: ColumnDef<DocumentAuditLog>[] = [
+  {
+    accessorKey: "eventDate",
+    header: "Fecha",
+    cell: ({ row }) => formatDate(row.original.eventDate),
+  },
+  {
+    id: "operation",
+    header: "Operación",
+    enableSorting: false,
+    cell: () => "Eliminación lógica",
+  },
+  {
+    accessorKey: "filename",
+    header: "Documento",
+    cell: ({ row }) => {
+      const entry = row.original;
+      return (
+        <>
+          <div>{entry.filename}</div>
+          <div className="text-xs text-muted-foreground">
+            ID #{entry.serverFileId} · {entry.size} bytes
+          </div>
+          {entry.description && (
+            <div className="text-xs text-muted-foreground">{entry.description}</div>
+          )}
+        </>
+      );
+    },
+  },
+  { accessorKey: "mimetype", header: "Tipo" },
+  { id: "owner", header: "Titular", accessorFn: ownerLabel },
+];
 
 export default function DocumentAuditPage() {
   const { data: session, status } = useSession();
   const isAdmin = session?.user?.role === "ADMIN";
   const {
     data: auditLogs = [],
-    isLoading,
+    isPending,
+    isFetching,
     error,
+    refetch,
   } = useServerFiles().useAuditLog(isAdmin);
 
-  if (status === "loading" || (isAdmin && isLoading)) {
+  const { table } = useDataTable({
+    data: auditLogs,
+    columns,
+    storageKey: "document-audit",
+    initialState: { initialSorting: [{ id: "eventDate", desc: true }] },
+  });
+
+  if (status === "loading") {
     return <p className="text-muted-foreground">Cargando auditoría...</p>;
   }
 
@@ -45,56 +94,20 @@ export default function DocumentAuditPage() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {error ? (
-          <p role="alert" className="text-destructive">
-            No se pudo cargar la auditoría: {error.message}
-          </p>
-        ) : auditLogs.length === 0 ? (
-          <p className="py-8 text-center text-muted-foreground">
-            Todavía no hay operaciones registradas.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Fecha</TableHead>
-                  <TableHead>Operación</TableHead>
-                  <TableHead>Documento</TableHead>
-                  <TableHead>Tipo</TableHead>
-                  <TableHead>Titular</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {auditLogs.map((entry) => (
-                  <TableRow key={entry.id}>
-                    <TableCell>{formatDate(entry.eventDate)}</TableCell>
-                    <TableCell>Eliminación lógica</TableCell>
-                    <TableCell>
-                      <div>{entry.filename}</div>
-                      <div className="text-xs text-muted-foreground">
-                        ID #{entry.serverFileId} · {entry.size} bytes
-                      </div>
-                      {entry.description && (
-                        <div className="text-xs text-muted-foreground">
-                          {entry.description}
-                        </div>
-                      )}
-                    </TableCell>
-                    <TableCell>{entry.mimetype}</TableCell>
-                    <TableCell>
-                      {entry.employeeId != null
-                        ? `Empleado #${entry.employeeId}`
-                        : entry.companyId != null
-                          ? `Empresa #${entry.companyId}`
-                          : "Sin titular"}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
+        <DataTable
+          table={table}
+          isLoading={isPending}
+          isFetching={isFetching}
+          error={error}
+          onRetry={() => refetch()}
+          emptyMessage="Todavía no hay operaciones registradas."
+          toolbar={
+            <DataTableToolbar
+              table={table}
+              searchPlaceholder="Buscar por documento, tipo o titular..."
+            />
+          }
+        />
       </CardContent>
     </Card>
   );

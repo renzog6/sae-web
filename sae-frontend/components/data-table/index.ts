@@ -49,3 +49,9 @@ export {
   type ServerQuery,
   type ServerQueryMapping,
 } from "./server-query";
+export {
+  SimpleTable,
+  SimpleRow,
+  SimpleCell,
+  type SimpleTableHeader,
+} from "./simple-table";

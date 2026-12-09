@@ -8,9 +8,13 @@ import { Input } from "@/components/ui/input";
 import { TreasuryService, type CreateCashTransferDto } from "@/lib/api/treasury/treasury.service";
 import { useTreasuryAction, useTreasuryCashBoxes, useTreasuryTransfers } from "@/lib/hooks/useTreasury";
 import type { CashTransfer } from "@/lib/types/domain/treasury";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
-  DataCell,
   DataTable,
+  DataTableToolbar,
+  useDataTable,
+} from "@/components/data-table";
+import {
   EmptyState,
   Field,
   formatDate,
@@ -30,9 +34,10 @@ export function TransfersPanel() {
   } = useTreasuryCashBoxes();
   const {
     data: transfers = [],
-    isLoading,
-    isError: transfersError,
-    error: transfersErrorDetail,
+    isPending,
+    isFetching,
+    error: transfersError,
+    refetch,
   } = useTreasuryTransfers();
   const [reversingTransferId, setReversingTransferId] = useState<number | null>(
     null,
@@ -52,6 +57,78 @@ export function TransfersPanel() {
       TreasuryService.reverseTransfer(id, { reason }),
     "Transferencia reversada",
   );
+
+  const columns = useMemo<ColumnDef<CashTransfer>[]>(
+    () => [
+      {
+        accessorKey: "number",
+        header: "Número",
+        cell: ({ row }) => (
+          <>
+            <span className="font-medium">{row.original.number}</span>
+            {row.original.reversalOf && (
+              <p className="text-xs text-muted-foreground">
+                Reversa de {row.original.reversalOf.number}
+              </p>
+            )}
+          </>
+        ),
+      },
+      {
+        accessorKey: "createdAt",
+        header: "Fecha",
+        cell: ({ row }) => formatDate(row.original.createdAt),
+      },
+      {
+        id: "route",
+        header: "Origen → destino",
+        accessorFn: (transfer) =>
+          `${transfer.sourceCashBox.name} → ${transfer.destinationCashBox.name}`,
+      },
+      {
+        id: "amount",
+        header: "Importe",
+        accessorFn: (transfer) => Number(transfer.amount),
+        cell: ({ row }) => (
+          <span className="font-medium">{formatMoney(row.original.amount)}</span>
+        ),
+        meta: { align: "right" },
+      },
+      {
+        id: "status",
+        header: "Estado",
+        enableSorting: false,
+        cell: ({ row }) => {
+          const transfer = row.original;
+          const isReversed =
+            transfer.reversals?.length > 0 || transfer.reversalOf != null;
+          return isReversed ? (
+            <span className="text-xs text-muted-foreground">
+              {transfer.reversalOf ? "Reversa" : "Reversada"}
+            </span>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="text-muted-foreground"
+              onClick={() => setReversingTransferId(transfer.id)}
+            >
+              <RotateCcw className="mr-1 size-3.5" />
+              Reversar
+            </Button>
+          );
+        },
+      },
+    ],
+    [],
+  );
+  const { table } = useDataTable({
+    data: transfers,
+    columns,
+    storageKey: "treasury-transfers",
+    initialState: { initialSorting: [{ id: "createdAt", desc: true }] },
+  });
 
   const boxes = cashBoxes.filter((box) => box.status === "OPEN");
   const sourceBox = boxes.find((box) => box.id === sourceBoxId);
@@ -191,59 +268,20 @@ export function TransfersPanel() {
           </Button>
         }
       >
-        {transfersError ? (
-          <QueryErrorState error={transfersErrorDetail} />
-        ) : isLoading ? (
-          <p className="text-sm text-muted-foreground">Cargando transferencias…</p>
-        ) : transfers.length === 0 ? (
-          <EmptyState>No hay transferencias registradas.</EmptyState>
-        ) : (
-          <DataTable headers={["Número", "Fecha", "Origen → destino", "Importe", "Estado"]}>
-            {transfers.map((transfer) => {
-              const isReversed =
-                transfer.reversals?.length > 0 ||
-                transfer.reversalOf != null;
-              return (
-                <tr key={transfer.id}>
-                  <DataCell>
-                    <span className="font-medium">{transfer.number}</span>
-                    {transfer.reversalOf && (
-                      <p className="text-xs text-muted-foreground">
-                        Reversa de {transfer.reversalOf.number}
-                      </p>
-                    )}
-                  </DataCell>
-                  <DataCell>{formatDate(transfer.createdAt)}</DataCell>
-                  <DataCell>
-                    {transfer.sourceCashBox.name} →{" "}
-                    {transfer.destinationCashBox.name}
-                  </DataCell>
-                  <DataCell className="text-right font-medium tabular-nums">
-                    {formatMoney(transfer.amount)}
-                  </DataCell>
-                  <DataCell>
-                    {isReversed ? (
-                      <span className="text-xs text-muted-foreground">
-                        {transfer.reversalOf ? "Reversa" : "Reversada"}
-                      </span>
-                    ) : (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        className="text-muted-foreground"
-                        onClick={() => setReversingTransferId(transfer.id)}
-                      >
-                        <RotateCcw className="mr-1 size-3.5" />
-                        Reversar
-                      </Button>
-                    )}
-                  </DataCell>
-                </tr>
-              );
-            })}
-          </DataTable>
-        )}
+        <DataTable
+          table={table}
+          isLoading={isPending}
+          isFetching={isFetching}
+          error={transfersError}
+          onRetry={() => refetch()}
+          emptyMessage="No hay transferencias registradas."
+          toolbar={
+            <DataTableToolbar
+              table={table}
+              searchPlaceholder="Buscar por número o caja..."
+            />
+          }
+        />
       </PanelCard>
 
       <ReverseDialog

@@ -362,11 +362,16 @@ default page of 10.
 
 ## 📋 Data Tables
 
-List tables use `@/components/data-table` (see
-[PLAN-TABLAS.md](../PLAN-TABLAS.md)). The previous versions (`data-table-v2`,
-`pagination-bar`, `useServerDataTable`) were removed. Payroll, treasury and the
-employee account still use the table in `components/treasury/treasury-ui.tsx`
-until they are migrated.
+Every table uses `@/components/data-table` (see
+[PLAN-TABLAS.md](../PLAN-TABLAS.md)):
+
+- Lists (catalogs, large lists, treasury, payroll history, balances, employee
+  history) use `DataTable` with `useDataTable`.
+- Views with totals, running balances, grouping or inline editing (payroll
+  lines, employee account, cash movements, rendition items, tire stock,
+  import previews) use `SimpleTable` and `SimpleCell`: same look, no sorting
+  or paging. Pass `{ label, align: "right" }` for amount headers and totals
+  through `footer`.
 
 | Piece | Purpose |
 | --- | --- |
@@ -376,6 +381,7 @@ until they are migrated.
 | `DataTableToolbar` | Search, one filter per column with `meta.filter`, clear button, actions slot and column menu. |
 | `DataTableRowActions` | Three-dot menu per row; destructive actions go last. |
 | `getSelectionColumn` | Checkbox column (`enableRowSelection: true`). |
+| `SimpleTable` / `SimpleCell` | Stateless table with the same look, for totals, balances and inline editing. |
 
 Column conventions:
 

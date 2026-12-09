@@ -10,9 +10,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SimpleCell, SimpleTable } from "@/components/data-table";
 import {
-  DataCell,
-  DataTable,
   EmptyState,
   Field,
   PanelCard,
@@ -289,30 +288,53 @@ export default function EmployeeAccountPage() {
             No hay movimientos{from || to ? " en el período elegido" : ""}.
           </EmptyState>
         ) : (
-          <DataTable
+          <SimpleTable
             headers={[
               "Fecha",
               "Categoría",
               "Medio de pago",
               "Detalle",
-              "Debe",
-              "Haber",
-              "Saldo",
-              "",
+              { label: "Debe", align: "right" },
+              { label: "Haber", align: "right" },
+              { label: "Saldo", align: "right" },
+              { label: "", srLabel: "Origen o acciones" },
             ]}
+            footer={
+              <tr>
+                <SimpleCell>{null}</SimpleCell>
+                <SimpleCell>Totales</SimpleCell>
+                <SimpleCell>{null}</SimpleCell>
+                <SimpleCell>{null}</SimpleCell>
+                <SimpleCell className="text-right tabular-nums">
+                  {formatMoney(data.totalDebit)}
+                </SimpleCell>
+                <SimpleCell className="text-right tabular-nums">
+                  {formatMoney(data.totalCredit)}
+                </SimpleCell>
+                <SimpleCell
+                  className={cn(
+                    "text-right tabular-nums",
+                    Number(data.closingBalance) < 0 && "text-red-600",
+                  )}
+                >
+                  {formatMoney(data.closingBalance)}
+                </SimpleCell>
+                <SimpleCell>{null}</SimpleCell>
+              </tr>
+            }
           >
             {from && (
               <tr className="text-muted-foreground italic">
-                <DataCell>{formatDate(`${from}T00:00:00Z`)}</DataCell>
-                <DataCell className="text-xs" >Saldo al inicio</DataCell>
-                <DataCell>{null}</DataCell>
-                <DataCell>{null}</DataCell>
-                <DataCell>{null}</DataCell>
-                <DataCell>{null}</DataCell>
-                <DataCell className="text-right tabular-nums">
+                <SimpleCell>{formatDate(`${from}T00:00:00Z`)}</SimpleCell>
+                <SimpleCell className="text-xs" >Saldo al inicio</SimpleCell>
+                <SimpleCell>{null}</SimpleCell>
+                <SimpleCell>{null}</SimpleCell>
+                <SimpleCell>{null}</SimpleCell>
+                <SimpleCell>{null}</SimpleCell>
+                <SimpleCell className="text-right tabular-nums">
                   {formatMoney(data.openingBalance)}
-                </DataCell>
-                <DataCell>{null}</DataCell>
+                </SimpleCell>
+                <SimpleCell>{null}</SimpleCell>
               </tr>
             )}
             {data.entries.map((entry) => (
@@ -320,12 +342,12 @@ export default function EmployeeAccountPage() {
                 key={entry.id}
                 className={cn(entry.reversed && "text-muted-foreground line-through decoration-muted-foreground/50")}
               >
-                <DataCell className="whitespace-nowrap">{formatDate(entry.date)}</DataCell>
-                <DataCell>{accountCategoryLabels[entry.category]}</DataCell>
-                <DataCell>
+                <SimpleCell className="whitespace-nowrap">{formatDate(entry.date)}</SimpleCell>
+                <SimpleCell>{accountCategoryLabels[entry.category]}</SimpleCell>
+                <SimpleCell>
                   {entry.paymentMethod ? paymentMethodLabels[entry.paymentMethod] : ""}
-                </DataCell>
-                <DataCell>
+                </SimpleCell>
+                <SimpleCell>
                   <div className="space-y-0.5">
                     <span>{[period(entry), entry.detail].filter(Boolean).join(" · ")}</span>
                     {entry.notes && (
@@ -334,22 +356,22 @@ export default function EmployeeAccountPage() {
                       </p>
                     )}
                   </div>
-                </DataCell>
-                <DataCell className="text-right tabular-nums">
+                </SimpleCell>
+                <SimpleCell className="text-right tabular-nums">
                   <Amount value={entry.debit} />
-                </DataCell>
-                <DataCell className="text-right tabular-nums">
+                </SimpleCell>
+                <SimpleCell className="text-right tabular-nums">
                   <Amount value={entry.credit} />
-                </DataCell>
-                <DataCell
+                </SimpleCell>
+                <SimpleCell
                   className={cn(
                     "text-right font-medium tabular-nums",
                     Number(entry.balance) < 0 && "text-red-600",
                   )}
                 >
                   {formatMoney(entry.balance)}
-                </DataCell>
-                <DataCell className="text-right">
+                </SimpleCell>
+                <SimpleCell className="text-right">
                   {entry.reversed ? (
                     <StatusBadge tone="danger">Reversado</StatusBadge>
                   ) : entry.reversalOfId != null ? (
@@ -379,31 +401,10 @@ export default function EmployeeAccountPage() {
                       <Undo2 className="h-4 w-4" />
                     </Button>
                   )}
-                </DataCell>
+                </SimpleCell>
               </tr>
             ))}
-            <tr className="bg-muted/30 font-semibold">
-              <DataCell>{null}</DataCell>
-              <DataCell>Totales</DataCell>
-              <DataCell>{null}</DataCell>
-              <DataCell>{null}</DataCell>
-              <DataCell className="text-right tabular-nums">
-                {formatMoney(data.totalDebit)}
-              </DataCell>
-              <DataCell className="text-right tabular-nums">
-                {formatMoney(data.totalCredit)}
-              </DataCell>
-              <DataCell
-                className={cn(
-                  "text-right tabular-nums",
-                  Number(data.closingBalance) < 0 && "text-red-600",
-                )}
-              >
-                {formatMoney(data.closingBalance)}
-              </DataCell>
-              <DataCell>{null}</DataCell>
-            </tr>
-          </DataTable>
+          </SimpleTable>
         )}
       </PanelCard>
 
@@ -418,21 +419,30 @@ export default function EmployeeAccountPage() {
         ) : salaries.data.history.length === 0 ? (
           <EmptyState>Todavía no se cargó el sueldo acordado.</EmptyState>
         ) : (
-          <DataTable headers={["Vigente desde", "Importe", "Motivo", "Registró", ""]}>
+          <SimpleTable
+            minWidth={560}
+            headers={[
+              "Vigente desde",
+              { label: "Importe", align: "right" },
+              "Motivo",
+              "Registró",
+              { label: "", srLabel: "Acciones" },
+            ]}
+          >
             {salaries.data.history.map((salary) => (
               <tr key={salary.id}>
-                <DataCell className="whitespace-nowrap">
+                <SimpleCell className="whitespace-nowrap">
                   {formatDate(salary.effectiveFrom)}
                   {salary.id === salaries.data?.current?.id && (
                     <span className="ml-2">
                       <StatusBadge tone="success">Vigente</StatusBadge>
                     </span>
                   )}
-                </DataCell>
-                <DataCell className="tabular-nums">{formatMoney(salary.amount)}</DataCell>
-                <DataCell>{salary.reason ?? ""}</DataCell>
-                <DataCell>{salary.createdBy?.name ?? ""}</DataCell>
-                <DataCell className="text-right">
+                </SimpleCell>
+                <SimpleCell className="text-right tabular-nums">{formatMoney(salary.amount)}</SimpleCell>
+                <SimpleCell>{salary.reason ?? ""}</SimpleCell>
+                <SimpleCell>{salary.createdBy?.name ?? ""}</SimpleCell>
+                <SimpleCell className="text-right">
                   {salary.id === latestSalaryId && (
                     <Button
                       size="sm"
@@ -445,10 +455,10 @@ export default function EmployeeAccountPage() {
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   )}
-                </DataCell>
+                </SimpleCell>
               </tr>
             ))}
-          </DataTable>
+          </SimpleTable>
         )}
       </PanelCard>
 

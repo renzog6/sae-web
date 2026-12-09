@@ -4,21 +4,25 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, FileSpreadsheet, Search, Upload } from "lucide-react";
+import { AlertTriangle, FileSpreadsheet, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { FormDialogShell } from "@/components/treasury/cash-box-dialogs";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
-  DataCell,
   DataTable,
-  EmptyState,
+  DataTableToolbar,
+  SimpleCell,
+  SimpleTable,
+  inSelectionFilter,
+  useDataTable,
+} from "@/components/data-table";
+import {
   Field,
   PanelCard,
-  QueryErrorState,
   StatusBadge,
   formatDate,
   formatMoney,
@@ -32,6 +36,7 @@ import {
   normalizeSignedMoney,
 } from "@/lib/money-input";
 import type {
+  EmployeeBalanceRow,
   EmployeeStatus,
   OpeningBalancesPreview,
 } from "@/lib/types/domain/employee-account";
@@ -48,6 +53,82 @@ const employeeStatusTones = {
   SUSPENDED: "warning",
   TERMINATED: "neutral",
 } as const;
+
+const EMPTY_ROWS: EmployeeBalanceRow[] = [];
+
+const balanceColumns: ColumnDef<EmployeeBalanceRow>[] = [
+  {
+    accessorKey: "employeeCode",
+    header: "Legajo",
+    cell: ({ row }) => (
+      <span className="tabular-nums text-muted-foreground">
+        {row.original.employeeCode ?? "—"}
+      </span>
+    ),
+  },
+  {
+    accessorKey: "name",
+    header: "Empleado",
+    cell: ({ row }) => {
+      const r = row.original;
+      return (
+        <>
+          <Link
+            href={`/employees/${r.employeeId}/account`}
+            className="font-medium hover:underline"
+          >
+            {r.name}
+          </Link>
+          {!r.hasOpeningBalance && r.status === "ACTIVE" && (
+            <span className="ml-2 text-xs text-muted-foreground">sin saldo inicial</span>
+          )}
+        </>
+      );
+    },
+  },
+  {
+    accessorKey: "cuil",
+    header: "CUIL",
+    cell: ({ row }) => (
+      <span className="whitespace-nowrap tabular-nums">{row.original.cuil ?? "—"}</span>
+    ),
+  },
+  {
+    accessorKey: "status",
+    header: "Estado",
+    filterFn: inSelectionFilter,
+    cell: ({ row }) => (
+      <StatusBadge tone={employeeStatusTones[row.original.status]}>
+        {employeeStatusLabels[row.original.status]}
+      </StatusBadge>
+    ),
+    meta: {
+      filter: {
+        variant: "select",
+        options: Object.entries(employeeStatusLabels).map(([value, label]) => ({
+          value,
+          label,
+        })),
+      },
+    },
+  },
+  {
+    accessorKey: "lastEntryDate",
+    header: "Último mov.",
+    cell: ({ row }) => formatDate(row.original.lastEntryDate),
+  },
+  {
+    id: "balance",
+    header: "Saldo",
+    accessorFn: (r) => Number(r.balance),
+    cell: ({ row }) => (
+      <span className={cn("font-medium", balanceClass(row.original.balance))}>
+        {formatMoney(row.original.balance)}
+      </span>
+    ),
+    meta: { align: "right" },
+  },
+];
 
 function balanceClass(value: string) {
   const n = Number(value);
@@ -77,7 +158,6 @@ export function BalancesPanel({
 }) {
   const [date, setDate] = useState(todayAr);
   const [includeTerminated, setIncludeTerminated] = useState(false);
-  const [search, setSearch] = useState("");
   const [importOpen, setImportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const query = useMemo(
@@ -86,18 +166,14 @@ export function BalancesPanel({
   );
   const balances = useEmployeeBalances(query);
 
-  const rows = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    const all = balances.data?.rows ?? [];
-    return term
-      ? all.filter(
-          (r) =>
-            r.name.toLowerCase().includes(term) ||
-            (r.employeeCode ?? "").includes(term) ||
-            (r.cuil ?? "").includes(term),
-        )
-      : all;
-  }, [balances.data, search]);
+  const { table } = useDataTable({
+    data: balances.data?.rows ?? EMPTY_ROWS,
+    columns: balanceColumns,
+    storageKey: "employee-balances",
+    getRowId: (row) => String(row.employeeId),
+    // La lista completa entra en una página, como antes de la migración.
+    initialState: { initialSorting: [{ id: "name", desc: false }], initialPageSize: 100 },
+  });
   const missingOpening = (balances.data?.rows ?? []).filter(
     (r) => r.status === "ACTIVE" && !r.hasOpeningBalance,
   ).length;
@@ -147,18 +223,6 @@ export function BalancesPanel({
               onChange={(e) => e.target.value && setDate(e.target.value)}
             />
           </Field>
-          <Field label="Buscar" htmlFor="balances-search" className="w-64">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                id="balances-search"
-                className="pl-8"
-                placeholder="Nombre, legajo o CUIL"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-          </Field>
           <label className="flex h-9 items-center gap-2 text-sm">
             <Checkbox
               checked={includeTerminated}
@@ -186,51 +250,17 @@ export function BalancesPanel({
           </p>
         )}
 
-        {balances.isLoading ? (
-          <Skeleton className="h-64" />
-        ) : balances.error ? (
-          <QueryErrorState error={balances.error} />
-        ) : rows.length === 0 ? (
-          <EmptyState>No hay empleados para mostrar.</EmptyState>
-        ) : (
-          <DataTable
-            headers={["Legajo", "Empleado", "CUIL", "Estado", "Último mov.", "Saldo"]}
-          >
-            {rows.map((r) => (
-              <tr key={r.employeeId}>
-                <DataCell className="tabular-nums text-muted-foreground">
-                  {r.employeeCode ?? "—"}
-                </DataCell>
-                <DataCell>
-                  <Link
-                    href={`/employees/${r.employeeId}/account`}
-                    className="font-medium hover:underline"
-                  >
-                    {r.name}
-                  </Link>
-                  {!r.hasOpeningBalance && r.status === "ACTIVE" && (
-                    <span className="ml-2 text-xs text-muted-foreground">sin saldo inicial</span>
-                  )}
-                </DataCell>
-                <DataCell className="whitespace-nowrap tabular-nums">{r.cuil ?? "—"}</DataCell>
-                <DataCell>
-                  <StatusBadge tone={employeeStatusTones[r.status]}>
-                    {employeeStatusLabels[r.status]}
-                  </StatusBadge>
-                </DataCell>
-                <DataCell className="tabular-nums">{formatDate(r.lastEntryDate)}</DataCell>
-                <DataCell
-                  className={cn(
-                    "whitespace-nowrap text-right font-medium tabular-nums",
-                    balanceClass(r.balance),
-                  )}
-                >
-                  {formatMoney(r.balance)}
-                </DataCell>
-              </tr>
-            ))}
-          </DataTable>
-        )}
+        <DataTable
+          table={table}
+          isLoading={balances.isPending}
+          isFetching={balances.isFetching}
+          error={balances.error}
+          onRetry={() => balances.refetch()}
+          emptyMessage="No hay empleados para mostrar."
+          toolbar={
+            <DataTableToolbar table={table} searchPlaceholder="Nombre, legajo o CUIL" />
+          }
+        />
       </PanelCard>
 
       {importOpen && (
@@ -407,8 +437,15 @@ function OpeningBalancesDialog({
 
       {preview && (
         <div className="space-y-3">
-          <DataTable
-            headers={["", "Hoja", "Movimientos", "Empleado", "Saldo al corte", "Avisos"]}
+          <SimpleTable
+            headers={[
+              { label: "", srLabel: "Cargar" },
+              "Hoja",
+              "Movimientos",
+              "Empleado",
+              { label: "Saldo al corte", align: "right" },
+              "Avisos",
+            ]}
           >
             {preview.sheets.map((s, i) => {
               const row = rows[i];
@@ -447,24 +484,24 @@ function OpeningBalancesDialog({
               const invalid = row.amount !== "" && !isValidSignedMoney(row.amount);
               return (
                 <tr key={s.sheetName} className={cn(!row.include && "opacity-60")}>
-                  <DataCell>
+                  <SimpleCell>
                     <Checkbox
                       aria-label={`Cargar ${s.title}`}
                       checked={row.include}
                       onCheckedChange={(v) => update(i, { include: v === true })}
                     />
-                  </DataCell>
-                  <DataCell>
+                  </SimpleCell>
+                  <SimpleCell>
                     <div className="font-medium">{s.title}</div>
                     <div className="text-xs text-muted-foreground">
                       Hoja «{s.sheetName}»
                       {s.hireDate ? ` · alta ${formatDate(s.hireDate)}` : ""}
                     </div>
-                  </DataCell>
-                  <DataCell className="whitespace-nowrap text-xs text-muted-foreground">
+                  </SimpleCell>
+                  <SimpleCell className="whitespace-nowrap text-xs text-muted-foreground">
                     {s.rowsCounted} · {formatDate(s.firstDate)} al {formatDate(s.lastDate)}
-                  </DataCell>
-                  <DataCell>
+                  </SimpleCell>
+                  <SimpleCell>
                     <select
                       aria-label={`Empleado de la hoja ${s.sheetName}`}
                       className="h-8 w-56 rounded-md border border-input bg-background px-2 text-sm"
@@ -485,8 +522,8 @@ function OpeningBalancesDialog({
                         </option>
                       ))}
                     </select>
-                  </DataCell>
-                  <DataCell>
+                  </SimpleCell>
+                  <SimpleCell>
                     <Input
                       aria-label={`Saldo de ${s.title}`}
                       aria-invalid={invalid}
@@ -503,8 +540,8 @@ function OpeningBalancesDialog({
                         invalid && "border-destructive",
                       )}
                     />
-                  </DataCell>
-                  <DataCell className="text-xs">
+                  </SimpleCell>
+                  <SimpleCell className="text-xs">
                     {warnings.length ? (
                       <ul className="space-y-0.5 text-amber-700">
                         {warnings.map((w) => (
@@ -514,11 +551,11 @@ function OpeningBalancesDialog({
                     ) : (
                       <span className="text-muted-foreground">—</span>
                     )}
-                  </DataCell>
+                  </SimpleCell>
                 </tr>
               );
             })}
-          </DataTable>
+          </SimpleTable>
 
           {preview.skipped.length > 0 && (
             <p className="text-xs text-muted-foreground">

@@ -23,9 +23,14 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
-  DataCell,
   DataTable,
+  SimpleCell,
+  SimpleTable,
+  useDataTable,
+} from "@/components/data-table";
+import {
   EmptyState,
   Field,
   PanelCard,
@@ -580,21 +585,52 @@ function RunView({ run, onClose }: { run: PayrollRun; onClose?: () => void }) {
         {run.lines.length === 0 ? (
           <EmptyState>La liquidación no tiene empleados.</EmptyState>
         ) : (
-          <DataTable
+          <SimpleTable
             headers={[
               "Empleado",
-              "Saldo anterior",
-              "Haberes",
-              "Neto del recibo",
-              "Retención alimentaria",
-              "Efectivo sugerido",
+              { label: "Saldo anterior", align: "right" },
+              { label: "Haberes", align: "right" },
+              { label: "Neto del recibo", align: "right" },
+              { label: "Retención alimentaria", align: "right" },
+              { label: "Efectivo sugerido", align: "right" },
               ...(isDraft ? [] : ["Efectivo por Tesorería"]),
-              "",
+              { label: "", srLabel: "Acciones" },
             ]}
+            footer={
+              <tr>
+                <SimpleCell>Totales ({run.lines.length} empleados)</SimpleCell>
+                <SimpleCell align="right" className="whitespace-nowrap">
+                  {formatMoney(totals.previous)}
+                </SimpleCell>
+                <SimpleCell align="right" className="whitespace-nowrap">
+                  {formatMoney(totals.salary)}
+                </SimpleCell>
+                <SimpleCell align="right" className="whitespace-nowrap">
+                  {formatMoney(totals.net)}
+                </SimpleCell>
+                <SimpleCell align="right" className="whitespace-nowrap">
+                  {formatMoney(totals.judicial)}
+                </SimpleCell>
+                <SimpleCell align="right" className="whitespace-nowrap">
+                  {formatMoney(totals.cash)}
+                </SimpleCell>
+                {!isDraft && (
+                  <SimpleCell className="whitespace-nowrap text-xs font-normal">
+                    Pagado {formatMoney(cashPaid)}
+                    {cashPending > 0 && (
+                      <span className="block text-amber-700">
+                        Pendiente {formatMoney(cashPending)}
+                      </span>
+                    )}
+                  </SimpleCell>
+                )}
+                <SimpleCell>{null}</SimpleCell>
+              </tr>
+            }
           >
             {live.map(({ line, cash }) => (
-              <tr key={line.id} className="hover:bg-muted/30">
-                <DataCell className="min-w-56">
+              <tr key={line.id}>
+                <SimpleCell className="min-w-56">
                   <Link
                     href={`/employees/${line.employeeId}/account`}
                     className="font-medium hover:underline"
@@ -620,16 +656,16 @@ function RunView({ run, onClose }: { run: PayrollRun; onClose?: () => void }) {
                       <span className="text-amber-700">Sin CBU/alias</span>
                     )}
                   </div>
-                </DataCell>
-                <DataCell
+                </SimpleCell>
+                <SimpleCell
                   className={cn(
                     "whitespace-nowrap text-right tabular-nums",
                     Number(line.previousBalance) < 0 && "text-destructive",
                   )}
                 >
                   {formatMoney(line.previousBalance)}
-                </DataCell>
-                <DataCell className="text-right">
+                </SimpleCell>
+                <SimpleCell className="text-right">
                   {isDraft ? (
                     <MoneyCellInput
                       label={`Haberes de ${line.employeeName}`}
@@ -641,8 +677,8 @@ function RunView({ run, onClose }: { run: PayrollRun; onClose?: () => void }) {
                       {formatMoney(line.salary)}
                     </span>
                   )}
-                </DataCell>
-                <DataCell className="text-right">
+                </SimpleCell>
+                <SimpleCell className="text-right">
                   {canEditDeposits ? (
                     <MoneyCellInput
                       label={`Neto del recibo de ${line.employeeName}`}
@@ -654,8 +690,8 @@ function RunView({ run, onClose }: { run: PayrollRun; onClose?: () => void }) {
                       {formatMoney(line.netDeposit)}
                     </span>
                   )}
-                </DataCell>
-                <DataCell className="text-right">
+                </SimpleCell>
+                <SimpleCell className="text-right">
                   {!line.hasAlimonyRetention && Number(line.judicialDeposit) === 0 ? (
                     <span className="text-muted-foreground" title="Sin retención marcada en la ficha">
                       —
@@ -671,21 +707,21 @@ function RunView({ run, onClose }: { run: PayrollRun; onClose?: () => void }) {
                       {Number(line.judicialDeposit) > 0 ? formatMoney(line.judicialDeposit) : "—"}
                     </span>
                   )}
-                </DataCell>
-                <DataCell
+                </SimpleCell>
+                <SimpleCell
                   className={cn(
                     "whitespace-nowrap text-right font-medium tabular-nums",
                     cash < 0 && "text-destructive",
                   )}
                 >
                   {formatMoney(cash)}
-                </DataCell>
+                </SimpleCell>
                 {!isDraft && (
-                  <DataCell className="min-w-44">
+                  <SimpleCell className="min-w-44">
                     <CashOrdersCell line={line} />
-                  </DataCell>
+                  </SimpleCell>
                 )}
-                <DataCell className="w-10 text-right">
+                <SimpleCell className="w-10 text-right">
                   {isDraft && (
                     <Button
                       variant="ghost"
@@ -697,39 +733,10 @@ function RunView({ run, onClose }: { run: PayrollRun; onClose?: () => void }) {
                       <X className="h-4 w-4" />
                     </Button>
                   )}
-                </DataCell>
+                </SimpleCell>
               </tr>
             ))}
-            <tr className="bg-muted/40 font-semibold">
-              <DataCell>Totales ({run.lines.length} empleados)</DataCell>
-              <DataCell className="whitespace-nowrap text-right tabular-nums">
-                {formatMoney(totals.previous)}
-              </DataCell>
-              <DataCell className="whitespace-nowrap text-right tabular-nums">
-                {formatMoney(totals.salary)}
-              </DataCell>
-              <DataCell className="whitespace-nowrap text-right tabular-nums">
-                {formatMoney(totals.net)}
-              </DataCell>
-              <DataCell className="whitespace-nowrap text-right tabular-nums">
-                {formatMoney(totals.judicial)}
-              </DataCell>
-              <DataCell className="whitespace-nowrap text-right tabular-nums">
-                {formatMoney(totals.cash)}
-              </DataCell>
-              {!isDraft && (
-                <DataCell className="whitespace-nowrap text-xs font-normal">
-                  Pagado {formatMoney(cashPaid)}
-                  {cashPending > 0 && (
-                    <span className="block text-amber-700">
-                      Pendiente {formatMoney(cashPending)}
-                    </span>
-                  )}
-                </DataCell>
-              )}
-              <DataCell>{null}</DataCell>
-            </tr>
-          </DataTable>
+          </SimpleTable>
         )}
 
         {(isDraft || run.status === "CONFIRMED") && (
@@ -915,6 +922,59 @@ function Tile({
 
 // ── Historial ────────────────────────────────────────────────────────────
 
+const historyColumns: ColumnDef<PayrollRunSummary>[] = [
+  {
+    id: "period",
+    header: "Período",
+    accessorFn: (r) => r.periodYear * 100 + r.periodMonth,
+    cell: ({ row }) => (
+      <span className="font-medium">
+        {payrollPeriodLabel(row.original.periodYear, row.original.periodMonth)}
+      </span>
+    ),
+  },
+  {
+    accessorKey: "status",
+    header: "Estado",
+    cell: ({ row }) => (
+      <span className="flex flex-wrap gap-1.5">
+        <StatusBadge tone={statusTone[row.original.status]}>
+          {payrollStatusLabels[row.original.status]}
+        </StatusBadge>
+        {row.original.depositsRegisteredAt && row.original.status === "CONFIRMED" && (
+          <StatusBadge tone="info">Depositada</StatusBadge>
+        )}
+      </span>
+    ),
+  },
+  {
+    accessorKey: "employeeCount",
+    header: "Empleados",
+    meta: { align: "right" },
+  },
+  {
+    id: "salary",
+    header: "Haberes",
+    accessorFn: (r) => Number(r.totals.salary),
+    cell: ({ row }) => formatMoney(row.original.totals.salary),
+    meta: { align: "right" },
+  },
+  {
+    id: "deposits",
+    header: "Depósitos",
+    accessorFn: (r) => Number(r.totals.netDeposit) + Number(r.totals.judicialDeposit),
+    cell: ({ getValue }) => formatMoney(getValue<number>()),
+    meta: { align: "right" },
+  },
+  {
+    id: "suggestedCash",
+    header: "Efectivo sugerido",
+    accessorFn: (r) => Number(r.totals.suggestedCash),
+    cell: ({ row }) => formatMoney(row.original.totals.suggestedCash),
+    meta: { align: "right" },
+  },
+];
+
 function HistoryCard({
   runs,
   selectedId,
@@ -924,53 +984,25 @@ function HistoryCard({
   selectedId?: number;
   onSelect: (run: PayrollRunSummary) => void;
 }) {
+  const { table } = useDataTable({
+    data: runs,
+    columns: historyColumns,
+    storageKey: "payroll-runs",
+    initialState: { initialSorting: [{ id: "period", desc: true }] },
+  });
   return (
     <PanelCard
       title="Liquidaciones anteriores"
       description="Elegí una para verla. Las anuladas quedan como registro."
     >
-      {runs.length === 0 ? (
-        <EmptyState>Todavía no hay liquidaciones para esta empresa.</EmptyState>
-      ) : (
-        <DataTable
-          headers={["Período", "Estado", "Empleados", "Haberes", "Depósitos", "Efectivo sugerido"]}
-        >
-          {runs.map((r) => (
-            <tr
-              key={r.id}
-              className={cn(
-                "cursor-pointer hover:bg-muted/40",
-                r.id === selectedId && "bg-primary/5",
-              )}
-              onClick={() => onSelect(r)}
-            >
-              <DataCell className="font-medium">
-                {payrollPeriodLabel(r.periodYear, r.periodMonth)}
-              </DataCell>
-              <DataCell>
-                <span className="flex flex-wrap gap-1.5">
-                  <StatusBadge tone={statusTone[r.status]}>
-                    {payrollStatusLabels[r.status]}
-                  </StatusBadge>
-                  {r.depositsRegisteredAt && r.status === "CONFIRMED" && (
-                    <StatusBadge tone="info">Depositada</StatusBadge>
-                  )}
-                </span>
-              </DataCell>
-              <DataCell className="tabular-nums">{r.employeeCount}</DataCell>
-              <DataCell className="whitespace-nowrap tabular-nums">
-                {formatMoney(r.totals.salary)}
-              </DataCell>
-              <DataCell className="whitespace-nowrap tabular-nums">
-                {formatMoney(Number(r.totals.netDeposit) + Number(r.totals.judicialDeposit))}
-              </DataCell>
-              <DataCell className="whitespace-nowrap tabular-nums">
-                {formatMoney(r.totals.suggestedCash)}
-              </DataCell>
-            </tr>
-          ))}
-        </DataTable>
-      )}
+      <DataTable
+        table={table}
+        onRowClick={onSelect}
+        rowClassName={(row) =>
+          row.original.id === selectedId ? "bg-primary/5" : undefined
+        }
+        emptyMessage="Todavía no hay liquidaciones para esta empresa."
+      />
     </PanelCard>
   );
 }

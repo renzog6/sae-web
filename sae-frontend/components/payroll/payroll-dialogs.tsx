@@ -7,6 +7,7 @@ import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { FormDialogShell } from "@/components/treasury/cash-box-dialogs";
 import { Field, SelectField, formatMoney } from "@/components/treasury/treasury-ui";
+import { SimpleTable } from "@/components/data-table";
 import { todayAr } from "@/components/employees/employee-account-dialogs";
 import { PayrollService } from "@/lib/api/employees/payroll.service";
 import { usePayrollAction, usePayrollEmployees } from "@/lib/hooks/usePayroll";
@@ -303,22 +304,21 @@ export function CashOrdersDialog({
             Todos los empleados tienen una orden de efectivo pendiente de pago.
           </p>
         ) : (
-          <div className="max-h-[50vh] overflow-auto rounded-md border">
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-muted/80 text-xs text-muted-foreground">
-                <tr>
-                  <th className="w-8 px-3 py-2" />
-                  <th className="px-3 py-2 text-left font-medium">Empleado</th>
-                  <th className="px-3 py-2 text-right font-medium">Sugerido</th>
-                  <th className="px-3 py-2 text-right font-medium">Ya pagado</th>
-                  <th className="px-3 py-2 text-right font-medium">A pagar</th>
-                </tr>
-              </thead>
-              <tbody>
+          <SimpleTable
+            maxHeight="50vh"
+            minWidth={0}
+            headers={[
+              { label: "", srLabel: "Pagar", className: "w-8" },
+              "Empleado",
+              { label: "Sugerido", align: "right" },
+              { label: "Ya pagado", align: "right" },
+              { label: "A pagar", align: "right" },
+            ]}
+          >
                 {candidates.map((line) => {
                   const checked = isSelected(line.id, line.cashRemaining);
                   return (
-                    <tr key={line.id} className="border-t">
+                    <tr key={line.id}>
                       <td className="px-3 py-1.5">
                         <input
                           type="checkbox"
@@ -348,9 +348,7 @@ export function CashOrdersDialog({
                     </tr>
                   );
                 })}
-              </tbody>
-            </table>
-          </div>
+          </SimpleTable>
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">

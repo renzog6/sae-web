@@ -106,43 +106,6 @@ export function QueryErrorState({ error }: { error: unknown }) {
   );
 }
 
-export function DataTable({
-  headers,
-  children,
-}: {
-  headers: string[];
-  children: ReactNode;
-}) {
-  return (
-    <div className="overflow-x-auto rounded-lg border">
-      <table className="w-full min-w-[640px] text-sm">
-        <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
-          <tr>
-            {headers.map((header) => (
-              <th className="whitespace-nowrap px-3 py-2 font-medium" key={header}>
-                {header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y">{children}</tbody>
-      </table>
-    </div>
-  );
-}
-
-export function DataCell({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <td className={cn("px-3 py-2.5 align-middle", className)}>{children}</td>
-  );
-}
-
 const badgeTones = {
   neutral: "bg-muted text-foreground ring-border",
   success: "bg-emerald-50 text-emerald-700 ring-emerald-200",

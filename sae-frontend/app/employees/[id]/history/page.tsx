@@ -11,14 +11,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  DataTable,
+  DataTableToolbar,
+  getActionsColumn,
+  inSelectionFilter,
+  useDataTable,
+} from "@/components/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmployeeIncidentDialog } from "@/components/employees/employee-incident-dialog";
@@ -49,6 +49,68 @@ import {
 type HistoryItem =
   | (EmployeeIncident & { itemType: "incident" })
   | (HistoryLog & { itemType: "log" });
+
+/** Fecha con la que se ordena: inicio del incidente o fecha del evento. */
+const sortDate = (item: HistoryItem) =>
+  new Date(
+    item.itemType === "log" ? item.eventDate : item.startDate || item.createdAt,
+  ).getTime();
+
+const kindLabel = (item: HistoryItem) =>
+  item.itemType === "incident"
+    ? "Incidente"
+    : item.employeeTermination
+      ? "Baja laboral"
+      : "Evento";
+
+const KIND_OPTIONS = ["Incidente", "Baja laboral", "Evento"].map((value) => ({
+  value,
+  label: value,
+}));
+
+function eventLabel(item: HistoryItem) {
+  if (item.itemType === "incident") return employeeIncidentTypeLabels[item.type];
+  return item.employeeTermination
+    ? employeeTerminationReasonLabels[item.employeeTermination.reason]
+    : historyTypeLabels[item.type];
+}
+
+function descriptionText(item: HistoryItem) {
+  if (item.itemType === "incident") return item.description ?? "";
+  return item.employeeTermination ? "Baja laboral registrada" : item.title;
+}
+
+function HistoryDetails({ item }: { item: HistoryItem }) {
+  if (item.itemType === "incident") {
+    return (
+      <div className="space-y-1 text-sm text-muted-foreground">
+        {item.startDate && <div>Inicio: {formatDate(item.startDate)}</div>}
+        {item.endDate && <div>Fin: {formatDate(item.endDate)}</div>}
+        {item.doctorNote && <div className="text-green-600">✓ Certificado médico</div>}
+        {item.paidLeave && <div className="text-blue-600">✓ Licencia paga</div>}
+      </div>
+    );
+  }
+  const termination = item.employeeTermination;
+  return (
+    <div className="text-sm text-muted-foreground">
+      {termination && (
+        <div className="mb-1">
+          Último día laboral: {formatDate(termination.effectiveDate)}
+        </div>
+      )}
+      {(termination?.notes || item.description) && (
+        <div className="mb-1">{termination?.notes ?? item.description}</div>
+      )}
+      {termination?.recordedBy?.name && (
+        <div className="mb-1">Registrado por: {termination.recordedBy.name}</div>
+      )}
+      <Badge variant={getSeverityBadgeVariant(item.severity)} className="text-xs">
+        {severityLevelLabels[item.severity]}
+      </Badge>
+    </div>
+  );
+}
 
 function getSeverityIcon(severity: SeverityLevel) {
   switch (severity) {
@@ -100,11 +162,6 @@ export default function EmployeeHistoryPage() {
     setIncidentDialogOpen(true);
   };
 
-  const handleEditIncident = (incident: EmployeeIncident) => {
-    setEditingIncident(incident);
-    setIncidentDialogOpen(true);
-  };
-
   const handleIncidentSuccess = () => {
     refetch();
   };
@@ -122,20 +179,89 @@ export default function EmployeeHistoryPage() {
       ...logs.map((log) => ({ ...log, itemType: "log" as const })),
     ];
 
-    return items.sort((a, b) => {
-      const dateA = new Date(
-        a.itemType === "log"
-          ? (a as HistoryLog).eventDate
-          : (a as EmployeeIncident).startDate || a.createdAt
-      ).getTime();
-      const dateB = new Date(
-        b.itemType === "log"
-          ? (b as HistoryLog).eventDate
-          : (b as EmployeeIncident).startDate || b.createdAt
-      ).getTime();
-      return dateB - dateA; // Most recent event first.
-    });
+    return items;
   }, [incidents, logs]);
+
+  const columns = useMemo<ColumnDef<HistoryItem>[]>(
+    () => [
+      {
+        id: "date",
+        header: "Fecha",
+        accessorFn: sortDate,
+        cell: ({ row }) =>
+          formatDate(
+            row.original.itemType === "log"
+              ? row.original.eventDate
+              : row.original.createdAt,
+          ),
+      },
+      {
+        id: "kind",
+        header: "Tipo",
+        accessorFn: kindLabel,
+        filterFn: inSelectionFilter,
+        cell: ({ row }) => {
+          const item = row.original;
+          if (item.itemType === "incident") {
+            return <Badge variant="destructive">Incidente</Badge>;
+          }
+          return (
+            <Badge variant={item.employeeTermination ? "secondary" : "outline"}>
+              {kindLabel(item)}
+            </Badge>
+          );
+        },
+        meta: { filter: { variant: "select", options: KIND_OPTIONS } },
+      },
+      {
+        id: "event",
+        header: "Evento",
+        accessorFn: eventLabel,
+        cell: ({ row }) =>
+          row.original.itemType === "log" ? (
+            <div className="flex items-center gap-2">
+              {getSeverityIcon(row.original.severity)}
+              {eventLabel(row.original)}
+            </div>
+          ) : (
+            eventLabel(row.original)
+          ),
+      },
+      {
+        id: "description",
+        header: "Descripción",
+        accessorFn: descriptionText,
+      },
+      {
+        id: "details",
+        header: "Detalles",
+        enableSorting: false,
+        cell: ({ row }) => <HistoryDetails item={row.original} />,
+      },
+      getActionsColumn<HistoryItem>((item) =>
+        item.itemType === "incident"
+          ? [
+              {
+                label: "Editar incidente",
+                icon: Edit,
+                onSelect: () => {
+                  setEditingIncident(item);
+                  setIncidentDialogOpen(true);
+                },
+              },
+            ]
+          : [],
+      ),
+    ],
+    [],
+  );
+
+  const { table } = useDataTable({
+    data: allHistoryItems,
+    columns,
+    storageKey: "employee-history",
+    initialState: { initialSorting: [{ id: "date", desc: true }] },
+  });
 
   if (employeeLoading || historyLoading) {
     return (
@@ -182,159 +308,36 @@ export default function EmployeeHistoryPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {/* Acciones */}
-          <div className="flex items-center justify-between mb-6">
-            <div></div>
-            <Button
-              onClick={handleCreateIncident}
-              className="text-white bg-emerald-600 hover:bg-emerald-700"
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              Agregar Incidente
-            </Button>
-          </div>
-
-          {allHistoryItems.length === 0 ? (
-            <div className="py-12 text-center">
-              <FileText className="w-12 h-12 mx-auto mb-4 text-muted-foreground" />
-              <h3 className="mb-2 text-lg font-medium text-muted-foreground">
-                No hay registros históricos
-              </h3>
-              <p className="text-sm text-muted-foreground">
-                El historial del empleado aparecerá aquí cuando haya incidentes
-                o eventos registrados.
-              </p>
-            </div>
-          ) : (
-            <div className="overflow-hidden border rounded-lg shadow-sm">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-slate-50">
-                    <TableHead>Fecha</TableHead>
-                    <TableHead>Tipo</TableHead>
-                    <TableHead>Evento</TableHead>
-                    <TableHead>Descripción</TableHead>
-                    <TableHead>Detalles</TableHead>
-                    <TableHead className="text-right">Acciones</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {allHistoryItems.map((item) => {
-                    if (item.itemType === "incident") {
-                      const incident = item as EmployeeIncident & {
-                        itemType: "incident";
-                      };
-                      return (
-                        <TableRow
-                          key={`incident-${incident.id}`}
-                          className="transition-colors hover:bg-slate-50"
-                        >
-                          <TableCell>
-                            {formatDate(incident.createdAt)}
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="destructive">Incidente</Badge>
-                          </TableCell>
-                          <TableCell>
-                            {employeeIncidentTypeLabels[incident.type]}
-                          </TableCell>
-                          <TableCell>{incident.description}</TableCell>
-                          <TableCell>
-                            <div className="space-y-1 text-sm text-muted-foreground">
-                              {incident.startDate && (
-                                <div>
-                                  Inicio: {formatDate(incident.startDate)}
-                                </div>
-                              )}
-                              {incident.endDate && (
-                                <div>Fin: {formatDate(incident.endDate)}</div>
-                              )}
-                              {incident.doctorNote && (
-                                <div className="text-green-600">
-                                  ✓ Certificado médico
-                                </div>
-                              )}
-                              {incident.paidLeave && (
-                                <div className="text-blue-600">
-                                  ✓ Licencia paga
-                                </div>
-                              )}
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex justify-end gap-2">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => handleEditIncident(incident)}
-                                className="bg-amber-100 hover:bg-amber-200"
-                              >
-                                <Edit className="w-4 h-4" />
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    } else {
-                      const log = item as HistoryLog & { itemType: "log" };
-                      const termination = log.employeeTermination;
-                      return (
-                        <TableRow
-                          key={`log-${log.id}`}
-                          className="transition-colors hover:bg-slate-50"
-                        >
-                          <TableCell>{formatDate(log.eventDate)}</TableCell>
-                          <TableCell>
-                            <Badge variant={termination ? "secondary" : "outline"}>
-                              {termination ? "Baja laboral" : "Evento"}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex items-center gap-2">
-                              {getSeverityIcon(log.severity)}
-                              {termination
-                                ? employeeTerminationReasonLabels[termination.reason]
-                                : historyTypeLabels[log.type]}
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            {termination ? "Baja laboral registrada" : log.title}
-                          </TableCell>
-                          <TableCell>
-                            <div className="text-sm text-muted-foreground">
-                              {termination && (
-                                <div className="mb-1">
-                                  Último día laboral:{" "}
-                                  {formatDate(termination.effectiveDate)}
-                                </div>
-                              )}
-                              {(termination?.notes || log.description) && (
-                                <div className="mb-1">
-                                  {termination?.notes ?? log.description}
-                                </div>
-                              )}
-                              {termination?.recordedBy?.name && (
-                                <div className="mb-1">
-                                  Registrado por: {termination.recordedBy.name}
-                                </div>
-                              )}
-                              <Badge
-                                variant={getSeverityBadgeVariant(log.severity)}
-                                className="text-xs"
-                              >
-                                {severityLevelLabels[log.severity]}
-                              </Badge>
-                            </div>
-                          </TableCell>
-                          <TableCell></TableCell>
-                        </TableRow>
-                      );
-                    }
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          )}
+          <DataTable
+            table={table}
+            emptyMessage={
+              <span className="flex flex-col items-center py-4">
+                <FileText className="mb-4 h-12 w-12 text-muted-foreground" />
+                <span className="mb-2 text-lg font-medium text-muted-foreground">
+                  No hay registros históricos
+                </span>
+                <span className="text-sm text-muted-foreground">
+                  El historial del empleado aparecerá aquí cuando haya incidentes
+                  o eventos registrados.
+                </span>
+              </span>
+            }
+            toolbar={
+              <DataTableToolbar
+                table={table}
+                searchPlaceholder="Buscar en el historial..."
+                actions={
+                  <Button
+                    onClick={handleCreateIncident}
+                    className="bg-emerald-600 text-white hover:bg-emerald-700"
+                  >
+                    <Plus className="mr-2 h-4 w-4" />
+                    Agregar Incidente
+                  </Button>
+                }
+              />
+            }
+          />
         </CardContent>
       </Card>
 

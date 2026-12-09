@@ -19,10 +19,15 @@ import type {
 } from "@/lib/types/domain/treasury";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { ColumnDef } from "@tanstack/react-table";
+import {
+  DataTable,
+  DataTableToolbar,
+  inSelectionFilter,
+  useDataTable,
+} from "@/components/data-table";
 import {
   companyName,
-  DataCell,
-  DataTable,
   EmptyState,
   Field,
   formatDate,
@@ -35,6 +40,14 @@ import {
   SubmitButton,
   StatusBadge,
 } from "./treasury-ui";
+
+const PURPOSE_OPTIONS = Object.entries(purposeLabels).map(([value, label]) => ({
+  value,
+  label,
+}));
+const ORDER_STATUS_OPTIONS = (["PENDING", "PAID", "REVERSED", "CANCELLED"] as const).map(
+  (value) => ({ value, label: statusLabels[value] }),
+);
 
 export function PaymentsPanel() {
   const {
@@ -50,9 +63,10 @@ export function PaymentsPanel() {
   } = useTreasuryCategories();
   const {
     data: orders = [],
-    isLoading,
-    isError: ordersError,
-    error: ordersErrorDetail,
+    isPending,
+    isFetching,
+    error: ordersError,
+    refetch,
   } = useTreasuryPaymentOrders();
   const companiesQuery = useQuery({
     queryKey: ["companies", "treasury-select"],
@@ -72,10 +86,10 @@ export function PaymentsPanel() {
   const [paying, setPaying] = useState<PaymentOrder | null>(null);
   const [reversing, setReversing] = useState<PaymentOrder | null>(null);
   const [cancelling, setCancelling] = useState<PaymentOrder | null>(null);
-  const [purposeFilter, setPurposeFilter] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
   const [purpose, setPurpose] =
     useState<CreatePaymentOrderDto["purpose"]>("EXPENSE");
+  const isEmployeePurpose = (value: CreatePaymentOrderDto["purpose"]) =>
+    value === "EMPLOYEE_ADVANCE" || value === "SALARY" || value === "SALARY_ADVANCE";
   const [payeeType, setPayeeType] = useState<"COMPANY" | "EMPLOYEE">(
     "EMPLOYEE",
   );
@@ -92,17 +106,7 @@ export function PaymentsPanel() {
       ),
     [employees, selectedBox, purpose],
   );
-  const filteredOrders = useMemo(
-    () =>
-      orders.filter(
-        (order) =>
-          (!purposeFilter || (order.purpose ?? "OTHER") === purposeFilter) &&
-          (!statusFilter || order.status === statusFilter),
-      ),
-    [orders, purposeFilter, statusFilter],
-  );
-  const isEmployeePurpose = (value: CreatePaymentOrderDto["purpose"]) =>
-    value === "EMPLOYEE_ADVANCE" || value === "SALARY" || value === "SALARY_ADVANCE";
+
 
   const createOrder = useTreasuryAction<CreatePaymentOrderDto, PaymentOrder>(
     TreasuryService.createPaymentOrder,
@@ -127,6 +131,176 @@ export function PaymentsPanel() {
     ({ id, reason }) => TreasuryService.cancelPaymentOrder(id, { reason }),
     "Orden anulada",
   );
+
+  const columns = useMemo<ColumnDef<PaymentOrder>[]>(
+    () => [
+      {
+        accessorKey: "number",
+        header: "Número",
+        cell: ({ row }) => (
+          <>
+            <span className="font-medium">{row.original.number}</span>
+            <p className="text-xs text-muted-foreground">
+              {row.original.concept || "—"}
+            </p>
+          </>
+        ),
+      },
+      {
+        accessorKey: "concept",
+        header: "Concepto",
+        meta: { label: "Concepto" },
+      },
+      {
+        accessorKey: "issueDate",
+        header: "Fecha",
+        cell: ({ row }) => formatDate(row.original.issueDate),
+      },
+      {
+        id: "payee",
+        header: "Destinatario",
+        accessorFn: (order) => order.payeeName || "—",
+      },
+      {
+        id: "company",
+        header: "Empresa emisora",
+        accessorFn: (order) => companyName(order.company),
+      },
+      {
+        id: "purpose",
+        header: "Tipo",
+        accessorFn: (order) => order.purpose ?? "OTHER",
+        filterFn: inSelectionFilter,
+        cell: ({ row }) => (
+          <>
+            {purposeLabels[row.original.purpose ?? "OTHER"]}
+            {row.original.payrollLineId != null && (
+              <p className="text-xs text-muted-foreground">Liquidación</p>
+            )}
+          </>
+        ),
+        meta: { filter: { variant: "select", options: PURPOSE_OPTIONS } },
+      },
+      {
+        id: "amount",
+        header: "Importe",
+        accessorFn: (order) => Number(order.amount),
+        cell: ({ row }) => (
+          <span className="font-medium">{formatMoney(row.original.amount)}</span>
+        ),
+        meta: { align: "right" },
+      },
+      {
+        accessorKey: "status",
+        header: "Estado",
+        filterFn: inSelectionFilter,
+        cell: ({ row }) => (
+          <StatusBadge status={row.original.status}>
+            {statusLabels[row.original.status] ?? row.original.status}
+          </StatusBadge>
+        ),
+        meta: { filter: { variant: "select", options: ORDER_STATUS_OPTIONS } },
+      },
+      {
+        id: "reconciliation",
+        header: "Conciliación",
+        enableSorting: false,
+        cell: ({ row }) => {
+          const order = row.original;
+          return order.advanceReconciliation ? (
+              <>
+                <p>
+                  {formatMoney(order.advanceReconciliation.reconciledAmount)}{" "}
+                  / {formatMoney(order.advanceReconciliation.advanceAmount)}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Pendiente{" "}
+                  {formatMoney(order.advanceReconciliation.remainingAmount)}
+                </p>
+                {Number(order.advanceReconciliation.reservedAmount) > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    Presentado{" "}
+                    {formatMoney(order.advanceReconciliation.reservedAmount)}
+                  </p>
+                )}
+              </>
+            ) : (
+              "—"
+            );
+        },
+      },
+      {
+        id: "actions",
+        header: "Acción",
+        enableSorting: false,
+        enableHiding: false,
+        cell: ({ row }) => {
+          const order = row.original;
+          return (
+            <>
+              {order.status === "PENDING" && (
+                <div className="flex flex-wrap gap-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setPaying(order)}
+                    disabled={payOrder.isPending}
+                  >
+                    <CheckCircle2 className="mr-1 size-4" />
+                    Pagar
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setCancelling(order)}
+                    disabled={cancelOrder.isPending}
+                  >
+                    Anular
+                  </Button>
+                </div>
+              )}
+              {order.status === "PAID" && (
+                <div className="space-y-1">
+                  <p className="text-xs text-muted-foreground">
+                    {formatDate(order.paymentDate)}
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setReversing(order)}
+                    disabled={reverseOrder.isPending}
+                  >
+                    Registrar devolución
+                  </Button>
+                </div>
+              )}
+              {order.status === "CANCELLED" && (
+                <p className="max-w-48 text-xs text-muted-foreground">
+                  Anulada {formatDate(order.reversedAt)}: {order.reversalReason}
+                </p>
+              )}
+              {order.status === "REVERSED" && (
+                <p className="max-w-48 text-xs text-muted-foreground">
+                  Reversado {formatDate(order.reversedAt)}:{" "}
+                  {order.reversalReason}
+                </p>
+              )}
+            </>
+          );
+        },
+      },
+    ],
+    [payOrder.isPending, cancelOrder.isPending, reverseOrder.isPending],
+  );
+  const { table } = useDataTable({
+    data: orders,
+    columns,
+    storageKey: "treasury-payment-orders",
+    initialColumnVisibility: { concept: false },
+    initialState: { initialSorting: [{ id: "issueDate", desc: true }] },
+  });
 
   function submitOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -338,165 +512,20 @@ export function PaymentsPanel() {
           </Button>
         }
       >
-        {orders.length > 0 && (
-          <div className="mb-3 flex flex-wrap gap-2">
-            <select
-              aria-label="Filtrar por tipo"
-              className="h-8 rounded-md border bg-background px-2 text-sm"
-              value={purposeFilter}
-              onChange={(e) => setPurposeFilter(e.target.value)}
-            >
-              <option value="">Todos los tipos</option>
-              {Object.entries(purposeLabels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Filtrar por estado"
-              className="h-8 rounded-md border bg-background px-2 text-sm"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="">Todos los estados</option>
-              {(["PENDING", "PAID", "REVERSED", "CANCELLED"] as const).map((value) => (
-                <option key={value} value={value}>
-                  {statusLabels[value]}
-                </option>
-              ))}
-            </select>
-            {(purposeFilter || statusFilter) && (
-              <span className="self-center text-xs text-muted-foreground">
-                {filteredOrders.length} de {orders.length}
-              </span>
-            )}
-          </div>
-        )}
-        {ordersError ? (
-          <QueryErrorState error={ordersErrorDetail} />
-        ) : isLoading ? (
-          <p className="text-sm text-muted-foreground">Cargando órdenes…</p>
-        ) : orders.length === 0 ? (
-          <EmptyState>No hay órdenes de pago registradas.</EmptyState>
-        ) : filteredOrders.length === 0 ? (
-          <EmptyState>Ninguna orden coincide con los filtros.</EmptyState>
-        ) : (
-          <DataTable
-            headers={[
-              "Número",
-              "Fecha",
-              "Destinatario",
-              "Empresa emisora",
-              "Tipo",
-              "Importe",
-              "Estado",
-              "Conciliación",
-              "Acción",
-            ]}
-          >
-            {filteredOrders.map((order) => (
-              <tr key={order.id}>
-                <DataCell>
-                  <span className="font-medium">{order.number}</span>
-                  <p className="text-xs text-muted-foreground">
-                    {order.concept || "—"}
-                  </p>
-                </DataCell>
-                <DataCell>{formatDate(order.issueDate)}</DataCell>
-                <DataCell>{order.payeeName || "—"}</DataCell>
-                <DataCell>{companyName(order.company)}</DataCell>
-                <DataCell>
-                  {purposeLabels[order.purpose ?? "OTHER"]}
-                  {order.payrollLineId != null && (
-                    <p className="text-xs text-muted-foreground">Liquidación</p>
-                  )}
-                </DataCell>
-                <DataCell className="text-right font-medium tabular-nums">
-                  {formatMoney(order.amount)}
-                </DataCell>
-                <DataCell>
-                  <StatusBadge status={order.status}>
-                    {statusLabels[order.status] ?? order.status}
-                  </StatusBadge>
-                </DataCell>
-                <DataCell>
-                  {order.advanceReconciliation ? (
-                    <>
-                      <p>
-                        {formatMoney(order.advanceReconciliation.reconciledAmount)}{" "}
-                        / {formatMoney(order.advanceReconciliation.advanceAmount)}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        Pendiente{" "}
-                        {formatMoney(order.advanceReconciliation.remainingAmount)}
-                      </p>
-                      {Number(order.advanceReconciliation.reservedAmount) > 0 && (
-                        <p className="text-xs text-muted-foreground">
-                          Presentado{" "}
-                          {formatMoney(order.advanceReconciliation.reservedAmount)}
-                        </p>
-                      )}
-                    </>
-                  ) : (
-                    "—"
-                  )}
-                </DataCell>
-                <DataCell>
-                  {order.status === "PENDING" && (
-                    <div className="flex flex-wrap gap-1">
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => setPaying(order)}
-                        disabled={payOrder.isPending}
-                      >
-                        <CheckCircle2 className="mr-1 size-4" />
-                        Pagar
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setCancelling(order)}
-                        disabled={cancelOrder.isPending}
-                      >
-                        Anular
-                      </Button>
-                    </div>
-                  )}
-                  {order.status === "PAID" && (
-                    <div className="space-y-1">
-                      <p className="text-xs text-muted-foreground">
-                        {formatDate(order.paymentDate)}
-                      </p>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setReversing(order)}
-                        disabled={reverseOrder.isPending}
-                      >
-                        Registrar devolución
-                      </Button>
-                    </div>
-                  )}
-                  {order.status === "CANCELLED" && (
-                    <p className="max-w-48 text-xs text-muted-foreground">
-                      Anulada {formatDate(order.reversedAt)}: {order.reversalReason}
-                    </p>
-                  )}
-                  {order.status === "REVERSED" && (
-                    <p className="max-w-48 text-xs text-muted-foreground">
-                      Reversado {formatDate(order.reversedAt)}:{" "}
-                      {order.reversalReason}
-                    </p>
-                  )}
-                </DataCell>
-              </tr>
-            ))}
-          </DataTable>
-        )}
+        <DataTable
+          table={table}
+          isLoading={isPending}
+          isFetching={isFetching}
+          error={ordersError}
+          onRetry={() => refetch()}
+          emptyMessage="No hay órdenes de pago registradas."
+          toolbar={
+            <DataTableToolbar
+              table={table}
+              searchPlaceholder="Buscar por número, concepto o destinatario..."
+            />
+          }
+        />
       </PanelCard>
 
       <ConfirmDialog

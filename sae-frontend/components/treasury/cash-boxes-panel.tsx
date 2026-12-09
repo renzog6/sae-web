@@ -53,6 +53,7 @@ import {
   QueryErrorState,
   StatusBadge,
 } from "./treasury-ui";
+import { SimpleTable } from "@/components/data-table";
 
 type MovementFilter = "all" | "INCOME" | "EXPENSE" | "TRANSFER" | "ADJUSTMENT";
 
@@ -520,32 +521,36 @@ function CashBoxDetail({ box, isAdmin }: { box: CashBox; isAdmin: boolean }) {
                 )}
               </div>
             )}
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] text-sm">
-                <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
-                  <tr>
-                    <th className="w-9 py-2 pl-3 pr-0">
-                      <input
-                        type="checkbox"
-                        className="size-4 accent-primary align-middle"
-                        aria-label="Seleccionar todos los recibos visibles"
-                        checked={allSelected}
-                        ref={(el) => {
-                          if (el) el.indeterminate = someSelected && !allSelected;
-                        }}
-                        onChange={toggleAll}
-                        disabled={selectable.length === 0}
-                      />
-                    </th>
-                    <th className="px-3 py-2 font-medium">Fecha</th>
-                    <th className="px-3 py-2 font-medium">Movimiento</th>
-                    <th className="px-3 py-2 font-medium">Detalle</th>
-                    <th className="px-3 py-2 font-medium">Recibo</th>
-                    <th className="px-3 py-2 text-right font-medium">Importe</th>
-                    {isAdmin && <th className="w-10 px-2 py-2" aria-label="Acciones" />}
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
+            <SimpleTable
+              minWidth={720}
+              className="rounded-none border-0 bg-transparent"
+              headers={[
+                {
+                  className: "w-9 pl-3 pr-0",
+                  label: (
+                    <input
+                      type="checkbox"
+                      className="size-4 accent-primary align-middle"
+                      aria-label="Seleccionar todos los recibos visibles"
+                      checked={allSelected}
+                      ref={(el) => {
+                        if (el) el.indeterminate = someSelected && !allSelected;
+                      }}
+                      onChange={toggleAll}
+                      disabled={selectable.length === 0}
+                    />
+                  ),
+                },
+                "Fecha",
+                "Movimiento",
+                "Detalle",
+                "Recibo",
+                { label: "Importe", align: "right" },
+                ...(isAdmin
+                  ? [{ label: "", srLabel: "Acciones", className: "w-10 px-2" }]
+                  : []),
+              ]}
+            >
                   {visible.map((movement) => {
                     const value = signedAmount(movement);
                     const reversed = (movement.reversals?.length ?? 0) > 0;
@@ -694,9 +699,7 @@ function CashBoxDetail({ box, isAdmin }: { box: CashBox; isAdmin: boolean }) {
                       </td>
                     </tr>
                   )}
-                </tbody>
-              </table>
-            </div>
+            </SimpleTable>
             <div className="flex flex-wrap justify-end gap-x-6 gap-y-1 border-t px-3 py-2 text-xs text-muted-foreground">
               <span>
                 {visible.length} movimiento{visible.length === 1 ? "" : "s"}
