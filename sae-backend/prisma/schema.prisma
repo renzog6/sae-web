@@ -1765,7 +1765,6 @@ enum TireSide {
 }
 
 // ── Cuentas corrientes del personal ──────────────────────────────────────
-// Ver PLAN-NOMINA-CUENTAS-CORRIENTES.md (versión 1, fase A).
 
 /// Sueldo acordado con el empleado, con historial por fecha de vigencia.
 /// No se edita: un cambio crea un registro nuevo.
@@ -1840,7 +1839,7 @@ model EmployeeAccountEntry {
   @@map("employee_account_entries")
 }
 
-// ── Liquidación del mes (fase B de PLAN-NOMINA-CUENTAS-CORRIENTES.md) ──
+// ── Liquidación del mes ──
 
 enum PayrollRunStatus {
   DRAFT

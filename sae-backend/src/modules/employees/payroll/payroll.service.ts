@@ -76,7 +76,7 @@ const LINE_INCLUDE = {
 type LineWithEmployee = Prisma.PayrollRunLineGetPayload<{ include: typeof LINE_INCLUDE }>;
 
 /**
- * Liquidación del mes (fase B de PLAN-NOMINA-CUENTAS-CORRIENTES.md).
+ * Liquidación del mes, por empresa.
  *
  * Borrador → confirmar (acredita los haberes) → registrar depósitos (debita
  * caja de ahorro y cuenta judicial) → generar pagos en efectivo (órdenes de

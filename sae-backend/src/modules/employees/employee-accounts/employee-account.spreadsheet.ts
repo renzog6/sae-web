@@ -2,9 +2,8 @@ import type * as ExcelJS from "exceljs";
 import { Prisma } from "../../../../generated/prisma/client";
 
 /**
- * Lectura de la planilla histórica «Detalle de Haberes» (una hoja por empleado,
- * PLAN-NOMINA-CUENTAS-CORRIENTES.md §2.1) para tomar el saldo inicial de cada
- * uno a una fecha de corte.
+ * Lectura de la planilla histórica «Detalle de Haberes» (una hoja por empleado)
+ * para tomar el saldo inicial de cada uno a una fecha de corte.
  *
  * - Título en las primeras filas: «Apellido Nombre - Alta: dd/mm/aaaa».
  * - Encabezado con Fecha, Debe y Haber (y opcionalmente Saldo).

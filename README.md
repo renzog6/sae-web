@@ -58,9 +58,8 @@ de sueldo en efectivo también se emiten como órdenes de Tesorería desde la cu
 del empleado. La pestaña «Saldos» muestra el saldo de cada empleado a una fecha,
 lo exporta a Excel y carga el saldo inicial leyendo la planilla histórica, con
 vista previa antes de guardar. «Importar netos (PDF)» lee el «Resumen de
-Sueldos» del estudio contable y completa el neto del recibo de cada empleado. El
-alcance y las fases siguientes están en
-[PLAN-NOMINA-CUENTAS-CORRIENTES.md](./PLAN-NOMINA-CUENTAS-CORRIENTES.md).
+Sueldos» del estudio contable y completa el neto del recibo de cada empleado. Lo
+que quedó para más adelante está en [ESTADO-ACTUAL.md](./ESTADO-ACTUAL.md).
 
 ## Ejes y neumáticos
 
@@ -70,29 +69,25 @@ tractor) y se aplican a un equipo en un paso desde
 `/equipments/[id]/axle-configurator`; el ajuste manual por eje sigue disponible.
 Las posiciones se numeran en orden físico y `/tires/assignments` muestra el
 chasis con el neumático montado en cada rueda para montar, inspeccionar, rotar y
-desmontar. El detalle está en [PLAN-EJES-NEUMATICOS.md](./PLAN-EJES-NEUMATICOS.md).
+desmontar.
 
 En `/tires/assignments`, una columna lateral que se puede ocultar lista los
 equipos con ejes. Tiene búsqueda, filtros por tipo y por estado (libres,
 completos, sin medida) y la ocupación de cada equipo. La URL guarda el equipo
-elegido. Detalle en
-[PLAN-ASIGNACIONES-NEUMATICOS.md](./PLAN-ASIGNACIONES-NEUMATICOS.md).
+elegido.
 
 Un equipo puede llevar 1 o 2 auxilios: se agregan desde el configurador y se
 montan, rotan y desmontan como cualquier rueda, pero no se numeran con las
-ruedas ni suman km mientras están de auxilio. Ver
-[PLAN-AUXILIOS-NEUMATICOS.md](./PLAN-AUXILIOS-NEUMATICOS.md).
+ruedas ni suman km mientras están de auxilio.
 
 Cada eje puede tener definida la medida de neumático que usa, por ejemplo una
 adelante y otra atrás. La medida se carga en el configurador o se copia de otro
 equipo del mismo modelo. Al asignar se ofrece sólo el stock de esa medida, y
-montar otra medida es posible, pero genera un aviso. Ver
-[PLAN-MEDIDAS-NEUMATICOS.md](./PLAN-MEDIDAS-NEUMATICOS.md).
+montar otra medida es posible, pero genera un aviso.
 
 `/tires/stock` compara el stock de cada medida con lo que pide la flota según
 la medida de sus ejes: cuánto hay en depósito y en taller, cuántas posiciones
-libres hay y dónde falta. Ver
-[PLAN-STOCK-NEUMATICOS.md](./PLAN-STOCK-NEUMATICOS.md).
+libres hay y dónde falta.
 
 Para acceder desde otra máquina o en producción, `NEXT_PUBLIC_API_URL` debe usar
 una dirección del backend alcanzable desde el navegador (nunca `localhost` salvo

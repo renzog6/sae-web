@@ -41,7 +41,7 @@ const ACTIVE_OPENING: Prisma.EmployeeAccountEntryWhereInput = {
 
 /**
  * Saldos de todos los empleados de una empresa y carga del saldo inicial
- * desde la planilla (fase D de PLAN-NOMINA-CUENTAS-CORRIENTES.md).
+ * desde la planilla histórica.
  */
 @Injectable()
 export class EmployeeBalancesService {

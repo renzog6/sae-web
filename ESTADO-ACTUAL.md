@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 7 de diciembre de 2026 (sueldos fase D: saldos iniciales y Excel de saldos)
+**Última actualización:** 9 de diciembre de 2026 (limpieza de planes cerrados, skill de Hermes y CI)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -130,7 +130,7 @@ de desarrollo `3305`.
   - Nueva rendición sobre un adelanto: corregido el 400 por el empleado que no
     se enviaba. Los errores de validación de toda la API muestran el detalle
     en vez de «Bad Request Exception».
-- Plantillas de ejes y neumáticos (ver `PLAN-EJES-NEUMATICOS.md`):
+- Plantillas de ejes y neumáticos:
   - Modelo `AxleTemplate` con 7 plantillas base sembradas y un seed
     independiente: `npx tsx prisma/seed-axle-templates.ts`.
   - API `/axle-templates`: CRUD, duplicar, aplicar a un equipo y restaurar.
@@ -138,7 +138,7 @@ de desarrollo `3305`.
   - Pantallas `/equipments/axle-templates` y configurador de ejes por plantilla.
   - Nuevo diagrama de chasis `ChassisAxleDiagram`.
   - `/tires/assignments?equipmentId=` preselecciona el equipo.
-- Medidas de neumático por eje (ver `PLAN-MEDIDAS-NEUMATICOS.md`):
+- Medidas de neumático por eje:
   - `EquipmentAxle.tireSizeId` y `AxleTemplateAxle.tireSizeId`.
   - Asignación de medidas en bloque y copia desde otro equipo.
   - Filtro `GET /tires?sizeId=`.
@@ -146,7 +146,7 @@ de desarrollo `3305`.
     "Mostrar otras medidas".
   - Montar otra medida genera un aviso no bloqueante, que queda en el
     `TireEvent`.
-- Pantalla de asignaciones (ver `PLAN-ASIGNACIONES-NEUMATICOS.md`):
+- Pantalla de asignaciones:
   - `GET /equipment-axles/summary/equipment`: ocupación y ejes sin medida de
     toda la flota en tres consultas.
   - Columna lateral de equipos que se puede ocultar, con búsqueda, filtros por
@@ -154,22 +154,33 @@ de desarrollo `3305`.
   - Encabezado del equipo con ocupación, medidas por eje y accesos al
     configurador y a sus neumáticos; `?equipmentId=` sincronizado.
   - El diálogo de montaje consulta el stock al abrirse.
-- Auxilios (ver `PLAN-AUXILIOS-NEUMATICOS.md`):
+- Auxilios:
   - Eje `SPARE` con 1 o 2 posiciones (`SP1`, `SP2`), sin número.
   - Desmontar o rotar desde un auxilio no suma km.
   - Panel "Auxilios" en el configurador, tipo "Auxilio" en plantillas y ajuste
     manual, y ocupación del auxilio aparte en asignaciones.
-- Stock de neumáticos (ver `PLAN-STOCK-NEUMATICOS.md`):
+- Stock de neumáticos:
   - `GET /tires/stock/summary`: stock frente a demanda por medida, con pocas
     consultas agregadas y sin el tope de 100 neumáticos.
   - `/tires/stock` rediseñada: indicadores, búsqueda, filtro por cobertura
     (Faltante, Justo, Cubierto, Sin demanda) y tabla por medida con detalle de
     modelos, neumáticos y equipos con posiciones libres.
+- Sueldos y cuentas corrientes del personal, versión 1 (fases A a D):
+  - A: sueldo acordado con historial, cuenta corriente con reversas y Excel
+    del estado de cuenta.
+  - B: liquidación del mes por empresa, registro de depósitos y reportes de
+    depósitos (PDF y Excel) y de retenciones alimentarias.
+  - C: efectivo de sueldos y adelantos como órdenes de pago de Tesorería.
+  - D: saldos iniciales desde la planilla histórica y Excel de saldos;
+    importación de netos desde el PDF del estudio contable.
 - Herramientas para agentes:
   - `CLAUDE.md` en la raíz con reglas, servidores, flujo de migraciones y
     contrato API.
   - `sae-backend/scripts/db-query.ts`, para consultas de sólo lectura a la
     base de desarrollo.
+  - Skill `sae-api` para el agente Hermes (`integrations/hermes/sae-api/`):
+    consultas de sólo lectura a la API con un usuario de servicio de rol USER.
+    Instalada y probada en el servidor el 09/12/2026.
 - Saneamiento del flujo de neumáticos:
   - Se eliminaron eventos duplicados y se registra el `userId`.
   - Montar valida el estado del neumático y que la posición esté libre.
@@ -264,8 +275,13 @@ El workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) ejecuta:
 - Exportación OpenAPI y verificación de artefactos generados.
 
 El primer fallo del contrato OpenAPI fue corregido estabilizando los ejemplos de
-fecha y sincronizando los artefactos. Falta confirmar un run de CI que incluya los
-cambios recientes de tesorería.
+fecha y sincronizando los artefactos. Desde Prisma 7, «Backend quality» y «API
+contract» fallaban en `prisma generate` porque `prisma.config.ts` exige
+`DATABASE_URL` y no estaba definida en ese paso (09/12/2026). Ahora «Backend
+quality» define una URL ficticia (no hay MySQL en ese job) y «API contract»
+escribe el `.env` antes de generar. En local pasan typecheck, lint y build del
+backend, y el contrato regenerado no difiere del versionado. Falta confirmar el
+run en GitHub.
 
 ## Pendientes actuales
 
@@ -273,8 +289,8 @@ cambios recientes de tesorería.
 
 1. Rotar secretos de desarrollo que hayan sido compartidos y mantener secretos reales
    fuera de archivos versionados o capturas.
-2. Ejecutar y confirmar el CI posterior a la implementación de tesorería y la
-   regeneración del contrato OpenAPI.
+2. Confirmar en GitHub que el CI pasa con la corrección de `DATABASE_URL` del
+   09/12/2026.
 3. Actualizar el remoto del frontend de `sae-fronted` a `sae-frontend`.
 
 ### Prioridad media
@@ -305,22 +321,41 @@ cambios recientes de tesorería.
 6. Decidir si se elimina la dependencia `next-themes`, actualmente sin uso después
    de retirar el proveedor que generaba un error de React en desarrollo.
 
+### Para más adelante (de planes ya cerrados)
+
+Los planes de ejes, medidas, asignaciones, auxilios, stock de neumáticos y
+nómina V1 se completaron y se borraron el 09/12/2026. Su texto completo sigue en
+el historial de git (por ejemplo, `git show 66dc91a:PLAN-NOMINA-CUENTAS-CORRIENTES.md`,
+que incluye el análisis de la planilla histórica y la especificación más allá
+de V1). Quedaron afuera de su alcance:
+
+- Neumáticos:
+  - Reporte de equipos sin auxilio o con el auxilio vencido por antigüedad.
+  - Auxilios en el modelo o la plantilla por defecto (por ejemplo, camioneta
+    con auxilio).
+  - Varias medidas homologadas por eje (alternativas reales, no alias).
+  - Índice de carga y velocidad mínimos por eje.
+- Sueldos:
+  - Conceptos recurrentes en el perfil (bonos fijos) y planes de descuento en
+    cuotas.
+  - Lotes bancarios con estados reportado, ejecutado y confirmado.
+  - Permisos finos: separar quien prepara de quien aprueba (hoy todo es ADMIN).
+  - Importar netos desde archivo distinto del PDF, conciliación automática y
+    migrar el historial completo desde 2011.
+  - Pregunta abierta V1-a: si el efectivo se redondea (hoy se sugiere el
+    importe exacto y se puede editar).
+  - Nota legal: desde la Ley 27.802 (marzo de 2026) la remuneración se paga por
+    banco; pagar en efectivo la diferencia con el neto del recibo puede tener
+    riesgo laboral e impositivo. Consultarlo con el estudio contable; el sistema
+    no lo impide.
+
 ## Documentación relacionada
 
 - `sae-backend/README.md`: instalación y operación del backend.
 - `sae-frontend/README.md`: instalación y operación del frontend.
 - `sae-frontend/docs/`: integración API, arquitectura, despliegue y troubleshooting.
 - `PLAN-TESORERIA-CAJAS.md`: alcance, reglas y progreso del módulo de tesorería.
-- `PLAN-EJES-NEUMATICOS.md`: análisis, fases y verificación de plantillas de ejes
-  y del flujo de neumáticos.
-- `PLAN-MEDIDAS-NEUMATICOS.md`: medidas de neumático por eje y filtro de stock en
-  la asignación.
-- `PLAN-ASIGNACIONES-NEUMATICOS.md`: columna de equipos y rediseño de
-  `/tires/assignments`.
-- `PLAN-AUXILIOS-NEUMATICOS.md`: neumáticos auxiliares por equipo.
-- `PLAN-STOCK-NEUMATICOS.md`: pantalla de stock frente a demanda por medida.
-- `PLAN-NOMINA-CUENTAS-CORRIENTES.md`: propuesta de nómina y cuentas corrientes
-  de empleados, con el alcance de V1 y el progreso por fase.
+- `integrations/hermes/sae-api/README.md`: instalación de la skill de Hermes.
 - `CLAUDE.md`: guía operativa para agentes de IA (Claude Code).
 
 ## Commits recientes

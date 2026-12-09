@@ -40,9 +40,8 @@ const ENTRY_INCLUDE = {
 } satisfies Prisma.EmployeeAccountEntryInclude;
 
 /**
- * Cuenta corriente del personal y sueldo acordado (fase A de
- * PLAN-NOMINA-CUENTAS-CORRIENTES.md). Los movimientos no se editan ni se
- * borran: se corrigen con una reversa. El saldo siempre se calcula.
+ * Cuenta corriente del personal y sueldo acordado. Los movimientos no se
+ * editan ni se borran: se corrigen con una reversa. El saldo siempre se calcula.
  */
 @Injectable()
 export class EmployeeAccountsService {
