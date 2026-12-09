@@ -17,6 +17,7 @@ A comprehensive enterprise web application built with **Next.js 16 (App Router)*
 - [Backend Integration](#-backend-integration)
 - [Authentication](#-authentication)
 - [API Integration](#-api-integration)
+- [Data Tables](#-data-tables)
 - [Project Structure](#-project-structure)
 - [Documentation](#-documentation)
 - [Contributing](#-contributing)
@@ -354,6 +355,88 @@ const companies = await CompaniesService.getAll({ page: 1, limit: 10 });
 
 Services can expose TanStack Query hooks through `createApiHooks`; see
 `lib/api/companies/companies.service.ts` and `lib/hooks/createApiHooks.ts`.
+
+Catalogs used in tables and selectors must load every record: use
+`useGetAllNoLimit()` or pass `{ limit: 0 }`. Without it the API returns its
+default page of 10.
+
+## 📋 Data Tables
+
+New and migrated tables use `@/components/data-table` (see
+[PLAN-TABLAS.md](../PLAN-TABLAS.md)). `data-table.tsx`, `data-table-v2.tsx` and
+`pagination-bar.tsx` are the previous versions and will be removed once every
+table is migrated.
+
+| Piece | Purpose |
+| --- | --- |
+| `useDataTable` | Builds the TanStack table. `mode: "client"` (default) for full catalogs; `mode: "server"` with `rowCount` for paginated lists. |
+| `useTableState` / `useUrlTableState` | Page, page size, search, filters and sorting, in memory or in the URL. `serverParams` has them debounced for API queries. |
+| `DataTable` | Table with sticky header, skeleton, error, empty and "no results" states, row click and pagination. |
+| `DataTableToolbar` | Search, one filter per column with `meta.filter`, clear button, actions slot and column menu. |
+| `DataTableRowActions` | Three-dot menu per row; destructive actions go last. |
+| `getSelectionColumn` | Checkbox column (`enableRowSelection: true`). |
+
+Column conventions:
+
+- A string `header` becomes a sortable header automatically.
+- `meta.label` names the column in the column menu; `meta.align: "right"` for
+  numbers and amounts (adds `tabular-nums`).
+- `meta.filter: { variant: "select", options }` with `filterFn: inSelectionFilter`
+  adds a multi-select filter with counts.
+- Search ignores case and accents (`includesTextFilter`).
+- Formatters live in `lib/utils/format.ts` (`formatMoney`, `formatNumber`,
+  `formatKm`, `formatDate`, `formatText`). Use `toNumber` for Prisma decimals.
+- Row actions: `getActionsColumn(row => actions, row => label)`. Active/inactive
+  status: `getActiveStatusColumn()` (faceted "Estado" filter).
+- Pass the query's `isPending` as `isLoading`: React Query pauses retries while
+  the window is in the background, and `isLoading` is then `false` with no data.
+
+```tsx
+const columns: ColumnDef<City>[] = [
+  { accessorKey: "name", header: "Ciudad" },
+  {
+    id: "province",
+    accessorFn: (c) => c.province?.name ?? "—",
+    header: "Provincia",
+    filterFn: inSelectionFilter,
+    meta: { filter: { variant: "select", options: provinceOptions } },
+  },
+  {
+    id: "actions",
+    enableHiding: false,
+    cell: ({ row }) => (
+      <DataTableRowActions
+        label={`Acciones de ${row.original.name}`}
+        actions={[{ label: "Editar", icon: Pencil, onSelect: () => edit(row.original) }]}
+      />
+    ),
+  },
+];
+
+const { data, isPending, isFetching, error, refetch } =
+  useCities().useGetAllNoLimit();
+const { table } = useDataTable({
+  data: data?.data ?? [],
+  columns,
+  state: useUrlTableState(), // optional; requires a <Suspense> ancestor
+  storageKey: "cities", // remembers hidden columns
+});
+
+<DataTable
+  table={table}
+  isLoading={isPending}
+  isFetching={isFetching}
+  error={error}
+  onRetry={refetch}
+  onRowClick={(city) => router.push(`/settings/locations/${city.id}`)}
+  toolbar={<DataTableToolbar table={table} searchPlaceholder="Buscar ciudad..." />}
+/>;
+```
+
+For server mode, create the state first, query with `state.serverParams` and
+pass `mode: "server"`, `rowCount` and the same `state` to `useDataTable`.
+`useUrlTableState` calls `useSearchParams`, so the component using it must sit
+inside `<Suspense>` or the production build fails.
 
 ## 📁 Project Structure
 

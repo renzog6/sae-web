@@ -31,7 +31,7 @@ export default function EmployeesPage() {
     EmployeeStatus.ACTIVE
   );
   const [selectedCategory, setSelectedCategory] = useState<string>("");
-  const { useGetAll: useGetCategories } = useEmployeeCategories();
+  const { useGetAllNoLimit: useGetCategories } = useEmployeeCategories();
   const { data: categoriesResponse } = useGetCategories();
 
   const categories = useMemo(() => {

@@ -1,16 +1,14 @@
 // filepath: sae-frontend/app/users/page.tsx
 "use client";
 
+import { DataTable, DataTableToolbar, useDataTable } from "@/components/data-table";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { User } from "@/lib/types/domain/user";
 import { Button } from "@/components/ui/button";
 
 import { useUsers, useDeleteUser } from "@/lib/hooks";
 import { Plus } from "lucide-react";
-import { PaginationBar } from "@/components/data-table/pagination-bar";
-import { DataTable } from "@/components/data-table/data-table";
-import { useDataTable } from "@/components/hooks/useDataTable";
 import { getUserColumns } from "./columns";
 import {
   AlertDialog,
@@ -24,21 +22,21 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/components/ui/toaster";
 import { EntityListLayout } from "@/components/entities/entity-list-layout";
-import { EntityErrorState } from "@/components/entities/entity-error-state";
-import { EntityLoadingState } from "@/components/entities/entity-loading-state";
 
 export default function UsersPage() {
   const {
     data,
-    isLoading: loading,
+    isPending: loading,
+    isFetching,
     error,
-  } = useUsers();
+    refetch,
+  } = useUsers({ limit: 0 });
   const { mutate: deleteUser, isPending: deleting } = useDeleteUser();
   const router = useRouter();
   const { toast } = useToast();
 
   // Extract data from standardized response
-  const users = data?.data || [];
+  const users = useMemo(() => data?.data ?? [], [data]);
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
@@ -57,12 +55,12 @@ export default function UsersPage() {
     onDelete: handleDelete,
   });
 
-  const { table, globalFilter, setGlobalFilter } = useDataTable({
+  const { table } = useDataTable({
     data: users,
     columns,
-    searchableColumns: ["name", "email"],
+    storageKey: "users",
+    initialState: { initialSorting: [{ id: "name", desc: false }] },
   });
-
   const filteredCount = table.getFilteredRowModel().rows.length;
 
   return (
@@ -79,28 +77,18 @@ export default function UsersPage() {
           </Button>
         }
       >
-        <EntityErrorState error={error} />
 
-        {loading ? (
-          <EntityLoadingState />
-        ) : (
-          <DataTable
-            table={table}
-            globalFilter={globalFilter}
-            setGlobalFilter={setGlobalFilter}
-            searchPlaceholder="Buscar usuarios..."
-          />
-        )}
+        <DataTable
+          table={table}
+          isLoading={loading}
+          isFetching={isFetching}
+          onRetry={() => refetch()}
+          error={error}
+          emptyMessage="Todavía no hay usuarios."
+          toolbar={<DataTableToolbar table={table} searchPlaceholder="Buscar usuario..." />}
+        />
       </EntityListLayout>
 
-      <PaginationBar
-        page={table.getState().pagination.pageIndex + 1}
-        totalPages={table.getPageCount()}
-        totalItems={filteredCount}
-        limit={table.getState().pagination.pageSize}
-        onPageChange={(page) => table.setPageIndex(page - 1)}
-        onLimitChange={(limit) => table.setPageSize(limit)}
-      />
 
       {/* Confirm delete dialog */}
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>

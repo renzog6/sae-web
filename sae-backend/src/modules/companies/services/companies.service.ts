@@ -1,7 +1,13 @@
 // filepath: sae-backend/src/modules/companies/services/companies.service.ts
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "@prisma/prisma.service";
-import { BaseService } from "@common/services/base.service";
+import {
+  BaseService,
+  sortField,
+  sortFields,
+  textFilters,
+  type SortableFields,
+} from "@common/services/base.service";
 import { BaseResponseDto } from "@common/dto";
 import { GetCompaniesQueryDto } from "../dto/get-companies-query.dto";
 import { CreateCompanyDto } from "../dto/create-company.dto";
@@ -13,6 +19,14 @@ export class CompaniesService extends BaseService<any> {
 
   constructor(prisma: PrismaService) {
     super(prisma);
+  }
+
+  /** Campos aceptados en `sortBy` (lista blanca). */
+  protected override getSortableFields(): SortableFields {
+    return {
+      ...sortFields("name", "businessName", "cuit", "createdAt"),
+      businessCategory: sortField("businessCategory.name"),
+    };
   }
 
   protected getModel() {
@@ -64,6 +78,14 @@ export class CompaniesService extends BaseService<any> {
       where.businessCategoryId = query.businessCategoryId;
     }
 
+
+    // Filtros por columna: se combinan con AND (no pisan `q`).
+    const columnFilters = textFilters([
+      ["name", query.name],
+      ["businessName", query.businessName],
+      ["cuit", query.cuit],
+    ]);
+    if (columnFilters.length) where.AND = columnFilters;
     return super.findAll(query, where, include);
   }
 

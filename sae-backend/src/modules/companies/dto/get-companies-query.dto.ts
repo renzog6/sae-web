@@ -1,3 +1,4 @@
+import { TextFilter } from "@common/dto/text-filter.decorator";
 import { ApiPropertyOptional } from "@nestjs/swagger";
 import { IsOptional, IsNumber, Min } from "class-validator";
 import { Type } from "class-transformer";
@@ -13,4 +14,13 @@ export class GetCompaniesQueryDto extends BaseQueryDto {
   @IsNumber()
   @Min(1)
   businessCategoryId?: number;
+
+  @TextFilter("Filter by name")
+  name?: string;
+
+  @TextFilter("Filter by business name")
+  businessName?: string;
+
+  @TextFilter("Filter by CUIT")
+  cuit?: string;
 }

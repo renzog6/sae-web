@@ -1,23 +1,20 @@
 // filepath: sae-frontend/app/employees/categories/page.tsx
 "use client";
 
+import { DataTable, DataTableToolbar, useDataTable } from "@/components/data-table";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { EmployeeCategory } from "@/lib/types/domain/employee";
 import { useEmployeeCategories } from "@/lib/hooks";
-import { DataTable } from "@/components/data-table/data-table";
-import { useDataTable } from "@/components/hooks/useDataTable";
 import { getEmployeeCategoryColumns } from "./columns";
 import { EmployeeCategoryDialog } from "@/components/employees/employee-category-dialog";
-import { PaginationBar } from "@/components/data-table/pagination-bar";
 import { EntityListLayout } from "@/components/entities/entity-list-layout";
-import { EntityErrorState } from "@/components/entities/entity-error-state";
-import { EntityLoadingState } from "@/components/entities/entity-loading-state";
 
 export default function EmployeeCategoriesPage() {
-  const { useGetAll: useGetCategories } = useEmployeeCategories();
-  const { data: categoriesData, isLoading, error } = useGetCategories();
-  const categories = categoriesData?.data ?? [];
+  const { useGetAllNoLimit: useGetCategories } = useEmployeeCategories();
+  const { data: categoriesData, isPending: isLoading, isFetching, error, refetch } =
+    useGetCategories();
+  const categories = useMemo(() => categoriesData?.data ?? [], [categoriesData]);
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogMode, setDialogMode] = useState<"create" | "edit">("create");
@@ -35,12 +32,12 @@ export default function EmployeeCategoriesPage() {
     []
   );
 
-  const { table, globalFilter, setGlobalFilter } = useDataTable({
+  const { table } = useDataTable({
     data: categories,
     columns,
-    searchableColumns: ["name", "code"],
+    storageKey: "employee-categories",
+    initialState: { initialSorting: [{ id: "name", desc: false }] },
   });
-
   const filteredCount = table.getFilteredRowModel().rows.length;
 
   return (
@@ -61,28 +58,18 @@ export default function EmployeeCategoriesPage() {
           </Button>
         }
       >
-        <EntityErrorState error={null} />
 
-        {isLoading ? (
-          <EntityLoadingState />
-        ) : (
-          <DataTable
-            table={table}
-            globalFilter={globalFilter}
-            setGlobalFilter={setGlobalFilter}
-            searchPlaceholder="Buscar categorías..."
-          />
-        )}
+        <DataTable
+          table={table}
+          isLoading={isLoading}
+          isFetching={isFetching}
+          onRetry={() => refetch()}
+          error={error}
+          emptyMessage="Todavía no hay categorías."
+          toolbar={<DataTableToolbar table={table} searchPlaceholder="Buscar categoría..." />}
+        />
       </EntityListLayout>
 
-      <PaginationBar
-        page={table.getState().pagination.pageIndex + 1}
-        totalPages={table.getPageCount()}
-        totalItems={filteredCount}
-        limit={table.getState().pagination.pageSize}
-        onPageChange={(page) => table.setPageIndex(page - 1)}
-        onLimitChange={(limit) => table.setPageSize(limit)}
-      />
 
       <EmployeeCategoryDialog
         open={dialogOpen}

@@ -1,6 +1,7 @@
 ﻿// filepath: sae-frontend/app/equipments/types/page.tsx
 "use client";
 
+import { DataTable, DataTableToolbar, useDataTable } from "@/components/data-table";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,24 +13,20 @@ import {
 } from "@/components/ui/card";
 import type { EquipmentType } from "@/lib/types/domain/equipment";
 import { useEquipmentTypes } from "@/lib/hooks/useEquipments";
-import { DataTable } from "@/components/data-table/data-table";
-import { useDataTable } from "@/components/hooks/useDataTable";
 import { getEquipmentTypeColumns } from "./columns";
 import { EquipmentTypeDialog } from "@/components/equipment/equipment-type-dialog";
-import { PaginationBar } from "@/components/data-table/pagination-bar";
 
 export default function EquipmentTypesPage() {
   const { useGetAll } = useEquipmentTypes();
-  const { data: typesData, isLoading, error } = useGetAll();
-  const types = Array.isArray(typesData)
-    ? typesData
-    : (typesData as any)?.data || [];
-
-  const sortedTypes = useMemo(() => {
-    return types.sort((a: EquipmentType, b: EquipmentType) =>
-      a.name.localeCompare(b.name)
-    );
-  }, [types]);
+  const { data: typesData, isPending: isLoading, isFetching, error, refetch } = useGetAll();
+  const types: EquipmentType[] = useMemo(() => typesData?.data ?? [], [typesData]);
+  const categoryOptions = useMemo(
+    () =>
+      Array.from(new Set(types.map((t) => t.category?.name ?? "—")))
+        .sort((a, b) => a.localeCompare(b))
+        .map((name) => ({ label: name, value: name })),
+    [types],
+  );
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogMode, setDialogMode] = useState<"create" | "edit">("create");
@@ -43,16 +40,17 @@ export default function EquipmentTypesPage() {
           setDialogMode("edit");
           setDialogOpen(true);
         },
+        categoryOptions,
       }),
-    []
+    [categoryOptions]
   );
 
-  const { table, globalFilter, setGlobalFilter } = useDataTable({
-    data: sortedTypes,
+  const { table } = useDataTable({
+    data: types,
     columns,
-    searchableColumns: ["name", "code"],
+    storageKey: "equipment-types",
+    initialState: { initialSorting: [{ id: "name", desc: false }] },
   });
-
   const filteredCount = table.getFilteredRowModel().rows.length;
 
   return (
@@ -77,25 +75,14 @@ export default function EquipmentTypesPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {isLoading ? (
-            <p>Cargando...</p>
-          ) : error ? (
-            <p className="text-destructive">Error: {error.message}</p>
-          ) : (
-            <DataTable
-              table={table}
-              globalFilter={globalFilter}
-              setGlobalFilter={setGlobalFilter}
-              searchPlaceholder="Buscar tipos de equipo..."
-            />
-          )}
-          <PaginationBar
-            page={table.getState().pagination.pageIndex + 1}
-            totalPages={table.getPageCount()}
-            totalItems={filteredCount}
-            limit={table.getState().pagination.pageSize}
-            onPageChange={(page) => table.setPageIndex(page - 1)}
-            onLimitChange={(limit) => table.setPageSize(limit)}
+          <DataTable
+            table={table}
+            isLoading={isLoading}
+            isFetching={isFetching}
+            onRetry={() => refetch()}
+            error={error}
+            emptyMessage="Todavía no hay tipos."
+            toolbar={<DataTableToolbar table={table} searchPlaceholder="Buscar tipo..." />}
           />
         </CardContent>
       </Card>

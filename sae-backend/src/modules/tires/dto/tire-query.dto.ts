@@ -1,4 +1,5 @@
 // filepath: sae-backend/src/modules/tires/dto/tire-query.dto.ts
+import { TextFilter } from "@common/dto/text-filter.decorator";
 import { BaseQueryDto } from "@common/dto";
 import { IsEnum, IsInt, IsOptional } from "class-validator";
 import { Type } from "class-transformer";
@@ -26,4 +27,13 @@ export class TireQueryDto extends BaseQueryDto {
   @Type(() => Number)
   @IsInt()
   sizeId?: number;
+
+  @TextFilter("Filter by serial number")
+  serialNumber?: string;
+
+  @TextFilter("Filter by brand name")
+  brandName?: string;
+
+  @TextFilter("Filter by model name")
+  modelName?: string;
 }

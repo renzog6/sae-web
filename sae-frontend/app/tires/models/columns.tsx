@@ -1,93 +1,78 @@
 // filepath: sae-frontend/app/tires/models/columns.tsx
 "use client";
 
-import type { ColumnDef, Row } from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
+import { Pencil } from "lucide-react";
 import type { TireModel } from "@/lib/types/domain/tire";
-import { Button } from "@/components/ui/button";
-import { FilePenLine } from "lucide-react";
+import {
+  getActionsColumn,
+  inSelectionFilter,
+  type DataTableOption,
+} from "@/components/data-table";
+import { formatText } from "@/lib/utils/format";
 
 export function getTireModelColumns({
   onEdit,
+  brandOptions = [],
+  sizeOptions = [],
 }: {
   onEdit: (model: TireModel) => void;
+  brandOptions?: DataTableOption[];
+  sizeOptions?: DataTableOption[];
 }): ColumnDef<TireModel>[] {
   return [
     {
       accessorKey: "name",
-      header: "Nombre del modelo",
-      cell: ({ row }: { row: Row<TireModel> }) => (
-        <span className="font-medium">{row.original.name}</span>
-      ),
+      header: "Modelo",
+      cell: ({ row }) => <span className="font-medium">{row.original.name}</span>,
     },
     {
-      accessorKey: "brand",
+      id: "brand",
+      accessorFn: (model) => model.brand?.name ?? "—",
       header: "Marca",
-      cell: ({ row }: { row: Row<TireModel> }) => (
-        <span>{row.original.brand.name}</span>
-      ),
+      filterFn: inSelectionFilter,
+      meta: { filter: { variant: "select", options: brandOptions } },
     },
     {
-      accessorKey: "size",
+      id: "size",
+      accessorFn: (model) => model.size?.mainCode ?? "—",
       header: "Medida",
-      cell: ({ row }: { row: Row<TireModel> }) => (
-        <span>{row.original.size.mainCode}</span>
-      ),
+      filterFn: inSelectionFilter,
+      meta: { filter: { variant: "select", options: sizeOptions } },
     },
     {
       accessorKey: "loadIndex",
-      header: "Índice carga",
-      cell: ({ row }: { row: Row<TireModel> }) => (
-        <span>{row.original.loadIndex || "-"}</span>
-      ),
+      header: "Índice de carga",
+      meta: { align: "right" },
+      cell: ({ row }) => formatText(row.original.loadIndex),
     },
     {
       accessorKey: "speedSymbol",
       header: "Velocidad",
-      cell: ({ row }: { row: Row<TireModel> }) => (
-        <span>{row.original.speedSymbol || "-"}</span>
-      ),
+      cell: ({ row }) => formatText(row.original.speedSymbol),
     },
     {
       accessorKey: "plyRating",
       header: "Capas",
-      cell: ({ row }: { row: Row<TireModel> }) => (
-        <span>{row.original.plyRating || "-"}</span>
-      ),
+      cell: ({ row }) => formatText(row.original.plyRating),
     },
     {
       accessorKey: "treadPattern",
       header: "Dibujo",
-      cell: ({ row }: { row: Row<TireModel> }) => (
-        <span>{row.original.treadPattern || "-"}</span>
-      ),
+      cell: ({ row }) => formatText(row.original.treadPattern),
     },
     {
       accessorKey: "information",
       header: "Información",
-      cell: ({ row }: { row: Row<TireModel> }) => (
-        <span className="text-sm text-gray-600">
-          {row.original.information || "-"}
+      cell: ({ row }) => (
+        <span className="text-muted-foreground">
+          {formatText(row.original.information)}
         </span>
       ),
     },
-    {
-      id: "actions",
-      header: () => <div className="text-right">Acciones</div>,
-      cell: ({ row }: { row: Row<TireModel> }) => {
-        const item = row.original;
-        return (
-          <div className="flex justify-end gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => onEdit(item)}
-              className="bg-amber-100 hover:bg-amber-200"
-            >
-              <FilePenLine className="w-4 h-4" />
-            </Button>
-          </div>
-        );
-      },
-    },
+    getActionsColumn<TireModel>(
+      (item) => [{ label: "Editar", icon: Pencil, onSelect: () => onEdit(item) }],
+      (item) => item.name,
+    ),
   ];
 }

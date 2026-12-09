@@ -1,10 +1,11 @@
 // filepath: sae-frontend/app/settings/brands/columns.tsx
 "use client";
 
-import type { ColumnDef, Row } from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
+import { Pencil, Trash2 } from "lucide-react";
 import type { Brand } from "@/lib/types/shared/catalogs";
-import { Button } from "@/components/ui/button";
-import { Edit, Trash2 } from "lucide-react";
+import { getActionsColumn } from "@/components/data-table";
+import { formatText } from "@/lib/utils/format";
 
 export function getBrandColumns({
   onEdit,
@@ -17,42 +18,20 @@ export function getBrandColumns({
     {
       accessorKey: "name",
       header: "Nombre",
-      cell: ({ row }: { row: Row<Brand> }) => (
-        <span className="font-medium">{row.original.name}</span>
-      ),
+      cell: ({ row }) => <span className="font-medium">{row.original.name}</span>,
     },
-    {
-      accessorKey: "code",
-      header: "Código",
-      cell: ({ row }: { row: Row<Brand> }) => <span>{row.original.code}</span>,
-    },
+    { accessorKey: "code", header: "Código" },
     {
       accessorKey: "information",
       header: "Información",
-      cell: ({ row }: { row: Row<Brand> }) => (
-        <span>{row.original.information || "-"}</span>
-      ),
+      cell: ({ row }) => formatText(row.original.information),
     },
-    {
-      id: "actions",
-      header: () => <div className="text-right">Acciones</div>,
-      cell: ({ row }: { row: Row<Brand> }) => {
-        const brand = row.original;
-        return (
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={() => onEdit(brand)}>
-              <Edit className="w-4 h-4" />
-            </Button>
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={() => onDelete(brand)}
-            >
-              <Trash2 className="w-4 h-4" />
-            </Button>
-          </div>
-        );
-      },
-    },
+    getActionsColumn<Brand>(
+      (brand) => [
+        { label: "Editar", icon: Pencil, onSelect: () => onEdit(brand) },
+        { label: "Eliminar", icon: Trash2, destructive: true, onSelect: () => onDelete(brand) },
+      ],
+      (brand) => brand.name,
+    ),
   ];
 }

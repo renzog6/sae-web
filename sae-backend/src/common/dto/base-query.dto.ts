@@ -1,7 +1,16 @@
 // filepath: sae-backend/src/common/dto/base-query.dto.ts
 import { ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { IsOptional, IsNumber, IsString, Min, Max } from "class-validator";
+import {
+  IsIn,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+} from "class-validator";
 import { SoftDeleteDto } from "./soft-delete.dto";
 
 export class BaseQueryDto extends SoftDeleteDto {
@@ -37,7 +46,25 @@ export class BaseQueryDto extends SoftDeleteDto {
   @IsString()
   q?: string;
 
+  @ApiPropertyOptional({
+    description:
+      "Field to sort by. Each list accepts its own fields; an unknown field returns 400",
+    example: "name",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  @Matches(/^[A-Za-z][A-Za-z0-9_.]*$/)
+  sortBy?: string;
 
+  @ApiPropertyOptional({
+    description: "Sort direction. Used only with sortBy",
+    enum: ["asc", "desc"],
+    default: "asc",
+  })
+  @IsOptional()
+  @IsIn(["asc", "desc"])
+  sortOrder?: "asc" | "desc";
 
   get skip(): number {
     if (this._skip === undefined) {

@@ -1,9 +1,11 @@
 // filepath: sae-frontend/app/employees/positions/columns.tsx
 "use client";
 
-import type { ColumnDef, Row } from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
+import { Pencil } from "lucide-react";
 import type { EmployeePosition } from "@/lib/types/domain/employee";
-import { Button } from "@/components/ui/button";
+import { getActionsColumn } from "@/components/data-table";
+import { formatText } from "@/lib/utils/format";
 
 export function getEmployeePositionColumns({
   onEdit,
@@ -14,38 +16,22 @@ export function getEmployeePositionColumns({
     {
       accessorKey: "name",
       header: "Nombre",
-      cell: ({ row }: { row: Row<EmployeePosition> }) => (
-        <span className="font-medium">{row.original.name}</span>
-      ),
+      cell: ({ row }) => <span className="font-medium">{row.original.name}</span>,
     },
     {
       accessorKey: "code",
       header: "Código",
-      cell: ({ row }: { row: Row<EmployeePosition> }) => (
-        <span>{row.original.code || "-"}</span>
-      ),
+      cell: ({ row }) => formatText(row.original.code),
     },
     {
       accessorKey: "information",
       header: "Información",
-      cell: ({ row }: { row: Row<EmployeePosition> }) => (
-        <span>{row.original.information || "-"}</span>
-      ),
+      cell: ({ row }) => formatText(row.original.information),
     },
-    {
-      id: "actions",
-      header: () => <div className="text-right">Acciones</div>,
-      cell: ({ row }: { row: Row<EmployeePosition> }) => {
-        const item = row.original;
-        return (
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={() => onEdit(item)}>
-              Editar
-            </Button>
-            {/* Eliminar solo dentro del diálogo de edición */}
-          </div>
-        );
-      },
-    },
+    // Eliminar sólo desde el diálogo de edición.
+    getActionsColumn<EmployeePosition>(
+      (item) => [{ label: "Editar", icon: Pencil, onSelect: () => onEdit(item) }],
+      (item) => item.name,
+    ),
   ];
 }

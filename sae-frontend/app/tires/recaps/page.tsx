@@ -1,6 +1,7 @@
 ﻿// filepath: sae-frontend/app/tires/recaps/page.tsx
 "use client";
 
+import { DataTable, DataTableToolbar, useDataTable } from "@/components/data-table";
 import { useMemo } from "react";
 import {
   Card,
@@ -10,27 +11,30 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useTireRecaps } from "@/lib/hooks/useTires";
-import { DataTable } from "@/components/data-table/data-table";
-import { useDataTable } from "@/components/hooks/useDataTable";
-import { PaginationBar } from "@/components/data-table/pagination-bar";
 import { getTireRecapColumns } from "./columns";
+import { optionsFrom } from "../_shared/tire-columns";
+import type { TireRecap } from "@/lib/types/domain/tire";
 
 export default function TireRecapsPage() {
-  const { useGetAll } = useTireRecaps();
-  const { data: recapsData, isLoading, error } = useGetAll();
+  const { useGetAllNoLimit } = useTireRecaps();
+  const { data: recapsData, isPending: isLoading, isFetching, error, refetch } =
+    useGetAllNoLimit();
+  const recaps: TireRecap[] = useMemo(() => recapsData?.data ?? [], [recapsData]);
+  const columns = useMemo(
+    () =>
+      getTireRecapColumns({
+        brandOptions: optionsFrom(recaps, (r) => r.tire?.model?.brand?.name),
+        sizeOptions: optionsFrom(recaps, (r) => r.tire?.model?.size?.mainCode),
+      }),
+    [recaps],
+  );
 
-  const recaps = Array.isArray(recapsData)
-    ? recapsData
-    : (recapsData as any)?.data ?? [];
-
-  const columns = useMemo(() => getTireRecapColumns(), []);
-
-  const { table, globalFilter, setGlobalFilter } = useDataTable({
+  const { table } = useDataTable({
     data: recaps,
     columns,
-    searchableColumns: ["serialNumber", "size"],
+    storageKey: "tire-recaps",
+    initialState: { initialSorting: [{ id: "recapDate", desc: true }] },
   });
-
   const filteredCount = table.getFilteredRowModel().rows.length;
 
   return (
@@ -46,25 +50,14 @@ export default function TireRecapsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {isLoading ? (
-            <p>Cargando recapados...</p>
-          ) : error ? (
-            <p className="text-destructive">Error: {error.message}</p>
-          ) : (
-            <DataTable
-              table={table}
-              globalFilter={globalFilter}
-              setGlobalFilter={setGlobalFilter}
-              searchPlaceholder="Buscar recapados..."
-            />
-          )}
-          <PaginationBar
-            page={table.getState().pagination.pageIndex + 1}
-            totalPages={table.getPageCount()}
-            totalItems={filteredCount}
-            limit={table.getState().pagination.pageSize}
-            onPageChange={(page) => table.setPageIndex(page - 1)}
-            onLimitChange={(limit) => table.setPageSize(limit)}
+          <DataTable
+            table={table}
+            isLoading={isLoading}
+            isFetching={isFetching}
+            error={error}
+            onRetry={() => refetch()}
+            emptyMessage="Todavía no hay recapados."
+            toolbar={<DataTableToolbar table={table} searchPlaceholder="Buscar por serie, marca o proveedor..." />}
           />
         </CardContent>
       </Card>

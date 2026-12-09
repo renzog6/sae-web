@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 9 de diciembre de 2026 (limpieza de planes cerrados, skill de Hermes y CI)
+**Última actualización:** 9 de diciembre de 2026 (tablas: fases 0 a 3; limpieza de planes cerrados, skill de Hermes y CI)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -264,6 +264,27 @@ de desarrollo `3305`.
   verificados contra la base), rango invertido rechazado con 400, PDF de varios
   recibos (3 páginas) y errores 400/404; selección y diálogo de exportación
   probados en el navegador. Datos de prueba borrados.
+- Tablas, fase 0 (`PLAN-TABLAS.md`): los catálogos y selectores que mostraban
+  sólo 10 registros ahora cargan todos (Tipos 48, Ciudades 110, Unidades 13,
+  Medidas 17, Modelos 166, 68 marcas en el formulario de modelos); 50 por
+  página muestra 50 filas; el filtro de estado de Equipos devuelve 264 con
+  "Todos los estados" y vuelve a la página 1.
+- Tablas, fase 1: `@/components/data-table` probado con una página temporal
+  (búsqueda con tildes, orden, filtros, URL, selección, acciones y columnas
+  recordadas). Todavía no lo usa ninguna página. `npm run build` compiló y
+  listó todas las rutas, pero terminó con error porque Next.js avisa que la
+  versión instalada tiene una vulnerabilidad conocida; queda pendiente
+  actualizar Next.js y repetir el build.
+- Tablas, fase 2: los 16 catálogos usan `@/components/data-table` (orden,
+  búsqueda sin tildes, filtros facetados, menú de acciones, columnas
+  recordadas, estados de carga, vacío y error con "Reintentar"). Verificado en
+  el navegador; la llanta 22,5" se ve bien y la búsqueda de medidas incluye
+  alias.
+- Tablas, fase 3: `sortBy`/`sortOrder` con lista blanca por servicio (400 si el
+  campo no está permitido) en equipos, empleados, empresas, neumáticos y
+  transacciones, y filtros por columna que ya no pisan `q`. Corregido el
+  filtro `positionId` de empleados, que daba 500. `tsc`, `npm run build`,
+  `lint:check`, `openapi:export` y `openapi:types` sin errores.
 
 ### CI
 
@@ -353,6 +374,7 @@ de V1). Quedaron afuera de su alcance:
 - `sae-frontend/README.md`: instalación y operación del frontend.
 - `sae-frontend/docs/`: integración API, arquitectura, despliegue y troubleshooting.
 - `PLAN-TESORERIA-CAJAS.md`: alcance, reglas y progreso del módulo de tesorería.
+- `PLAN-TABLAS.md`: estandarización de las tablas del frontend.
 - `integrations/hermes/sae-api/README.md`: instalación de la skill de Hermes.
 - `CLAUDE.md`: guía operativa para agentes de IA (Claude Code).
 

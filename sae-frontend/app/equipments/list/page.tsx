@@ -87,7 +87,8 @@ export default function EquipmentListPage() {
   };
 
   const { table, isLoading, error, totalItems } = useServerDataTable({
-    queryKey: ["equipments"],
+    // Los filtros externos van en la clave: queryFn los lee del cierre.
+    queryKey: ["equipments", selectedStatus, selectedCategory],
     queryFn,
     columns: getEquipmentColumns({
       onView: (item) => {

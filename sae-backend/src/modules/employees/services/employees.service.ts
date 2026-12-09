@@ -39,7 +39,13 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaService } from "@prisma/prisma.service";
-import { BaseService } from "@common/services/base.service";
+import {
+  BaseService,
+  sortField,
+  sortFields,
+  textFilters,
+  type SortableFields,
+} from "@common/services/base.service";
 import { BaseResponseDto } from "@common/dto";
 import { EmployeeQueryDto } from "../dto/employee-query.dto";
 import { CreateEmployeeDto } from "../dto/create-employee.dto";
@@ -74,6 +80,19 @@ export class EmployeesService extends BaseService<any> {
    * @protected
    * @returns {any} Prisma employee model
    */
+  /** Campos aceptados en `sortBy` (lista blanca). */
+  protected override getSortableFields(): SortableFields {
+    return {
+      ...sortFields("employeeCode", "hireDate", "endDate", "status", "createdAt"),
+      lastName: sortField("person.lastName"),
+      firstName: sortField("person.firstName"),
+      cuil: sortField("person.cuil"),
+      category: sortField("category.name"),
+      position: sortField("position.name"),
+      company: sortField("company.name"),
+    };
+  }
+
   protected getModel() {
     return this.prisma.employee;
   }
@@ -187,7 +206,7 @@ export class EmployeesService extends BaseService<any> {
    *   q: 'John',
    *   page: 1,
    *   limit: 10,
-   *   sortBy: 'person.lastName',
+   *   sortBy: 'lastName',
    *   sortOrder: 'asc'
    * });
    */
@@ -236,12 +255,7 @@ export class EmployeesService extends BaseService<any> {
      */
     const additionalWhere: any = {};
     if (query.positionId) {
-      additionalWhere.positions = {
-        some: {
-          positionId: query.positionId,
-          isActive: true, // Optional: only active positions
-        },
-      };
+      additionalWhere.positionId = query.positionId;
     }
     if (query.status) {
       additionalWhere.status = query.status;
@@ -250,6 +264,23 @@ export class EmployeesService extends BaseService<any> {
       additionalWhere.categoryId = query.categoryId;
     }
 
+
+    // Filtros por columna: se combinan con AND (no pisan `q`). En el nombre,
+    // cada palabra debe aparecer en el nombre o en el apellido.
+    const nameWords = query.fullName?.trim().split(/\s+/).filter(Boolean) ?? [];
+    const columnFilters = [
+      ...textFilters([
+        ["employeeCode", query.employeeCode],
+        ["person.cuil", query.cuil],
+      ]),
+      ...nameWords.map((word) => ({
+        OR: [
+          { person: { firstName: { contains: word } } },
+          { person: { lastName: { contains: word } } },
+        ],
+      })),
+    ];
+    if (columnFilters.length) additionalWhere.AND = columnFilters;
     return super.findAll(query, additionalWhere, include);
   }
 

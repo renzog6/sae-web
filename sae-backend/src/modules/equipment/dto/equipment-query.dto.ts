@@ -1,4 +1,5 @@
 // filepath: sae-backend/src/modules/equipment/dto/equipment-query.dto.ts
+import { TextFilter } from "@common/dto/text-filter.decorator";
 import { BaseQueryDto } from "@common/dto";
 import { IsEnum, IsOptional, IsInt, Min } from "class-validator";
 import { ApiPropertyOptional } from "@nestjs/swagger";
@@ -44,4 +45,28 @@ export class EquipmentQueryDto extends BaseQueryDto {
   @IsInt()
   @Type(() => Number)
   year?: number;
+
+  @TextFilter("Filter by name")
+  name?: string;
+
+  @TextFilter("Filter by internal code")
+  internalCode?: string;
+
+  @TextFilter("Filter by license plate")
+  licensePlate?: string;
+
+  @TextFilter("Filter by chassis number")
+  chassis?: string;
+
+  @TextFilter("Filter by engine number")
+  engine?: string;
+
+  @TextFilter("Filter by type name")
+  typeName?: string;
+
+  @TextFilter("Filter by model name")
+  modelName?: string;
+
+  @TextFilter("Filter by brand name")
+  brandName?: string;
 }

@@ -52,7 +52,7 @@ export function EquipmentModelForm({
   const types = Array.isArray(typesData)
     ? typesData
     : (typesData as any)?.data || [];
-  const { data: brandsResponse } = useBrands().useGetAll();
+  const { data: brandsResponse } = useBrands().useGetAllNoLimit();
   const brands = brandsResponse?.data || [];
 
   const form = useForm<EquipmentModelFormData>({

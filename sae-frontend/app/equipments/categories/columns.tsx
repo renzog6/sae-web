@@ -1,9 +1,11 @@
 // filepath: sae-frontend/app/equipments/categories/columns.tsx
 "use client";
 
-import type { ColumnDef, Row } from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
+import { Pencil } from "lucide-react";
 import type { EquipmentCategory } from "@/lib/types/domain/equipment";
-import { Button } from "@/components/ui/button";
+import { getActionsColumn } from "@/components/data-table";
+import { formatText } from "@/lib/utils/format";
 
 export function getEquipmentCategoryColumns({
   onEdit,
@@ -14,38 +16,22 @@ export function getEquipmentCategoryColumns({
     {
       accessorKey: "name",
       header: "Nombre",
-      cell: ({ row }: { row: Row<EquipmentCategory> }) => (
-        <span className="font-medium">{row.original.name}</span>
-      ),
+      cell: ({ row }) => <span className="font-medium">{row.original.name}</span>,
     },
     {
       accessorKey: "code",
       header: "Código",
-      cell: ({ row }: { row: Row<EquipmentCategory> }) => (
-        <span>{row.original.code || "-"}</span>
-      ),
+      cell: ({ row }) => formatText(row.original.code),
     },
     {
       accessorKey: "description",
       header: "Descripción",
-      cell: ({ row }: { row: Row<EquipmentCategory> }) => (
-        <span>{row.original.description || "-"}</span>
-      ),
+      cell: ({ row }) => formatText(row.original.description),
     },
-    {
-      id: "actions",
-      header: () => <div className="text-right">Acciones</div>,
-      cell: ({ row }: { row: Row<EquipmentCategory> }) => {
-        const item = row.original;
-        return (
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={() => onEdit(item)}>
-              Editar
-            </Button>
-            {/* Eliminar solo dentro del diálogo de edición */}
-          </div>
-        );
-      },
-    },
+    // Eliminar sólo desde el diálogo de edición.
+    getActionsColumn<EquipmentCategory>(
+      (item) => [{ label: "Editar", icon: Pencil, onSelect: () => onEdit(item) }],
+      (item) => item.name,
+    ),
   ];
 }

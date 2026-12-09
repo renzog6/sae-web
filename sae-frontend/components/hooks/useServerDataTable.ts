@@ -63,6 +63,18 @@ export function useServerDataTable<TData>({
     return filterObj;
   }, [debouncedColumnFilters]);
 
+  // Volver a la primera página cuando cambian los filtros externos (incluidos
+  // en queryKey) o los de columna; si no, la página actual puede quedar vacía.
+  const filtersSignature = JSON.stringify([queryKey, filters]);
+  const [lastFiltersSignature, setLastFiltersSignature] =
+    useState(filtersSignature);
+  if (filtersSignature !== lastFiltersSignature) {
+    setLastFiltersSignature(filtersSignature);
+    setPagination((prev) =>
+      prev.pageIndex === 0 ? prev : { ...prev, pageIndex: 0 },
+    );
+  }
+
   // Construir parámetros para la query
   const queryParams = useMemo(
     () => ({

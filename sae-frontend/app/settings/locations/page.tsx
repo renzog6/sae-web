@@ -1,14 +1,13 @@
 // filepath: sae-frontend/app/settings/locations/page.tsx
 "use client";
 
-import { useState } from "react";
+import { DataTable, DataTableToolbar, useDataTable } from "@/components/data-table";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
 import { City } from "@/lib/types/shared/location";
 import { useCities } from "@/lib/hooks";
 import { CityDialog } from "@/components/locations/city-dialog";
-import { DataTable } from "@/components/data-table/data-table";
-import { useDataTable } from "@/components/hooks/useDataTable";
 import { getCityColumns } from "./columns";
 import {
   AlertDialog,
@@ -20,16 +19,23 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { PaginationBar } from "@/components/data-table/pagination-bar";
 import { EntityListLayout } from "@/components/entities/entity-list-layout";
-import { EntityErrorState } from "@/components/entities/entity-error-state";
-import { EntityLoadingState } from "@/components/entities/entity-loading-state";
 
 export default function LocationsPage() {
-  const { useGetAll, useDelete } = useCities();
-  const citiesQuery = useGetAll();
-  const { data: citiesResponse, isLoading, error } = citiesQuery;
-  const cities = citiesResponse?.data || [];
+  const { useGetAllNoLimit, useDelete } = useCities();
+  const citiesQuery = useGetAllNoLimit();
+  const { data: citiesResponse, isPending: isLoading, isFetching, error, refetch } =
+    citiesQuery;
+  const cities = useMemo(() => citiesResponse?.data ?? [], [citiesResponse]);
+  const provinceOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(cities.map((c) => c.province?.name ?? String(c.provinceId))),
+      )
+        .sort((a, b) => a.localeCompare(b))
+        .map((name) => ({ label: name, value: name })),
+    [cities],
+  );
   const { mutate: deleteCity, isPending: deleting } = useDelete();
 
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -58,15 +64,15 @@ export default function LocationsPage() {
   const columns = getCityColumns({
     onEdit: handleEdit,
     onDelete: handleDelete,
+    provinceOptions,
   });
 
-  const { table, globalFilter, setGlobalFilter } = useDataTable({
+  const { table } = useDataTable({
     data: cities,
     columns,
-    searchableColumns: ["name"],
+    storageKey: "cities",
+    initialState: { initialSorting: [{ id: "name", desc: false }] },
   });
-
-  const filteredCount = table.getFilteredRowModel().rows.length;
 
   return (
     <EntityListLayout
@@ -79,28 +85,15 @@ export default function LocationsPage() {
         </Button>
       }
     >
-      <EntityErrorState error={error} />
-
-      {isLoading ? (
-        <EntityLoadingState />
-      ) : (
-        <>
-          <DataTable<City>
-            table={table}
-            globalFilter={globalFilter}
-            setGlobalFilter={setGlobalFilter}
-          />
-
-          <PaginationBar
-            page={table.getState().pagination.pageIndex + 1}
-            totalPages={table.getPageCount()}
-            totalItems={filteredCount}
-            limit={table.getState().pagination.pageSize}
-            onPageChange={(page) => table.setPageIndex(page - 1)}
-            onLimitChange={(limit) => table.setPageSize(limit)}
-          />
-        </>
-      )}
+      <DataTable
+        table={table}
+        isLoading={isLoading}
+        isFetching={isFetching}
+        error={error}
+        onRetry={() => refetch()}
+        emptyMessage="Todavía no hay localidades."
+        toolbar={<DataTableToolbar table={table} searchPlaceholder="Buscar localidad..." />}
+      />
 
       <CityDialog
         open={dialogOpen}

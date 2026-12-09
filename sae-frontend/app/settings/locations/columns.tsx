@@ -1,60 +1,45 @@
 // filepath: sae-frontend/app/settings/locations/columns.tsx
 "use client";
 
-import type { ColumnDef, Row } from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
+import { Pencil, Trash2 } from "lucide-react";
 import type { City } from "@/lib/types/shared/location";
-import { Button } from "@/components/ui/button";
-import { Edit, Trash2 } from "lucide-react";
+import { getActionsColumn, inSelectionFilter, type DataTableOption } from "@/components/data-table";
+import { formatText } from "@/lib/utils/format";
 
 export function getCityColumns({
   onEdit,
   onDelete,
+  provinceOptions = [],
 }: {
   onEdit: (city: City) => void;
   onDelete: (city: City) => void;
+  provinceOptions?: DataTableOption[];
 }): ColumnDef<City>[] {
   return [
     {
       accessorKey: "name",
       header: "Nombre",
-      cell: ({ row }: { row: Row<City> }) => (
-        <span className="font-medium">{row.original.name}</span>
-      ),
+      cell: ({ row }) => <span className="font-medium">{row.original.name}</span>,
     },
     {
       accessorKey: "postalCode",
-      header: "Código Postal",
-      cell: ({ row }: { row: Row<City> }) => (
-        <span>{row.original.postalCode || "-"}</span>
-      ),
+      header: "Código postal",
+      cell: ({ row }) => formatText(row.original.postalCode),
     },
     {
-      accessorKey: "province",
+      id: "province",
+      accessorFn: (city) => city.province?.name ?? String(city.provinceId),
       header: "Provincia",
-      cell: ({ row }: { row: Row<City> }) => (
-        <span>{row.original.province?.name || row.original.provinceId}</span>
-      ),
+      filterFn: inSelectionFilter,
+      meta: { filter: { variant: "select", options: provinceOptions } },
     },
-    {
-      id: "actions",
-      header: () => <div className="text-right">Acciones</div>,
-      cell: ({ row }: { row: Row<City> }) => {
-        const city = row.original;
-        return (
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={() => onEdit(city)}>
-              <Edit className="w-4 h-4" />
-            </Button>
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={() => onDelete(city)}
-            >
-              <Trash2 className="w-4 h-4" />
-            </Button>
-          </div>
-        );
-      },
-    },
+    getActionsColumn<City>(
+      (city) => [
+        { label: "Editar", icon: Pencil, onSelect: () => onEdit(city) },
+        { label: "Eliminar", icon: Trash2, destructive: true, onSelect: () => onDelete(city) },
+      ],
+      (city) => city.name,
+    ),
   ];
 }

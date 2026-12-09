@@ -437,6 +437,21 @@ src/
 - Implementado con `PaginationDto`
 - `skip` calculado automáticamente
 
+#### Orden y filtros por columna
+
+- `?sortBy=<campo>&sortOrder=asc|desc`. Cada servicio declara su lista blanca
+  en `getSortableFields()`; un campo fuera de la lista devuelve 400 con los
+  permitidos. Hoy ordenan equipos, empleados, empresas, neumáticos y
+  transacciones de equipos.
+- Filtros de texto por columna (contiene, combinados con AND, además de `q`):
+  - `/equipments`: `name`, `internalCode`, `licensePlate`, `chassis`, `engine`,
+    `typeName`, `modelName`, `brandName`.
+  - `/employees`: `employeeCode`, `fullName`, `cuil`.
+  - `/companies`: `name`, `businessName`, `cuit`.
+  - `/tires`: `serialNumber`, `brandName`, `modelName`.
+- En el código: `sortField`, `sortFields` y `textFilters`
+  (`src/common/services/base.service.ts`) y el decorador `@TextFilter`.
+
 #### Enums del Sistema
 
 Los enums se consumen desde el cliente generado en `generated/prisma`:

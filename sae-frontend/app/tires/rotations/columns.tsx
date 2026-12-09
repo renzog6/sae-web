@@ -1,105 +1,50 @@
 // filepath: sae-frontend/app/tires/rotations/columns.tsx
 "use client";
 
-import type { ColumnDef, Row } from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
 import type { TireRotation } from "@/lib/types/domain/tire";
+import type { DataTableOption } from "@/components/data-table";
+import { formatDate, formatKm, formatText, toNumber } from "@/lib/utils/format";
+import { getTireIdentityColumns } from "../_shared/tire-columns";
 
-export function getTireRotationColumns(): ColumnDef<TireRotation>[] {
+const equipmentLabel = (id?: number | null) => (id ? `EQ-${id}` : "—");
+
+export function getTireRotationColumns(
+  options: { brandOptions?: DataTableOption[]; sizeOptions?: DataTableOption[] } = {},
+): ColumnDef<TireRotation>[] {
   return [
-    {
-      accessorKey: "tire.serialNumber",
-      header: "N° Serie",
-      cell: ({ row }: { row: Row<TireRotation> }) => (
-        <span className="font-medium">
-          #{row.original.tire?.serialNumber || "N/A"}
-        </span>
-      ),
-    },
-    {
-      id: "brand",
-      header: "Marca",
-      cell: ({ row }: { row: Row<TireRotation> }) => (
-        <span>{row.original.tire?.model?.brand?.name || "-"}</span>
-      ),
-    },
-    {
-      id: "model",
-      header: "Modelo",
-      cell: ({ row }: { row: Row<TireRotation> }) => (
-        <span>{row.original.tire?.model?.name || "-"}</span>
-      ),
-    },
-    {
-      id: "size",
-      header: "Medida",
-      cell: ({ row }: { row: Row<TireRotation> }) => (
-        <span>{row.original.tire?.model?.size?.mainCode || "-"}</span>
-      ),
-    },
+    ...getTireIdentityColumns<TireRotation>(options),
     {
       accessorKey: "rotationDate",
-      header: "Fecha Rotación",
-      cell: ({ row }: { row: Row<TireRotation> }) => {
-        const d = row.original.rotationDate
-          ? new Date(row.original.rotationDate)
-          : null;
-        return <span>{d ? d.toLocaleDateString() : "-"}</span>;
-      },
+      header: "Fecha",
+      cell: ({ row }) => formatDate(row.original.rotationDate),
     },
     {
       accessorKey: "fromPosition",
-      header: "Posición Anterior",
-      cell: ({ row }: { row: Row<TireRotation> }) => (
-        <span>{row.original.fromPosition || "-"}</span>
-      ),
+      header: "Posición anterior",
+      cell: ({ row }) => formatText(row.original.fromPosition),
     },
     {
       accessorKey: "toPosition",
-      header: "Nueva Posición",
-      cell: ({ row }: { row: Row<TireRotation> }) => (
-        <span>{row.original.toPosition || "-"}</span>
-      ),
+      header: "Nueva posición",
+      cell: ({ row }) => formatText(row.original.toPosition),
     },
     {
-      accessorKey: "kmAtRotation",
-      header: "Km al Rotar",
-      cell: ({ row }: { row: Row<TireRotation> }) => (
-        <span>
-          {row.original.kmAtRotation ? `${row.original.kmAtRotation} km` : "-"}
-        </span>
-      ),
+      id: "kmAtRotation",
+      accessorFn: (row) => toNumber(row.kmAtRotation),
+      header: "Km al rotar",
+      meta: { align: "right" },
+      cell: ({ getValue }) => formatKm(getValue<number | null>()),
     },
     {
-      accessorKey: "fromEquipmentId",
-      header: "Equipo Anterior",
-      cell: ({ row }: { row: Row<TireRotation> }) => (
-        <span>
-          {row.original.fromEquipmentId
-            ? `EQ-${row.original.fromEquipmentId}`
-            : "-"}
-        </span>
-      ),
+      id: "fromEquipment",
+      accessorFn: (row) => equipmentLabel(row.fromEquipmentId),
+      header: "Equipo anterior",
     },
     {
-      accessorKey: "toEquipmentId",
-      header: "Nuevo Equipo",
-      cell: ({ row }: { row: Row<TireRotation> }) => (
-        <span>
-          {row.original.toEquipmentId
-            ? `EQ-${row.original.toEquipmentId}`
-            : "-"}
-        </span>
-      ),
-    },
-    {
-      id: "createdAt",
-      header: "Creado",
-      cell: ({ row }: { row: Row<TireRotation> }) => {
-        const d = row.original.rotationDate
-          ? new Date(row.original.rotationDate)
-          : null;
-        return <span>{d ? d.toLocaleDateString() : "-"}</span>;
-      },
+      id: "toEquipment",
+      accessorFn: (row) => equipmentLabel(row.toEquipmentId),
+      header: "Nuevo equipo",
     },
   ];
 }

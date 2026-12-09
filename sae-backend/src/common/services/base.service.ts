@@ -1,7 +1,54 @@
 // filepath: sae-backend/src/common/services/base.service.ts
-import { ConflictException, NotFoundException, Logger } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  Logger,
+  NotFoundException,
+} from "@nestjs/common";
 import { PrismaService } from "@prisma/prisma.service";
 import { BaseQueryDto, BaseResponseDto, SingleResponseDto } from "@common/dto";
+
+export type SortOrder = "asc" | "desc";
+
+/** Campos ordenables de una lista: nombre público → `orderBy` de Prisma. */
+export type SortableFields = Record<string, (order: SortOrder) => object>;
+
+/**
+ * Arma un orden de Prisma desde una ruta con puntos, para relaciones a uno:
+ * `sortField("model.brand.name")("asc")` → `{ model: { brand: { name: "asc" } } }`.
+ */
+export function sortField(path: string) {
+  return (order: SortOrder): object =>
+    path
+      .split(".")
+      .reduceRight<unknown>((acc, key) => ({ [key]: acc }), order) as object;
+}
+
+/** Lista blanca donde cada campo público coincide con la ruta de Prisma. */
+export function sortFields(...paths: string[]): SortableFields {
+  return Object.fromEntries(paths.map((p) => [p, sortField(p)]));
+}
+
+/**
+ * Filtros de texto por columna (contiene), combinados con AND. Cada par es
+ * `[ruta de Prisma con puntos, valor]`; los valores vacíos se ignoran.
+ * Devuelve las condiciones para sumar a `where.AND`.
+ */
+export function textFilters(
+  filters: Array<[path: string, value: string | undefined]>
+): object[] {
+  return filters
+    .map(([path, value]) => [path, value?.trim()] as const)
+    .filter(([, value]) => !!value)
+    .map(([path, value]) =>
+      path
+        .split(".")
+        .reduceRight<unknown>((acc, key) => ({ [key]: acc }), {
+          contains: value,
+        }) as object
+    );
+}
+
 /**
  * BaseService abstracto pensado para trabajar con PrismaService.
  *
@@ -11,7 +58,11 @@ import { BaseQueryDto, BaseResponseDto, SingleResponseDto } from "@common/dto";
  *
  * Soft delete:
  * - Cada servicio declara explícitamente si su modelo soporta soft delete.
+ *
+ * Orden:
+ * - `sortBy`/`sortOrder` sólo aceptan los campos de getSortableFields().
  */
+
 export abstract class BaseService<T extends { id: number | string }> {
   protected readonly logger = new Logger(this.constructor.name);
   protected supportsSoftDelete = false;
@@ -25,6 +76,35 @@ export abstract class BaseService<T extends { id: number | string }> {
   // --- Default OrderBy (override in concrete services)
   protected getDefaultOrderBy(): any {
     return { id: "desc" };
+  }
+
+  /**
+   * Campos por los que la lista acepta `sortBy` (lista blanca).
+   * Por defecto ninguno: los servicios concretos la sobreescriben.
+   */
+  protected getSortableFields(): SortableFields {
+    return {};
+  }
+
+  /** `orderBy` final: el pedido por `sortBy` (con `id` de desempate) o el default. */
+  protected resolveOrderBy(query: BaseQueryDto): any {
+    const { sortBy, sortOrder = "asc" } = query;
+    if (!sortBy) return this.getDefaultOrderBy();
+
+    const fields = this.getSortableFields();
+    const build = Object.prototype.hasOwnProperty.call(fields, sortBy)
+      ? fields[sortBy]
+      : undefined;
+    if (!build) {
+      const allowed = Object.keys(fields);
+      throw new BadRequestException(
+        allowed.length
+          ? `Cannot sort by "${sortBy}". Allowed fields: ${allowed.join(", ")}`
+          : "This list does not support sortBy"
+      );
+    }
+    // El desempate por id hace estable la paginación cuando hay valores repetidos.
+    return [build(sortOrder), { id: sortOrder }];
   }
 
   // --- Buscar muchos con paginación, search y soft-delete handling
@@ -54,10 +134,8 @@ export abstract class BaseService<T extends { id: number | string }> {
       }
     }
 
-    // Order By Determination
-    // Priority: Default Service Order
-    // TODO: In the future, support query.sort parsing here if needed
-    const orderBy = this.getDefaultOrderBy();
+    // Orden: sortBy validado contra la lista blanca, o el default del servicio.
+    const orderBy = this.resolveOrderBy(query);
 
     // Detectar "no pagination"
     const noPagination = Number(limit) === 0;

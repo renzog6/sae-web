@@ -71,10 +71,11 @@ export const useEquipments = () => {
 // ===== EQUIPMENT CATEGORIES =====
 export const useEquipmentCategories = () => {
   return {
+    // limit 0: catálogo completo, para tablas y selectores.
     useGetAll: () =>
       useQuery({
         queryKey: ["equipmentCategories"],
-        queryFn: () => EquipmentCategoriesService.getAll(),
+        queryFn: () => EquipmentCategoriesService.getAll({ limit: 0 }),
       }),
     useGetById: (id: number) =>
       useQuery({
@@ -119,11 +120,14 @@ export const useEquipmentCategories = () => {
 //==== EQUIPMENT TYPES =====
 export const useEquipmentTypes = () => {
   return {
-    useGetAll: (options?: { skip?: number; take?: number; q?: string }) =>
-      useQuery({
-        queryKey: ["equipmentTypes", options?.skip, options?.take],
-        queryFn: () => EquipmentTypesService.getAll(options),
-      }),
+    // Sin límite explícito trae el catálogo completo (limit 0).
+    useGetAll: (options?: { page?: number; limit?: number; q?: string }) => {
+      const params = { limit: 0, ...options };
+      return useQuery({
+        queryKey: ["equipmentTypes", "list", params],
+        queryFn: () => EquipmentTypesService.getAll(params),
+      });
+    },
     useGetByCategory: (categoryId: number) =>
       useQuery({
         queryKey: ["equipmentTypes", "byCategory", categoryId],
@@ -137,18 +141,13 @@ export const useEquipmentTypes = () => {
 export const useEquipmentModels = () => {
   return {
     useGetAll: (options?: {
-      skip?: number;
-      take?: number;
+      page?: number;
+      limit?: number;
       q?: string;
       typeId?: number;
     }) =>
       useQuery({
-        queryKey: [
-          "equipmentModels",
-          options?.skip,
-          options?.take,
-          options?.typeId,
-        ],
+        queryKey: ["equipmentModels", "list", options],
         queryFn: () => EquipmentModelsService.getAll(options),
       }),
     useGetByType: (typeId: number) =>

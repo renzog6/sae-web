@@ -1,6 +1,7 @@
 ﻿// filepath: sae-frontend/app/tires/models/page.tsx
 "use client";
 
+import { DataTable, DataTableToolbar, useDataTable } from "@/components/data-table";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,19 +13,18 @@ import {
 } from "@/components/ui/card";
 import type { TireModel } from "@/lib/types/domain/tire";
 import { useTireModels } from "@/lib/hooks/useTires";
-import { DataTable } from "@/components/data-table/data-table";
-import { useDataTable } from "@/components/hooks/useDataTable";
-import { PaginationBar } from "@/components/data-table/pagination-bar";
 import { getTireModelColumns } from "./columns";
+import { optionsFrom } from "../_shared/tire-columns";
 import { TireModelDialog } from "@/components/tire/tire-model-dialog";
 
 export default function TireModelsPage() {
-  const { useGetAll } = useTireModels();
-  const { data: modelsResponse, isLoading, error } = useGetAll();
-
-  const models: TireModel[] = Array.isArray(modelsResponse)
-    ? modelsResponse
-    : (modelsResponse as any)?.data ?? [];
+  const { useGetAllNoLimit } = useTireModels();
+  const { data: modelsResponse, isPending: isLoading, isFetching, error, refetch } =
+    useGetAllNoLimit();
+  const models: TireModel[] = useMemo(
+    () => modelsResponse?.data ?? [],
+    [modelsResponse],
+  );
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogMode, setDialogMode] = useState<"create" | "edit">("create");
@@ -38,16 +38,18 @@ export default function TireModelsPage() {
           setDialogMode("edit");
           setDialogOpen(true);
         },
+        brandOptions: optionsFrom(models, (m) => m.brand?.name),
+        sizeOptions: optionsFrom(models, (m) => m.size?.mainCode),
       }),
-    []
+    [models]
   );
 
-  const { table, globalFilter, setGlobalFilter } = useDataTable({
+  const { table } = useDataTable({
     data: models,
     columns,
-    searchableColumns: ["name"],
+    storageKey: "tire-models",
+    initialState: { initialSorting: [{ id: "name", desc: false }] },
   });
-
   const filteredCount = table.getFilteredRowModel().rows.length;
 
   return (
@@ -72,25 +74,14 @@ export default function TireModelsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {isLoading ? (
-            <p>Cargando...</p>
-          ) : error ? (
-            <p className="text-destructive">Error: {error.message}</p>
-          ) : (
-            <DataTable
-              table={table}
-              globalFilter={globalFilter}
-              setGlobalFilter={setGlobalFilter}
-              searchPlaceholder="Buscar modelos..."
-            />
-          )}
-          <PaginationBar
-            page={table.getState().pagination.pageIndex + 1}
-            totalPages={table.getPageCount()}
-            totalItems={filteredCount}
-            limit={table.getState().pagination.pageSize}
-            onPageChange={(page) => table.setPageIndex(page - 1)}
-            onLimitChange={(limit) => table.setPageSize(limit)}
+          <DataTable
+            table={table}
+            isLoading={isLoading}
+            isFetching={isFetching}
+            error={error}
+            onRetry={() => refetch()}
+            emptyMessage="Todavía no hay modelos."
+            toolbar={<DataTableToolbar table={table} searchPlaceholder="Buscar modelo, marca o medida..." />}
           />
         </CardContent>
       </Card>

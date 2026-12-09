@@ -1,7 +1,13 @@
 //filepath: sae-backend/src/tires/tires.service.ts
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "@prisma/prisma.service";
-import { BaseService } from "@common/services/base.service";
+import {
+  BaseService,
+  sortField,
+  sortFields,
+  textFilters,
+  type SortableFields,
+} from "@common/services/base.service";
 import { BaseResponseDto } from "@common/dto";
 import { TireQueryDto } from "./dto/tire-query.dto";
 import { CreateTireDto } from "./dto/create-tire.dto";
@@ -13,6 +19,23 @@ export class TiresService extends BaseService<any> {
 
   constructor(prisma: PrismaService) {
     super(prisma);
+  }
+
+  /** Campos aceptados en `sortBy` (lista blanca). */
+  protected override getSortableFields(): SortableFields {
+    return {
+      ...sortFields(
+        "serialNumber",
+        "status",
+        "totalKm",
+        "recapCount",
+        "lastRecapAt",
+        "createdAt"
+      ),
+      model: sortField("model.name"),
+      brand: sortField("model.brand.name"),
+      size: sortField("model.size.mainCode"),
+    };
   }
 
   protected getModel() {
@@ -87,6 +110,14 @@ export class TiresService extends BaseService<any> {
       events: true,
     };
 
+
+    // Filtros por columna: se combinan con AND (no pisan `q`).
+    const columnFilters = textFilters([
+      ["serialNumber", query.serialNumber],
+      ["model.brand.name", query.brandName],
+      ["model.name", query.modelName],
+    ]);
+    if (columnFilters.length) additionalWhere.AND = columnFilters;
     return super.findAll(query, additionalWhere, include);
   }
 

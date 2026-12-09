@@ -10,70 +10,55 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { ChevronDown } from "lucide-react";
-
+import { DataTable, DataTableToolbar, useDataTable } from "@/components/data-table";
 import { useBrands } from "@/lib/hooks/useCatalogs";
-import { Brand } from "@/lib/types/shared/catalogs";
 import {
   useEquipmentModels,
   useEquipmentTypes,
 } from "@/lib/hooks/useEquipments";
-
-import { getEquipmentModelColumns } from "./columns";
+import type { EquipmentModel, EquipmentType } from "@/lib/types/domain/equipment";
+import type { Brand } from "@/lib/types/shared/catalogs";
 import { EquipmentModelDialog } from "@/components/equipment/equipment-model-dialog";
+import { getEquipmentModelColumns } from "./columns";
 
-import { PaginationBar } from "@/components/data-table/pagination-bar";
-import { DataTable } from "@/components/data-table/data-table";
-import { useDataTable } from "@/components/hooks/useDataTable";
-import { EquipmentModel, EquipmentType } from "@/lib/types/domain/equipment";
+function toOptions(names: string[]) {
+  return Array.from(new Set(names))
+    .sort((a, b) => a.localeCompare(b))
+    .map((name) => ({ label: name, value: name }));
+}
 
 export default function EquipmentModelsPage() {
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
-
-  const [selectedBrand, setSelectedBrand] = useState("");
-  const [selectedType, setSelectedType] = useState("");
-
-  const { data: brandsResponse } = useBrands().useGetAll();
-  const brands = brandsResponse?.data || [];
+  // Catálogos completos: los filtros de marca y tipo se aplican sobre todos
+  // los modelos, no sólo sobre la página visible.
+  const { data: brandsResponse } = useBrands().useGetAllNoLimit();
   const { useGetAll: useGetTypes } = useEquipmentTypes();
   const { data: typesData } = useGetTypes();
-  const types = Array.isArray(typesData) ? typesData : [];
-
-  const selectedTypeId =
-    selectedType !== ""
-      ? types.find((t: EquipmentType) => t.name === selectedType)?.id
-      : undefined;
-
   const { useGetAll: useGetModels } = useEquipmentModels();
   const {
     data: modelsResponse,
-    isLoading,
+    isPending: isLoading,
+    isFetching,
     error,
-  } = useGetModels({
-    skip: (page - 1) * limit,
-    take: limit,
-    typeId: selectedTypeId,
-  });
+    refetch,
+  } = useGetModels({ limit: 0 });
 
-  const models = modelsResponse?.data ?? [];
+  const models: EquipmentModel[] = useMemo(
+    () => modelsResponse?.data ?? [],
+    [modelsResponse],
+  );
+  const brandOptions = useMemo(
+    () => toOptions(((brandsResponse?.data ?? []) as Brand[]).map((b) => b.name)),
+    [brandsResponse],
+  );
+  const typeOptions = useMemo(
+    () =>
+      toOptions(((typesData?.data ?? []) as EquipmentType[]).map((t) => t.name)),
+    [typesData],
+  );
 
-  const filteredModels = useMemo(() => {
-    return models.filter((model: EquipmentModel) => {
-      const brandMatch = !selectedBrand || model.brand?.name === selectedBrand;
-
-      const typeMatch = !selectedType || model.type?.name === selectedType;
-
-      return brandMatch && typeMatch;
-    });
-  }, [models, selectedBrand, selectedType]);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [dialogMode, setDialogMode] = useState<"create" | "edit">("create");
+  const [selected, setSelected] = useState<EquipmentModel | null>(null);
 
   const columns = useMemo(
     () =>
@@ -83,28 +68,18 @@ export default function EquipmentModelsPage() {
           setSelected(item);
           setDialogOpen(true);
         },
+        brandOptions,
+        typeOptions,
       }),
-    [],
+    [brandOptions, typeOptions],
   );
 
-  // TanStack Table
-  const { table, globalFilter, setGlobalFilter } = useDataTable({
-    data: filteredModels,
+  const { table } = useDataTable({
+    data: models,
     columns,
-    searchableColumns: ["name", "code"],
+    storageKey: "equipment-models",
+    initialState: { initialSorting: [{ id: "name", desc: false }] },
   });
-
-  // Dialog
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [dialogMode, setDialogMode] = useState<"create" | "edit">("create");
-  const [selected, setSelected] = useState<EquipmentModel | null>(null);
-
-  const meta = modelsResponse?.meta ?? {
-    total: 0,
-    page: 1,
-    limit: 10,
-    totalPages: 1,
-  };
 
   return (
     <div className="p-0 space-y-0 sm:space-y-2 md:space-y-4">
@@ -112,7 +87,6 @@ export default function EquipmentModelsPage() {
         <CardHeader>
           <div className="flex items-center justify-between gap-2">
             <CardTitle className="text-2xl">Modelos de equipos</CardTitle>
-
             <Button
               onClick={() => {
                 setDialogMode("create");
@@ -123,109 +97,23 @@ export default function EquipmentModelsPage() {
               Nuevo modelo
             </Button>
           </div>
-
           <CardDescription>Gestión de modelos de equipos</CardDescription>
-
-          {/* Filtros */}
-          <div className="flex flex-col gap-4 mt-4 sm:flex-row">
-            <div className="flex gap-2">
-              {/* Brand filter */}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className="min-w-[140px] justify-between"
-                  >
-                    <span className="mr-2">🏷️</span>
-                    {selectedBrand || "Marca"}
-                    <ChevronDown className="w-4 h-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-
-                <DropdownMenuContent
-                  align="end"
-                  className="w-48 overflow-y-auto max-h-60"
-                >
-                  <DropdownMenuItem onClick={() => setSelectedBrand("")}>
-                    Todas las marcas
-                  </DropdownMenuItem>
-
-                  {brands
-                    .sort((a: Brand, b: Brand) => a.name.localeCompare(b.name))
-                    .map((brand: Brand) => (
-                      <DropdownMenuItem
-                        key={brand.id}
-                        onClick={() => setSelectedBrand(brand.name)}
-                      >
-                        {brand.name}
-                      </DropdownMenuItem>
-                    ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-
-              {/* Type filter */}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className="min-w-[140px] justify-between"
-                  >
-                    <span className="mr-2">🔧</span>
-                    {selectedType || "Tipo"}
-                    <ChevronDown className="w-4 h-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-
-                <DropdownMenuContent
-                  align="end"
-                  className="w-48 overflow-y-auto max-h-60"
-                >
-                  <DropdownMenuItem onClick={() => setSelectedType("")}>
-                    Todos los tipos
-                  </DropdownMenuItem>
-
-                  {types
-                    .sort((a: EquipmentType, b: EquipmentType) =>
-                      a.name.localeCompare(b.name),
-                    )
-                    .map((type: EquipmentType) => (
-                      <DropdownMenuItem
-                        key={type.id}
-                        onClick={() => setSelectedType(type.name)}
-                      >
-                        {type.name}
-                      </DropdownMenuItem>
-                    ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
         </CardHeader>
 
         <CardContent>
-          {isLoading ? (
-            <p>Cargando...</p>
-          ) : error ? (
-            <p className="text-destructive">Error: {error.message}</p>
-          ) : (
-            <DataTable
-              table={table}
-              globalFilter={globalFilter}
-              setGlobalFilter={setGlobalFilter}
-              searchPlaceholder="Buscar por nombre o código…"
-            />
-          )}
-
-          <PaginationBar
-            page={meta.page}
-            totalPages={meta.totalPages}
-            totalItems={meta.total}
-            limit={meta.limit}
-            onPageChange={setPage}
-            onLimitChange={(newLimit) => {
-              setLimit(newLimit);
-              setPage(1);
-            }}
+          <DataTable
+            table={table}
+            isLoading={isLoading}
+            isFetching={isFetching}
+            error={error}
+            onRetry={() => refetch()}
+            emptyMessage="Todavía no hay modelos."
+            toolbar={
+              <DataTableToolbar
+                table={table}
+                searchPlaceholder="Buscar por nombre o código..."
+              />
+            }
           />
         </CardContent>
       </Card>

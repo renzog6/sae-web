@@ -5,7 +5,12 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaService } from "@prisma/prisma.service";
-import { BaseService } from "@common/services/base.service";
+import {
+  BaseService,
+  sortField,
+  sortFields,
+  type SortableFields,
+} from "@common/services/base.service";
 import { BaseResponseDto } from "@common/dto";
 import { CreateEquipmentTransactionDto } from "./dto/create-equipment-transaction.dto";
 import { EquipmentTransactionQueryDto } from "./dto/equipment-transaction-query.dto";
@@ -18,6 +23,15 @@ export class EquipmentTransactionsService extends BaseService<EquipmentTransacti
 
   constructor(protected prisma: PrismaService) {
     super(prisma);
+  }
+
+  /** Campos aceptados en `sortBy` (lista blanca). */
+  protected override getSortableFields(): SortableFields {
+    return {
+      ...sortFields("transactionDate", "type", "amount", "amountARS", "createdAt"),
+      equipment: sortField("equipment.internalCode"),
+      company: sortField("company.name"),
+    };
   }
 
   protected getModel() {

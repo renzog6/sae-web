@@ -19,9 +19,9 @@ export default function EmployeeDetailPage() {
   }, [params]);
 
   const { data: employee, isLoading, error: fetchError } = useEmployees().useGetById(id ?? 0);
-  const { useGetAll: useGetCategories } = useEmployeeCategories();
+  const { useGetAllNoLimit: useGetCategories } = useEmployeeCategories();
   const { data: categoriesData } = useGetCategories();
-  const { useGetAll: useGetPositions } = useEmployeePositions();
+  const { useGetAllNoLimit: useGetPositions } = useEmployeePositions();
   const { data: positionsData } = useGetPositions();
 
   const categories = categoriesData?.data ?? [];

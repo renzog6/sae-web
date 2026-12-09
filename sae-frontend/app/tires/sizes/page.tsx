@@ -1,7 +1,9 @@
 ﻿// filepath: sae-frontend/app/tires/sizes/page.tsx
 "use client";
 
+import { DataTable, DataTableToolbar, useDataTable } from "@/components/data-table";
 import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -12,39 +14,20 @@ import {
 } from "@/components/ui/card";
 import type { TireSize } from "@/lib/types/domain/tire";
 import { useTireSizes } from "@/lib/hooks/useTires";
-import { DataTable } from "@/components/data-table/data-table";
-import { useDataTable } from "@/components/hooks/useDataTable";
-import { PaginationBar } from "@/components/data-table/pagination-bar";
 import { getTireSizeColumns } from "./columns";
 import { TireSizeDialog } from "@/components/tire/tire-size-dialog";
 import { TireSizeAliasDialog } from "@/components/tire/tire-size-alias-dialog";
 
 export default function TireSizesPage() {
-  // Pagination state
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
-
-  const { useGetAll } = useTireSizes();
-  const {
-    data: sizesResponse,
-    isLoading,
-    error,
-  } = useGetAll({
-    page,
-    limit,
-    query: "",
-  });
-
-  // Invalidate queries when alias is created/updated/deleted
-  const invalidateQueries = () => {
-    // This will be called after alias operations
-  };
-
-  const sizes: TireSize[] = Array.isArray(sizesResponse)
-    ? sizesResponse
-    : (sizesResponse as any)?.data ?? [];
-  const totalPages = (sizesResponse as any)?.meta?.totalPages ?? 1;
-  const totalItems = (sizesResponse as any)?.meta?.total ?? 0;
+  // Catálogo completo: búsqueda y paginación en el navegador sobre todas las medidas.
+  const { useGetAllNoLimit } = useTireSizes();
+  const { data: sizesResponse, isPending: isLoading, isFetching, error, refetch } =
+    useGetAllNoLimit();
+  const queryClient = useQueryClient();
+  const sizes: TireSize[] = useMemo(
+    () => sizesResponse?.data ?? [],
+    [sizesResponse],
+  );
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogMode, setDialogMode] = useState<"create" | "edit">("create");
@@ -72,10 +55,11 @@ export default function TireSizesPage() {
   );
 
   // TanStack Table
-  const { table, globalFilter, setGlobalFilter } = useDataTable({
+  const { table } = useDataTable({
     data: sizes,
     columns,
-    searchableColumns: ["name", "code"],
+    storageKey: "tire-sizes",
+    initialState: { initialSorting: [{ id: "mainCode", desc: false }] },
   });
 
   return (
@@ -97,30 +81,16 @@ export default function TireSizesPage() {
           <CardDescription>Gestión de tamaños de neumáticos</CardDescription>
         </CardHeader>
         <CardContent>
-          {isLoading ? (
-            <p>Cargando...</p>
-          ) : error ? (
-            <p className="text-destructive">Error: {error.message}</p>
-          ) : (
-            <DataTable
-              table={table}
-              globalFilter={globalFilter}
-              setGlobalFilter={setGlobalFilter}
-              searchPlaceholder="🔍 Buscar por medida..."
-            />
-          )}
-          {/* Pagination controls */}
-          <PaginationBar
-            page={page}
-            totalPages={totalPages}
-            totalItems={totalItems}
-            limit={limit}
-            onPageChange={setPage}
-            onLimitChange={(newLimit) => {
-              setPage(1);
-              setLimit(newLimit);
-            }}
+          <DataTable
+            table={table}
+            isLoading={isLoading}
+            isFetching={isFetching}
+            error={error}
+            onRetry={() => refetch()}
+            emptyMessage="Todavía no hay medidas."
+            toolbar={<DataTableToolbar table={table} searchPlaceholder="Buscar medida o alias..." />}
           />
+          {/* Pagination controls */}
         </CardContent>
       </Card>
 
@@ -141,8 +111,8 @@ export default function TireSizesPage() {
             setAliasDialogOpen(o);
             if (!o) {
               setSelectedForAlias(null);
-              // Refresh the data after alias operations
-              window.location.reload();
+              // Los alias vienen dentro de cada medida: refrescar la lista.
+              queryClient.invalidateQueries({ queryKey: ["tireSizes"] });
             }
           }}
           mode="create"

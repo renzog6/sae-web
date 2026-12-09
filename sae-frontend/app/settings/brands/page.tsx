@@ -1,13 +1,12 @@
 // filepath: sae-frontend/app/settings/brands/page.tsx
 "use client";
 
+import { DataTable, DataTableToolbar, useDataTable } from "@/components/data-table";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
 import { Brand } from "@/lib/types/shared/catalogs";
 import { useBrands } from "@/lib/hooks";
-import { DataTable } from "@/components/data-table/data-table";
-import { useDataTable } from "@/components/hooks/useDataTable";
 import { getBrandColumns } from "./columns";
 import {
   AlertDialog,
@@ -21,26 +20,19 @@ import {
 } from "@/components/ui/alert-dialog";
 import { BrandDialog } from "@/components/brands/brand-dialog";
 import { useToast } from "@/components/ui/toaster";
-import { PaginationBar } from "@/components/data-table/pagination-bar";
 import { EntityListLayout } from "@/components/entities/entity-list-layout";
-import { EntityErrorState } from "@/components/entities/entity-error-state";
-import { EntityLoadingState } from "@/components/entities/entity-loading-state";
 
 export default function BrandsPage() {
   const { toast } = useToast();
 
-  // Pagination state
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
-
+  // Catálogo completo: búsqueda y paginación en el navegador sobre todas las marcas.
   const {
     data: brandsResponse,
-    isLoading,
+    isPending: isLoading,
+    isFetching,
     error,
-  } = useBrands().useGetAll({
-    page,
-    limit,
-  });
+    refetch,
+  } = useBrands().useGetAllNoLimit();
 
   const { mutate: deleteBrand, isPending: deleting } = useBrands().useDelete();
 
@@ -49,13 +41,7 @@ export default function BrandsPage() {
   const [selectedBrand, setSelectedBrand] = useState<Brand | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
-  const brands = brandsResponse?.data || [];
-  const {
-    page: metaPage,
-    total,
-    totalPages,
-    limit: metaLimit,
-  } = brandsResponse?.meta || {};
+  const brands = useMemo(() => brandsResponse?.data ?? [], [brandsResponse]);
 
   const columns = useMemo(
     () =>
@@ -73,11 +59,11 @@ export default function BrandsPage() {
     [deleteBrand]
   );
 
-  // Set up data table with search (server-side pagination maintained)
-  const { table, globalFilter, setGlobalFilter } = useDataTable({
+  const { table } = useDataTable({
     data: brands,
     columns,
-    searchableColumns: ["name"],
+    storageKey: "brands",
+    initialState: { initialSorting: [{ id: "name", desc: false }] },
   });
 
   return (
@@ -97,38 +83,16 @@ export default function BrandsPage() {
             Nueva marca
           </Button>
         }
-        filters={
-          <div className="flex gap-2">
-            {/* Filter placeholder - can be added later */}
-          </div>
-        }
       >
-        <EntityErrorState error={error} />
-
-        {isLoading ? (
-          <EntityLoadingState />
-        ) : (
-          <>
-            <DataTable<Brand>
-              table={table}
-              globalFilter={globalFilter}
-              setGlobalFilter={setGlobalFilter}
-            />
-
-            {/* Pagination controls */}
-            <PaginationBar
-              page={page}
-              totalPages={totalPages ?? 1}
-              totalItems={total ?? 0}
-              limit={limit}
-              onPageChange={setPage}
-              onLimitChange={(newLimit) => {
-                setLimit(newLimit);
-                setPage(1);
-              }}
-            />
-          </>
-        )}
+        <DataTable
+          table={table}
+          isLoading={isLoading}
+          isFetching={isFetching}
+          error={error}
+          onRetry={() => refetch()}
+          emptyMessage="Todavía no hay marcas."
+          toolbar={<DataTableToolbar table={table} searchPlaceholder="Buscar marca..." />}
+        />
       </EntityListLayout>
 
       {/* Brand dialog (component) */}

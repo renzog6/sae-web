@@ -4,7 +4,13 @@ import {
   BadRequestException,
 } from "@nestjs/common";
 import { PrismaService } from "@prisma/prisma.service";
-import { BaseService } from "@common/services/base.service";
+import {
+  BaseService,
+  sortField,
+  sortFields,
+  textFilters,
+  type SortableFields,
+} from "@common/services/base.service";
 import { BaseResponseDto } from "@common/dto";
 import { Equipment } from "./entities/equipment.entity";
 import { EquipmentQueryDto } from "@modules/equipment/dto/equipment-query.dto";
@@ -17,6 +23,26 @@ export class EquipmentService extends BaseService<Equipment> {
 
   constructor(protected prisma: PrismaService) {
     super(prisma);
+  }
+
+  /** Campos aceptados en `sortBy` (lista blanca). */
+  protected override getSortableFields(): SortableFields {
+    return {
+      ...sortFields(
+        "internalCode",
+        "name",
+        "licensePlate",
+        "chassis",
+        "engine",
+        "year",
+        "status",
+        "createdAt"
+      ),
+      type: sortField("type.name"),
+      model: sortField("model.name"),
+      brand: sortField("model.brand.name"),
+      category: sortField("category.name"),
+    };
   }
 
   protected getModel() {
@@ -91,6 +117,19 @@ export class EquipmentService extends BaseService<Equipment> {
     if (year) additionalWhere.year = year;
     if (status) additionalWhere.status = status;
 
+
+    // Filtros por columna: se combinan con AND (no pisan `q`).
+    const columnFilters = textFilters([
+      ["name", query.name],
+      ["internalCode", query.internalCode],
+      ["licensePlate", query.licensePlate],
+      ["chassis", query.chassis],
+      ["engine", query.engine],
+      ["type.name", query.typeName],
+      ["model.name", query.modelName],
+      ["model.brand.name", query.brandName],
+    ]);
+    if (columnFilters.length) additionalWhere.AND = columnFilters;
     return super.findAll(query, additionalWhere, this.equipmentIncludes);
   }
 

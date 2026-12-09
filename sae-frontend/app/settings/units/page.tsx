@@ -1,19 +1,12 @@
 // filepath: sae-frontend/app/settings/units/page.tsx
 "use client";
 
+import { DataTable, DataTableToolbar, useDataTable } from "@/components/data-table";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { ChevronDown, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 
 import { useUnits, useRestoreUnit } from "@/lib/hooks";
-import { DataTable } from "@/components/data-table/data-table";
-import { useDataTable } from "@/components/hooks/useDataTable";
 import { getUnitColumns } from "./columns";
 import {
   AlertDialog,
@@ -28,17 +21,20 @@ import {
 import { UnitDialog } from "@/components/units/unit-dialog";
 import { useToast } from "@/components/ui/toaster";
 import { Unit } from "@/lib/types/shared/catalogs";
-import { PaginationBar } from "@/components/data-table/pagination-bar";
 import { EntityListLayout } from "@/components/entities/entity-list-layout";
-import { EntityErrorState } from "@/components/entities/entity-error-state";
-import { EntityLoadingState } from "@/components/entities/entity-loading-state";
 
 export default function UnitsPage() {
   const { toast } = useToast();
 
-  const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
 
-  const { data: unitsResponse, isLoading, error } = useUnits().useGetAll();
+  const {
+    data: unitsResponse,
+    isPending: isLoading,
+    isFetching,
+    error,
+    refetch,
+  } = useUnits().useGetAllNoLimit();
+  const units = useMemo(() => unitsResponse?.data ?? [], [unitsResponse]);
 
   const { mutate: deleteUnit, isPending: deleting } = useUnits().useDelete();
   const { mutate: restoreUnit, isPending: restoring } = useRestoreUnit();
@@ -66,37 +62,16 @@ export default function UnitsPage() {
           setRestoreOpen(true);
         },
       }),
-    [deleteUnit, restoreUnit]
+    []
   );
 
-  // Filter units by status (client-side filtering)
-  const filteredUnits = useMemo(() => {
-    let filtered = unitsResponse?.data || [];
-
-    // Filter by status
-    if (selectedStatus && selectedStatus !== "ALL") {
-      const isActive = selectedStatus === "ACTIVE";
-      filtered = filtered.filter((item) => item.isActive === isActive);
-    }
-
-    // Sort by name A-Z
-    return filtered.sort((a, b) => {
-      const nameA = a.name || "";
-      const nameB = b.name || "";
-      return nameA.localeCompare(nameB);
-    });
-  }, [unitsResponse, selectedStatus]);
-
-  // Set up data table with search and pagination
-  const { table, globalFilter, setGlobalFilter } = useDataTable({
-    data: filteredUnits,
+  // El filtro de estado ahora es la columna "Estado" (Activo/Inactivo).
+  const { table } = useDataTable({
+    data: units,
     columns,
-    searchableColumns: ["name", "abbreviation"],
+    storageKey: "units",
+    initialState: { initialSorting: [{ id: "name", desc: false }] },
   });
-
-  // Calculate pagination from table state
-  const totalFilteredItems = table.getFilteredRowModel().rows.length;
-  const totalPages = table.getPageCount();
 
   return (
     <EntityListLayout
@@ -114,69 +89,16 @@ export default function UnitsPage() {
           Nueva unidad
         </Button>
       }
-      filters={
-        <div className="flex gap-2">
-          {/* Status filter */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                className="min-w-[140px] justify-between"
-              >
-                <span className="mr-2">📊</span>{" "}
-                {selectedStatus === "ALL"
-                  ? "Todos"
-                  : selectedStatus === "ACTIVE"
-                  ? "Activo"
-                  : "Inactivo"}
-                <ChevronDown className="w-4 h-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuItem onClick={() => setSelectedStatus("ALL")}>
-                Todos los estados
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setSelectedStatus("ACTIVE")}>
-                Activo
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setSelectedStatus("INACTIVE")}>
-                Inactivo
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      }
     >
-      <EntityErrorState error={error} />
-
-      {isLoading ? (
-        <EntityLoadingState />
-      ) : (
-        <>
-          <DataTable<Unit>
-            table={table}
-            globalFilter={globalFilter}
-            setGlobalFilter={setGlobalFilter}
-          />
-
-          {/* Pagination controls */}
-          <PaginationBar
-            page={table.getState().pagination.pageIndex + 1}
-            totalPages={totalPages}
-            totalItems={totalFilteredItems}
-            limit={table.getState().pagination.pageSize}
-            onPageChange={(newPage) => {
-              table.setPagination({
-                pageIndex: newPage - 1,
-                pageSize: table.getState().pagination.pageSize,
-              });
-            }}
-            onLimitChange={(newLimit) => {
-              table.setPagination({ pageIndex: 0, pageSize: newLimit });
-            }}
-          />
-        </>
-      )}
+      <DataTable
+        table={table}
+        isLoading={isLoading}
+        isFetching={isFetching}
+        error={error}
+        onRetry={() => refetch()}
+        emptyMessage="Todavía no hay unidades."
+        toolbar={<DataTableToolbar table={table} searchPlaceholder="Buscar unidad..." />}
+      />
 
       {/* Unit dialog (component) */}
       <UnitDialog

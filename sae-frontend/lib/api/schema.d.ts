@@ -6783,6 +6783,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -6979,8 +6983,18 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
                 /** @description Filter by Business Category ID */
                 businessCategoryId?: number;
+                /** @description Filter by name (contains) */
+                name?: string;
+                /** @description Filter by business name (contains) */
+                businessName?: string;
+                /** @description Filter by CUIT (contains) */
+                cuit?: string;
             };
             header?: never;
             path?: never;
@@ -7177,6 +7191,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -7329,6 +7347,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -7481,6 +7503,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -7739,6 +7765,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
                 /** @description Filter by equipment status */
                 status?: "ACTIVE" | "INACTIVE" | "MAINTENANCE" | "RETIRED" | "SOLD";
                 /** @description Filter by type ID */
@@ -7749,6 +7779,22 @@ export interface operations {
                 categoryId?: number;
                 /** @description Filter by year */
                 year?: number;
+                /** @description Filter by name (contains) */
+                name?: string;
+                /** @description Filter by internal code (contains) */
+                internalCode?: string;
+                /** @description Filter by license plate (contains) */
+                licensePlate?: string;
+                /** @description Filter by chassis number (contains) */
+                chassis?: string;
+                /** @description Filter by engine number (contains) */
+                engine?: string;
+                /** @description Filter by type name (contains) */
+                typeName?: string;
+                /** @description Filter by model name (contains) */
+                modelName?: string;
+                /** @description Filter by brand name (contains) */
+                brandName?: string;
             };
             header?: never;
             path?: never;
@@ -7987,12 +8033,22 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
                 /** @description Filter by employee status */
                 status?: "ACTIVE" | "SUSPENDED" | "TERMINATED";
                 /** @description Filter by category ID */
                 categoryId?: number;
                 /** @description Filter by position ID */
                 positionId?: number;
+                /** @description Filter by employee code (contains) */
+                employeeCode?: string;
+                /** @description Filter by first or last name; every word must match (contains) */
+                fullName?: string;
+                /** @description Filter by CUIL (contains) */
+                cuil?: string;
             };
             header?: never;
             path?: never;
@@ -8257,6 +8313,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
                 /** @description Filter by employee ID */
                 employeeId?: number;
                 /** @description Filter by incident type */
@@ -8311,6 +8371,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
                 /** @description Filter by employee ID */
                 employeeId?: number;
                 /** @description Filter by incident type */
@@ -8496,6 +8560,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
                 /** @description Filter by equipment ID */
                 equipmentId?: number;
             };
@@ -8842,6 +8910,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
                 /** @description Filtrar por tipo de equipo sugerido */
                 equipmentTypeId?: number;
             };
@@ -9014,6 +9086,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -9237,6 +9313,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -9460,6 +9540,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -9702,6 +9786,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
                 type?: "PURCHASE" | "SALE";
             };
             header?: never;
@@ -9936,6 +10024,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -10178,6 +10270,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -10421,6 +10517,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -10651,6 +10751,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -12186,6 +12290,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -12429,6 +12537,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -12723,6 +12835,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -12906,6 +13022,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -13093,6 +13213,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -13415,6 +13539,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -13621,6 +13749,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -13748,6 +13880,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -13978,6 +14114,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -14383,6 +14523,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -14617,6 +14761,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -15442,6 +15590,10 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
                 /** @description Filter by tire ID */
                 tireId?: number;
                 /** @description Filter by event type */
@@ -15638,10 +15790,20 @@ export interface operations {
                 limit?: number;
                 /** @description Search query */
                 q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
                 /** @description Filter tires by status */
                 status?: "IN_STOCK" | "IN_USE" | "UNDER_REPAIR" | "RECAP" | "DISCARDED";
                 /** @description Filter tires whose model has this tire size */
                 sizeId?: number;
+                /** @description Filter by serial number (contains) */
+                serialNumber?: string;
+                /** @description Filter by brand name (contains) */
+                brandName?: string;
+                /** @description Filter by model name (contains) */
+                modelName?: string;
             };
             header?: never;
             path?: never;

@@ -1,23 +1,16 @@
 // filepath: sae-frontend/app/companies/business-subcategories/page.tsx
 "use client";
 
+import { DataTable, DataTableToolbar, useDataTable } from "@/components/data-table";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { ChevronDown, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { BusinessSubCategory } from "@/lib/types/domain/company";
 import {
   useBusinessSubCategories,
   useDeleteBusinessSubCategory,
   useRestoreBusinessSubCategory,
 } from "@/lib/hooks";
-import { DataTable } from "@/components/data-table/data-table";
-import { useDataTable } from "@/components/hooks/useDataTable";
 import { getBusinessSubcategoryColumns } from "./columns";
 import {
   AlertDialog,
@@ -31,31 +24,33 @@ import {
 } from "@/components/ui/alert-dialog";
 import { BusinessSubCategoryDialog } from "@/components/categories/business-subcategory-dialog";
 import { useToast } from "@/components/ui/toaster";
-import { PaginationBar } from "@/components/data-table/pagination-bar";
 import { EntityListLayout } from "@/components/entities/entity-list-layout";
-import { EntityErrorState } from "@/components/entities/entity-error-state";
-import { EntityLoadingState } from "@/components/entities/entity-loading-state";
 
 export default function BusinessSubCategoriesPage() {
   const { toast } = useToast();
 
-  const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
-
   const {
     data: subcategoriesResponse,
-    isLoading,
+    isPending: isLoading,
+    isFetching,
     error,
-  } = useBusinessSubCategories() as {
-    data: {
-      data: BusinessSubCategory[];
-      meta: { total: number; page: number; limit: number };
-    };
-    isLoading: boolean;
-    error: Error | null;
-  };
+    refetch,
+  } = useBusinessSubCategories();
 
   // Extract subcategories array from response
-  const subcategories = subcategoriesResponse?.data || [];
+  const subcategories = useMemo(
+    () => subcategoriesResponse?.data ?? [],
+    [subcategoriesResponse],
+  );
+  const categoryOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(subcategories.map((s) => s.businessCategory?.name ?? "—")),
+      )
+        .sort((a, b) => a.localeCompare(b))
+        .map((name) => ({ label: name, value: name })),
+    [subcategories],
+  );
 
   const { mutate: deleteSubcategory, isPending: deleting } =
     useDeleteBusinessSubCategory();
@@ -89,43 +84,18 @@ export default function BusinessSubCategoriesPage() {
           setConfirmType("restore");
           setConfirmOpen(true);
         },
-        showRestore: true,
+        categoryOptions,
       }),
-    [deleteSubcategory],
+    [categoryOptions],
   );
 
-  // Filter subcategories by status (client-side filtering)
-  const filteredSubcategories = useMemo(() => {
-    let filtered = subcategories;
-
-    // Filter by status
-    if (selectedStatus && selectedStatus !== "ALL") {
-      const isActive = selectedStatus === "ACTIVE";
-      filtered = filtered.filter(
-        (item: BusinessSubCategory) => item.isActive === isActive,
-      );
-    }
-
-    // Sort by name A-Z
-    return [...filtered].sort(
-      (a: BusinessSubCategory, b: BusinessSubCategory) => {
-        const nameA = a.name || "";
-        const nameB = b.name || "";
-        return nameA.localeCompare(nameB);
-      },
-    );
-  }, [subcategories, selectedStatus]);
-
-  // Set up data table with search and pagination
-  const { table, globalFilter, setGlobalFilter } = useDataTable({
-    data: filteredSubcategories,
+  // El filtro de estado ahora es la columna "Estado" (Activo/Inactivo).
+  const { table } = useDataTable({
+    data: subcategories,
     columns,
-    searchableColumns: ["name", "description", "businessCategory.name"],
+    storageKey: "business-subcategories",
+    initialState: { initialSorting: [{ id: "name", desc: false }] },
   });
-
-  // Calculate pagination from table state
-  const totalFilteredItems = table.getFilteredRowModel().rows.length;
-  const totalPages = table.getPageCount();
 
   return (
     <>
@@ -144,68 +114,16 @@ export default function BusinessSubCategoriesPage() {
             Nueva subcategoría
           </Button>
         }
-        filters={
-          <div className="flex gap-2">
-            {/* Status filter */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="outline"
-                  className="min-w-[140px] justify-between"
-                >
-                  <span className="mr-2">📊</span>{" "}
-                  {selectedStatus === "ALL"
-                    ? "Todos"
-                    : selectedStatus === "ACTIVE"
-                      ? "Activo"
-                      : "Inactivo"}
-                  <ChevronDown className="w-4 h-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem onClick={() => setSelectedStatus("ALL")}>
-                  Todos los estados
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setSelectedStatus("ACTIVE")}>
-                  Activo
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setSelectedStatus("INACTIVE")}>
-                  Inactivo
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        }
       >
-        <EntityErrorState error={error} />
-
-        {isLoading ? (
-          <EntityLoadingState />
-        ) : (
-          <>
-            <DataTable<BusinessSubCategory>
-              table={table as any}
-              globalFilter={globalFilter}
-              setGlobalFilter={setGlobalFilter}
-            />
-
-            <PaginationBar
-              page={table.getState().pagination.pageIndex + 1}
-              totalPages={totalPages}
-              totalItems={totalFilteredItems}
-              limit={table.getState().pagination.pageSize}
-              onPageChange={(newPage) => {
-                table.setPagination({
-                  pageIndex: newPage - 1,
-                  pageSize: table.getState().pagination.pageSize,
-                });
-              }}
-              onLimitChange={(newLimit) => {
-                table.setPagination({ pageIndex: 0, pageSize: newLimit });
-              }}
-            />
-          </>
-        )}
+        <DataTable
+          table={table}
+          isLoading={isLoading}
+          isFetching={isFetching}
+          error={error}
+          onRetry={() => refetch()}
+          emptyMessage="Todavía no hay subcategorías."
+          toolbar={<DataTableToolbar table={table} searchPlaceholder="Buscar subcategoría..." />}
+        />
       </EntityListLayout>
 
       {/* Subcategory dialog (component) */}

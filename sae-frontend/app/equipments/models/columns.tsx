@@ -1,67 +1,64 @@
 // filepath: sae-frontend/app/equipments/models/columns.tsx
 "use client";
 
-import type { ColumnDef, Row } from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
+import { Pencil } from "lucide-react";
 import type { EquipmentModel } from "@/lib/types/domain/equipment";
-import { Button } from "@/components/ui/button";
-import { FilePenLine } from "lucide-react";
+import {
+  getActionsColumn,
+  inSelectionFilter,
+  type DataTableOption,
+} from "@/components/data-table";
+import { formatText } from "@/lib/utils/format";
 
 export function getEquipmentModelColumns({
   onEdit,
+  typeOptions = [],
+  brandOptions = [],
 }: {
   onEdit: (model: EquipmentModel) => void;
+  typeOptions?: DataTableOption[];
+  brandOptions?: DataTableOption[];
 }): ColumnDef<EquipmentModel>[] {
   return [
     {
       accessorKey: "code",
       header: "Código",
-      cell: ({ row }) => <span>{row.original.code || "-"}</span>,
+      cell: ({ row }) => formatText(row.original.code),
     },
     {
-      accessorKey: "type",
+      id: "type",
+      accessorFn: (model) => model.type?.name ?? "—",
       header: "Tipo",
-      cell: ({ row }) => <span>{row.original.type?.name || "-"}</span>,
+      filterFn: inSelectionFilter,
+      meta: { filter: { variant: "select", options: typeOptions } },
     },
     {
-      accessorKey: "brand",
+      id: "brand",
+      accessorFn: (model) => model.brand?.name ?? "—",
       header: "Marca",
-      cell: ({ row }) => <span>{row.original.brand?.name || "-"}</span>,
+      filterFn: inSelectionFilter,
+      meta: { filter: { variant: "select", options: brandOptions } },
     },
     {
       accessorKey: "name",
       header: "Nombre",
-      cell: ({ row }) => (
-        <span className="font-medium">{row.original.name}</span>
-      ),
+      cell: ({ row }) => <span className="font-medium">{row.original.name}</span>,
     },
     {
       accessorKey: "year",
       header: "Año",
-      cell: ({ row }) => <span>{row.original.year || "-"}</span>,
+      meta: { align: "right" },
+      cell: ({ row }) => formatText(row.original.year),
     },
     {
       accessorKey: "description",
       header: "Descripción",
-      cell: ({ row }) => <span>{row.original.description || "-"}</span>,
+      cell: ({ row }) => formatText(row.original.description),
     },
-    {
-      id: "actions",
-      header: () => <div className="text-right">Acciones</div>,
-      cell: ({ row }) => {
-        const item = row.original;
-        return (
-          <div className="flex justify-end gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => onEdit(item)}
-              className="bg-amber-100 hover:bg-amber-200"
-            >
-              <FilePenLine className="w-4 h-4" />
-            </Button>
-          </div>
-        );
-      },
-    },
+    getActionsColumn<EquipmentModel>(
+      (item) => [{ label: "Editar", icon: Pencil, onSelect: () => onEdit(item) }],
+      (item) => item.name,
+    ),
   ];
 }

@@ -1,22 +1,19 @@
 // filepath: sae-frontend/app/employees/positions/page.tsx
 "use client";
 
+import { DataTable, DataTableToolbar, useDataTable } from "@/components/data-table";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { EmployeePosition } from "@/lib/types/domain/employee";
 import { useEmployeePositions } from "@/lib/hooks";
-import { DataTable } from "@/components/data-table/data-table";
-import { useDataTable } from "@/components/hooks/useDataTable";
 import { getEmployeePositionColumns } from "./columns";
 import { EmployeePositionDialog } from "@/components/employees/employee-position-dialog";
-import { PaginationBar } from "@/components/data-table/pagination-bar";
 import { EntityListLayout } from "@/components/entities/entity-list-layout";
-import { EntityErrorState } from "@/components/entities/entity-error-state";
-import { EntityLoadingState } from "@/components/entities/entity-loading-state";
 
 export default function EmployeePositionsPage() {
-  const { data: positionsData, isLoading, error } = useEmployeePositions().useGetAll();
-  const positions = positionsData?.data ?? [];
+  const { data: positionsData, isPending: isLoading, isFetching, error, refetch } =
+    useEmployeePositions().useGetAllNoLimit();
+  const positions = useMemo(() => positionsData?.data ?? [], [positionsData]);
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogMode, setDialogMode] = useState<"create" | "edit">("create");
@@ -34,12 +31,12 @@ export default function EmployeePositionsPage() {
     []
   );
 
-  const { table, globalFilter, setGlobalFilter } = useDataTable({
+  const { table } = useDataTable({
     data: positions,
     columns,
-    searchableColumns: ["name", "code"],
+    storageKey: "employee-positions",
+    initialState: { initialSorting: [{ id: "name", desc: false }] },
   });
-
   const filteredCount = table.getFilteredRowModel().rows.length;
 
   return (
@@ -60,28 +57,18 @@ export default function EmployeePositionsPage() {
           </Button>
         }
       >
-        <EntityErrorState error={null} />
 
-        {isLoading ? (
-          <EntityLoadingState />
-        ) : (
-          <DataTable
-            table={table}
-            globalFilter={globalFilter}
-            setGlobalFilter={setGlobalFilter}
-            searchPlaceholder="Buscar puestos..."
-          />
-        )}
+        <DataTable
+          table={table}
+          isLoading={isLoading}
+          isFetching={isFetching}
+          onRetry={() => refetch()}
+          error={error}
+          emptyMessage="Todavía no hay puestos."
+          toolbar={<DataTableToolbar table={table} searchPlaceholder="Buscar puesto..." />}
+        />
       </EntityListLayout>
 
-      <PaginationBar
-        page={table.getState().pagination.pageIndex + 1}
-        totalPages={table.getPageCount()}
-        totalItems={filteredCount}
-        limit={table.getState().pagination.pageSize}
-        onPageChange={(page) => table.setPageIndex(page - 1)}
-        onLimitChange={(limit) => table.setPageSize(limit)}
-      />
 
       <EmployeePositionDialog
         open={dialogOpen}

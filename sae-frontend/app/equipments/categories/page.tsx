@@ -1,6 +1,7 @@
 ﻿// filepath: sae-frontend/app/equipments/categories/page.tsx
 "use client";
 
+import { DataTable, DataTableToolbar, useDataTable } from "@/components/data-table";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,19 +13,22 @@ import {
 } from "@/components/ui/card";
 import type { EquipmentCategory } from "@/lib/types/domain/equipment";
 import { useEquipmentCategories } from "@/lib/hooks/useEquipments";
-import { DataTable } from "@/components/data-table/data-table";
-import { useDataTable } from "@/components/hooks/useDataTable";
 import { getEquipmentCategoryColumns } from "./columns";
 import { EquipmentCategoryDialog } from "@/components/equipment/equipment-category-dialog";
-import { PaginationBar } from "@/components/data-table/pagination-bar";
 
 export default function EquipmentCategoriesPage() {
   const { useGetAll } = useEquipmentCategories();
-  const { data: categoriesResponse, isLoading, error } = useGetAll();
-  const response = categoriesResponse as any;
-  const categories = Array.isArray(response?.data)
-    ? response.data
-    : response?.data?.data || [];
+  const {
+    data: categoriesResponse,
+    isPending: isLoading,
+    isFetching,
+    error,
+    refetch,
+  } = useGetAll();
+  const categories: EquipmentCategory[] = useMemo(
+    () => categoriesResponse?.data ?? [],
+    [categoriesResponse],
+  );
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogMode, setDialogMode] = useState<"create" | "edit">("create");
@@ -42,12 +46,12 @@ export default function EquipmentCategoriesPage() {
     [],
   );
 
-  const { table, globalFilter, setGlobalFilter } = useDataTable({
+  const { table } = useDataTable({
     data: categories,
     columns,
-    searchableColumns: ["name", "code"],
+    storageKey: "equipment-categories",
+    initialState: { initialSorting: [{ id: "name", desc: false }] },
   });
-
   const filteredCount = table.getFilteredRowModel().rows.length;
 
   return (
@@ -72,25 +76,14 @@ export default function EquipmentCategoriesPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {isLoading ? (
-            <p>Cargando...</p>
-          ) : error ? (
-            <p className="text-destructive">Error: {error.message}</p>
-          ) : (
-            <DataTable
-              table={table}
-              globalFilter={globalFilter}
-              setGlobalFilter={setGlobalFilter}
-              searchPlaceholder="Buscar categorías..."
-            />
-          )}
-          <PaginationBar
-            page={table.getState().pagination.pageIndex + 1}
-            totalPages={table.getPageCount()}
-            totalItems={filteredCount}
-            limit={table.getState().pagination.pageSize}
-            onPageChange={(page) => table.setPageIndex(page - 1)}
-            onLimitChange={(limit) => table.setPageSize(limit)}
+          <DataTable
+            table={table}
+            isLoading={isLoading}
+            isFetching={isFetching}
+            onRetry={() => refetch()}
+            error={error}
+            emptyMessage="Todavía no hay categorías."
+            toolbar={<DataTableToolbar table={table} searchPlaceholder="Buscar categoría..." />}
           />
         </CardContent>
       </Card>
