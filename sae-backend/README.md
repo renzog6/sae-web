@@ -46,8 +46,8 @@ SAE Backend es una **API REST empresarial completa y profesional** desarrollada 
 
 - **Framework Principal**: NestJS 12.x con arquitectura modular hexagonal
 - **Lenguaje**: TypeScript 6.x con configuración estricta (strict mode + noImplicitAny)
-- **Runtime**: Node.js 24 LTS con ES2022 features
-- **Gestión de Dependencias**: npm 8+ con package-lock.json para reproducibilidad
+- **Runtime**: Node.js 26.15.0
+- **Gestión de Dependencias**: npm 12.2.3 con package-lock.json para reproducibilidad
 - **Compilación**: SWC compiler para builds ultra-rápidos
 - **Arquitectura**: Patrón modular con inyección de dependencias avanzada
 
@@ -2015,14 +2015,14 @@ npx husky add .husky/pre-commit "npm run lint && npm run test"
 
 ```dockerfile
 # Dockerfile optimizado para producción
-FROM node:24-alpine AS base
+FROM node:26.15.0-alpine AS base
 
 # Instalar dependencias del sistema necesarias
 RUN apk add --no-cache \
     openssl \
     ca-certificates \
     curl \
-    && corepack enable
+    && npm install -g npm@12.2.3 --loglevel=error
 
 WORKDIR /app
 

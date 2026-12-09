@@ -1,12 +1,13 @@
-# Dockerfile para SAE-Frontend con Node.js 24 Alpine
-FROM node:24-alpine AS base
+# Dockerfile para SAE-Frontend con Node.js 26 Alpine
+FROM node:26.15.0-alpine AS base
 
-# Instalar dependencias del sistema necesarias
+# Instalar dependencias del sistema necesarias. Node 26 trae npm 11 y ya no
+# incluye corepack: se fija npm 12.2.3.
 RUN apk add --no-cache \
     openssl \
     ca-certificates \
     curl \
-    && corepack enable
+    && npm install -g npm@12.2.3 --loglevel=error
 
 WORKDIR /app
 

@@ -7,8 +7,8 @@ mantenimiento y tesorería.
 
 | Servicio      | Versión / imagen                         | Puerto local |
 | ------------- | ---------------------------------------- | -----------: |
-| Frontend      | Next.js 16.5.1, React 19.3.1, Node.js 24 |         3303 |
-| Backend       | NestJS 12.3.2, Prisma 7.10.1, Node.js 24 |         3305 |
+| Frontend      | Next.js 16.5.1, React 19.3.1, Node.js 26 |         3303 |
+| Backend       | NestJS 12.3.2, Prisma 7.10.1, Node.js 26 |         3305 |
 | Base de datos | MySQL 8.4                                |         3307 |
 
 El frontend se conecta al backend desde el navegador mediante `NEXT_PUBLIC_API_URL`
@@ -109,6 +109,13 @@ importaron siguen en esos repositorios.
 ```sh
 git clone https://github.com/renzog6/sae-web.git
 ```
+
+## Requisitos
+
+Node.js 26.15.0 (ver `.nvmrc` de cada app) y npm 12.2.3. npm 12 bloquea los
+scripts de instalación de las dependencias que no figuran en `allowScripts` del
+`package.json`. Si una dependencia nueva los necesita, revisala con
+`npm install-scripts ls` y aprobala con `npm install-scripts approve <paquete>`.
 
 ## Arranque local con Docker
 

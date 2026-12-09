@@ -221,7 +221,7 @@ The project separates route rendering, reusable UI, API access, server-data hook
 
 ## 📋 Prerequisites
 
-- Node.js 24 (see `.nvmrc`)
+- Node.js 26.15.0 (see `.nvmrc`) and npm 12.2.3
 - npm
 - Git
 - SAE backend and its local test database for authenticated features

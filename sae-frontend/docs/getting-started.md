@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Node.js 24, as specified by `.nvmrc`.
+- Node.js 26.15.0, as specified by `.nvmrc`, and npm 12.2.3.
 - npm and Git.
 - The SAE backend and its local test database running separately.
 

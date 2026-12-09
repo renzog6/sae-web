@@ -10,7 +10,8 @@ permissions:
   contents: read
 
 env:
-  NODE_VERSION: 24.x
+  NODE_VERSION: 26.15.0
+  NPM_VERSION: 12.2.3
 
 jobs:
   backend-quality:
@@ -33,6 +34,8 @@ jobs:
           cache: npm
           cache-dependency-path: sae-backend/package-lock.json
 
+      - name: Setup npm
+        run: npm install -g npm@${{ env.NPM_VERSION }}
       - name: Install backend dependencies
         working-directory: sae-backend
         run: npm ci
@@ -69,6 +72,8 @@ jobs:
           cache: npm
           cache-dependency-path: sae-frontend/package-lock.json
 
+      - name: Setup npm
+        run: npm install -g npm@${{ env.NPM_VERSION }}
       - name: Install frontend dependencies
         working-directory: sae-frontend
         run: npm ci
@@ -121,6 +126,8 @@ jobs:
           cache: npm
           cache-dependency-path: sae-backend/package-lock.json
 
+      - name: Setup npm
+        run: npm install -g npm@${{ env.NPM_VERSION }}
       - name: Install backend dependencies
         working-directory: sae-backend
         run: npm ci
@@ -189,6 +196,9 @@ jobs:
           cache-dependency-path: |
             sae-backend/package-lock.json
             sae-frontend/package-lock.json
+
+      - name: Setup npm
+        run: npm install -g npm@${{ env.NPM_VERSION }}
 
       - name: Install backend dependencies
         working-directory: sae-backend

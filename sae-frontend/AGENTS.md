@@ -171,7 +171,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26.15.0
+      - run: npm install -g npm@12.2.3
       - run: npm ci
       - run: npm run build
 ```

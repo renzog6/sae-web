@@ -1,6 +1,11 @@
 {
   "name": "sae-backend",
   "version": "1.1.0",
+  "engines": {
+    "node": ">=26.15.0",
+    "npm": ">=12.2.3"
+  },
+  "packageManager": "npm@12.2.3",
   "description": "Sistema de Administración Empresarial",
   "author": "Renzo O. Gorosito",
   "license": "MIT",
@@ -71,7 +76,7 @@
     "@types/express": "^5.0.0",
     "@types/jest": "^30.0.0",
     "@types/multer": "^2.0.0",
-    "@types/node": "^24.0.0",
+    "@types/node": "^26.6.11",
     "@types/passport-jwt": "^3.0.9",
     "@types/passport-local": "^1.0.35",
     "@types/supertest": "^6.0.0",
@@ -117,5 +122,14 @@
     ],
     "coverageDirectory": "../coverage",
     "testEnvironment": "node"
+  },
+  "allowScripts": {
+    "bcrypt": true,
+    "prisma@7.10.1": true,
+    "@prisma/engines@7.10.1": true,
+    "@swc/core@1.16.20": true,
+    "unrs-resolver@1.12.2": true,
+    "@scarf/scarf": false,
+    "@parcel/watcher": false
   }
 }

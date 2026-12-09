@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 9 de diciembre de 2026 (tablas: fases 0 a 6 completas; limpieza de planes cerrados, skill de Hermes y CI)
+**Última actualización:** 9 de diciembre de 2026 (Node 26.15.0 y npm 12.2.3; tablas: fases 0 a 6 completas; limpieza de planes cerrados, skill de Hermes y CI)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -12,7 +12,7 @@ Este documento es la referencia operativa vigente del repositorio `sae-web`.
 |---|---|
 | NestJS | 12.3.2 |
 | TypeScript | 6.0.3 |
-| Node.js | 24 LTS |
+| Node.js | 26.15.0, npm 12.2.3 |
 | Prisma | 7.10.1 con MySQL |
 | Express | 5.3.0 |
 | Jest | 30.5.2 |
@@ -28,7 +28,7 @@ Este documento es la referencia operativa vigente del repositorio `sae-web`.
 | Tailwind CSS | 4.x |
 | TanStack Query | 5.x |
 | NextAuth | 4.24 |
-| Node.js | 24 LTS |
+| Node.js | 26.15.0, npm 12.2.3 |
 
 ### Puertos y URLs locales
 
@@ -190,6 +190,37 @@ de desarrollo `3305`.
   - Unicidad de ejes por `(equipmentId, order)` y de posiciones por
     `(axleId, positionKey)`.
   - `tire_events.description/metadata` pasan a `TEXT`.
+- Node 26.15.0 y npm 12.2.3 en todo el repositorio:
+  - `.nvmrc`, `engines` y `packageManager` en las dos apps; `@types/node` 26.
+  - Dockerfiles en `node:26.15.0-alpine`. Esa imagen trae npm 11 y ya no
+    incluye corepack, así que se instala npm 12.2.3 en lugar de
+    `corepack enable`.
+  - El CI fija `NODE_VERSION` y `NPM_VERSION` y actualiza npm en cada job.
+  - npm 12 bloquea los scripts de instalación de las dependencias. Los
+    permitidos quedan en `allowScripts` de cada `package.json`:
+    - Backend: `bcrypt`, `prisma`, `@prisma/engines`, `@swc/core` y
+      `unrs-resolver`. Se niegan `@scarf/scarf` (telemetría) y
+      `@parcel/watcher` (trae binario precompilado).
+    - Frontend: `unrs-resolver`. Se niega `msw`, que no se usa.
+    - Al agregar o actualizar una dependencia con scripts, revisarla con
+      `npm install-scripts ls` y aprobarla con
+      `npm install-scripts approve <paquete>`.
+  - Verificado localmente:
+    - `npm ci` limpio en las dos apps.
+    - Backend: `tsc`, `build` y `lint:check`; `bcrypt` carga y Prisma genera.
+    - Frontend: `typecheck`, `eslint` y `next build`.
+    - Las dos apps funcionan en el navegador contra la base.
+  - Docker Compose probado localmente (`sae-mysql`, `sae-backend`,
+    `sae-frontend`) con una copia de la base de desarrollo:
+    - Las imágenes corren Node 26.15.0 y npm 12.2.3, y `bcrypt` carga.
+    - Los tres contenedores quedan `healthy`.
+    - Funcionan el login, los listados, el stock de neumáticos y Tesorería.
+  - Arreglos encontrados al construir desde Windows:
+    - Se agregó `sae-frontend/.dockerignore`. Sin él, la imagen copiaba los
+      `node_modules` locales y rompía `next build`, y además metía los `.env*`
+      y la carpeta `.next`.
+    - Se agregó un `.gitattributes` que fija `*.sh` en LF. Con CRLF fallaban
+      `entrypoint.sh` y los scripts de inicio de MySQL.
 
 ## Verificaciones realizadas
 
@@ -324,6 +355,12 @@ GitHub: el run 48316660708 (commit `a9c5cbe`) pasó los cuatro jobs.
 1. Rotar secretos de desarrollo que hayan sido compartidos y mantener secretos reales
    fuera de archivos versionados o capturas.
 2. Actualizar el remoto del frontend de `sae-fronted` a `sae-frontend`.
+3. Arreglar la instalación desde cero con Docker.
+   `sae-data/mysql/init/02-sae_web.sql` trae un esquema viejo sin
+   `_prisma_migrations`, así que `prisma migrate deploy` falla con P3005 y el
+   backend se reinicia en loop. No afecta a producción, que ya tiene la base
+   con sus migraciones. Para resolverlo, regenerar el dump desde una base
+   migrada o hacer el baseline después de importarlo.
 
 ### Prioridad media
 

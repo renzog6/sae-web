@@ -23,7 +23,7 @@ We are committed to providing a welcoming and inclusive environment for all cont
 
 ### Prerequisites
 
-- Node.js 24 (see `.nvmrc`)
+- Node.js 26.15.0 (see `.nvmrc`) and npm 12.2.3
 - npm
 - Git
 
