@@ -280,8 +280,8 @@ contract» fallaban en `prisma generate` porque `prisma.config.ts` exige
 `DATABASE_URL` y no estaba definida en ese paso (09/12/2026). Ahora «Backend
 quality» define una URL ficticia (no hay MySQL en ese job) y «API contract»
 escribe el `.env` antes de generar. En local pasan typecheck, lint y build del
-backend, y el contrato regenerado no difiere del versionado. Falta confirmar el
-run en GitHub.
+backend, y el contrato regenerado no difiere del versionado. Confirmado en
+GitHub: el run 48316660708 (commit `a9c5cbe`) pasó los cuatro jobs.
 
 ## Pendientes actuales
 
@@ -289,9 +289,7 @@ run en GitHub.
 
 1. Rotar secretos de desarrollo que hayan sido compartidos y mantener secretos reales
    fuera de archivos versionados o capturas.
-2. Confirmar en GitHub que el CI pasa con la corrección de `DATABASE_URL` del
-   09/12/2026.
-3. Actualizar el remoto del frontend de `sae-fronted` a `sae-frontend`.
+2. Actualizar el remoto del frontend de `sae-fronted` a `sae-frontend`.
 
 ### Prioridad media
 
