@@ -1,100 +1,127 @@
-// filepath: sae-frontend/app/equipments/list/columns.tsx
 "use client";
 
-import type { ColumnDef, Row } from "@tanstack/react-table";
-import type { Equipment } from "@/lib/types/domain/equipment";
-import { Button } from "@/components/ui/button";
+import type { ColumnDef } from "@tanstack/react-table";
 import { Eye } from "lucide-react";
+import type { Equipment } from "@/lib/types/domain/equipment";
+import {
+  getActionsColumn,
+  headerTextFilter,
+  optionsFromLabels,
+  type DataTableOption,
+} from "@/components/data-table";
+import { Badge } from "@/components/ui/badge";
+import { equipmentStatusLabels } from "@/lib/constants/equipment.constants";
+import { formatText } from "@/lib/utils/format";
 
+const STATUS_OPTIONS = optionsFromLabels(equipmentStatusLabels);
+
+/**
+ * Columnas de la lista de equipos (modo `server`). Los `id` coinciden con la
+ * lista blanca de `sortBy` del backend; los filtros se traducen en la página.
+ */
 export function getEquipmentColumns({
   onView,
+  categoryOptions,
 }: {
   onView: (equipment: Equipment) => void;
+  categoryOptions: DataTableOption[];
 }): ColumnDef<Equipment>[] {
   return [
     {
-      accessorKey: "name",
-      header: "Nombre",
-      cell: ({ row }: { row: Row<Equipment> }) => (
-        <span>{row.original.name || "-"}</span>
+      accessorKey: "internalCode",
+      header: "Código",
+      cell: ({ row }) => (
+        <span className="font-medium">{formatText(row.original.internalCode)}</span>
       ),
+      meta: { filter: headerTextFilter() },
     },
     {
-      accessorKey: "type",
+      accessorKey: "name",
+      header: "Nombre",
+      cell: ({ row }) => formatText(row.original.name),
+      meta: { filter: headerTextFilter() },
+    },
+    {
+      id: "type",
       header: "Tipo",
-      cell: ({ row }: { row: Row<Equipment> }) => (
-        <span>{row.original.type?.name || "-"}</span>
-      ),
+      accessorFn: (row) => row.type?.name ?? "",
+      cell: ({ row }) => formatText(row.original.type?.name),
+      meta: { filter: headerTextFilter() },
+    },
+    {
+      id: "category",
+      header: "Categoría",
+      accessorFn: (row) => row.category?.name ?? "",
+      cell: ({ row }) => formatText(row.original.category?.name),
+      meta: {
+        filter: { variant: "select", options: categoryOptions, multiple: false },
+      },
     },
     {
       accessorKey: "year",
       header: "Año",
-      cell: ({ row }: { row: Row<Equipment> }) => (
-        <span>{row.original.year || "-"}</span>
-      ),
+      cell: ({ row }) => formatText(row.original.year),
+      meta: { align: "right" },
     },
     {
-      accessorKey: "model.brand",
+      id: "brand",
       header: "Marca",
-      cell: ({ row }: { row: Row<Equipment> }) => (
-        <span>{row.original.model?.brand?.name || "-"}</span>
-      ),
+      accessorFn: (row) => row.model?.brand?.name ?? "",
+      cell: ({ row }) => formatText(row.original.model?.brand?.name),
+      meta: { filter: headerTextFilter() },
     },
     {
-      accessorKey: "model",
+      id: "model",
       header: "Modelo",
-      cell: ({ row }: { row: Row<Equipment> }) => (
-        <span>{row.original.model?.name || "-"}</span>
-      ),
+      accessorFn: (row) => row.model?.name ?? "",
+      cell: ({ row }) => formatText(row.original.model?.name),
+      meta: { filter: headerTextFilter() },
     },
     {
       accessorKey: "chassis",
       header: "Chasis",
-      cell: ({ row }: { row: Row<Equipment> }) => (
-        <span>{row.original.chassis || "-"}</span>
-      ),
+      cell: ({ row }) => formatText(row.original.chassis),
+      meta: { filter: headerTextFilter() },
     },
     {
       accessorKey: "engine",
       header: "Motor",
-      cell: ({ row }: { row: Row<Equipment> }) => (
-        <span>{row.original.engine || "-"}</span>
-      ),
+      cell: ({ row }) => formatText(row.original.engine),
+      meta: { filter: headerTextFilter() },
     },
     {
       accessorKey: "licensePlate",
       header: "Patente",
-      cell: ({ row }: { row: Row<Equipment> }) => (
-        <span>{row.original.licensePlate || "-"}</span>
+      cell: ({ row }) => formatText(row.original.licensePlate),
+      meta: { filter: headerTextFilter() },
+    },
+    {
+      accessorKey: "status",
+      header: "Estado",
+      cell: ({ row }) => (
+        <Badge variant={row.original.status === "ACTIVE" ? "default" : "secondary"}>
+          {equipmentStatusLabels[row.original.status] ?? row.original.status}
+        </Badge>
       ),
+      meta: {
+        filter: { variant: "select", options: STATUS_OPTIONS, multiple: false },
+      },
     },
     {
       accessorKey: "description",
       header: "Descripción",
-      cell: ({ row }: { row: Row<Equipment> }) => (
-        <span>{row.original.description || "-"}</span>
-      ),
+      enableSorting: false,
+      cell: ({ row }) => formatText(row.original.description),
     },
     {
       accessorKey: "observation",
       header: "Observación",
-      cell: ({ row }: { row: Row<Equipment> }) => (
-        <span>{row.original.observation || "-"}</span>
-      ),
+      enableSorting: false,
+      cell: ({ row }) => formatText(row.original.observation),
     },
-    {
-      id: "actions",
-      header: () => <div className="text-right">Acciones</div>,
-      cell: ({ row }: { row: Row<Equipment> }) => {
-        const item = row.original;
-        return (
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={() => onView(item)}>
-              <Eye className="w-4 h-4" />
-            </Button>
-          </div>
-        );
-      },
-    },
+    getActionsColumn<Equipment>(
+      (item) => [{ label: "Ver detalle", icon: Eye, onSelect: () => onView(item) }],
+      (item) => item.name || item.internalCode || `equipo ${item.id}`,
+    ),
   ];
 }

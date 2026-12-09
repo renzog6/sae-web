@@ -41,7 +41,12 @@ export function DataTableToolbar<TData>({
 
   const filterColumns = table
     .getAllLeafColumns()
-    .filter((column) => column.columnDef.meta?.filter && column.getCanFilter());
+    .filter((column) => {
+      const filter = column.columnDef.meta?.filter;
+      if (!filter || !column.getCanFilter()) return false;
+      // Los filtros de texto en el encabezado los dibuja DataTable.
+      return !(filter.variant === "text" && filter.placement === "header");
+    });
 
   return (
     <div
@@ -81,6 +86,7 @@ export function DataTableToolbar<TData>({
                 column={column}
                 title={title}
                 options={filter.options}
+                multiple={filter.multiple}
               />
             );
           }

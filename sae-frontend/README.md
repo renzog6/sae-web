@@ -433,8 +433,45 @@ const { table } = useDataTable({
 />;
 ```
 
-For server mode, create the state first, query with `state.serverParams` and
-pass `mode: "server"`, `rowCount` and the same `state` to `useDataTable`.
+For server mode (equipment, employees, vacations, companies, tires and
+equipment transactions), create the state first, turn `state.serverParams` into
+API params with `toServerQuery` and pass `mode: "server"`, `rowCount` and the
+same `state` to `useDataTable`:
+
+```tsx
+// Column id → backend param. Column ids that are sortable must be in the
+// service whitelist (`getSortableFields`); disable sorting on the rest.
+const QUERY_MAPPING = {
+  filters: { brand: "brandName", category: "categoryId" },
+  sort: { fullName: "lastName" },
+};
+
+const state = useUrlTableState({
+  initialSorting: [{ id: "internalCode", desc: false }],
+  initialColumnFilters: [{ id: "status", value: ["ACTIVE"] }],
+});
+const query = toServerQuery(state.serverParams, QUERY_MAPPING);
+const { data, isPending, isFetching, error, refetch } = useQuery({
+  queryKey: ["equipments", "list", query],
+  queryFn: () => EquipmentsService.getAll(query),
+  placeholderData: keepPreviousData, // keeps the previous page while loading
+});
+const { table } = useDataTable({
+  mode: "server",
+  data: data?.data ?? [],
+  rowCount: data?.meta?.total ?? 0,
+  columns,
+  state,
+});
+```
+
+- `meta.filter: headerTextFilter()` draws a text filter under the column
+  header (lists with many text filters); the toolbar keeps search and selects.
+- `meta.filter: { variant: "select", options, multiple: false }` for backend
+  params that take a single value (status, category).
+- Removing a default filter writes `f=0` to the URL, so "all statuses"
+  survives a reload.
+
 `useUrlTableState` calls `useSearchParams`, so the component using it must sit
 inside `<Suspense>` or the production build fails.
 

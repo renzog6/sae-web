@@ -1,112 +1,85 @@
-// filepath: sae-frontend/app/equipments/list/page.tsx
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { ChevronDown, Filter, Folder } from "lucide-react";
-import type {
-  Equipment,
-  EquipmentCategory,
-} from "@/lib/types/domain/equipment";
-import { useEquipmentCategories } from "@/lib/hooks/useEquipments";
-import { DataTable } from "@/components/data-table/data-table-v2";
-import { useServerDataTable } from "@/components/hooks/useServerDataTable";
-import { getEquipmentColumns } from "./columns";
-import Link from "next/link";
-import { Plus } from "lucide-react";
-import { EquipmentStatus } from "@/lib/types/shared/enums";
-import { ReportExportMenu } from "@/components/reports/report-export-menu";
-import { ReportType } from "@/lib/types";
+  DataTable,
+  DataTableToolbar,
+  toServerQuery,
+  useDataTable,
+  useUrlTableState,
+} from "@/components/data-table";
 import { EntityListLayout } from "@/components/entities/entity-list-layout";
-import { EntityErrorState } from "@/components/entities/entity-error-state";
-import { EntityLoadingState } from "@/components/entities/entity-loading-state";
-import { equipmentStatusLabels } from "@/lib/constants/equipment.constants";
+import { ReportExportMenu } from "@/components/reports/report-export-menu";
 import { EquipmentsService } from "@/lib/api/equipments";
+import { useEquipmentCategories } from "@/lib/hooks/useEquipments";
+import { ReportType } from "@/lib/types";
+import type { Equipment } from "@/lib/types/domain/equipment";
+import { EquipmentStatus } from "@/lib/types/shared/enums";
+import { getEquipmentColumns } from "./columns";
 
-export default function EquipmentListPage() {
-  const [selectedStatus, setSelectedStatus] = useState<string>(
-    EquipmentStatus.ACTIVE,
-  );
-  const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
+// Columna → parámetro del backend (GET /equipments).
+const QUERY_MAPPING = {
+  filters: {
+    type: "typeName",
+    brand: "brandName",
+    model: "modelName",
+    category: "categoryId",
+  },
+};
+
+function EquipmentList() {
   const router = useRouter();
-
   const { useGetAll: useGetCategories } = useEquipmentCategories();
   const { data: categoriesResponse } = useGetCategories();
 
-  // Query function for server-side data table
-  const queryFn = async (params: {
-    page: number;
-    limit: number;
-    filters?: Record<string, string>;
-  }) => {
-    const queryParams: any = {
-      page: params.page,
-      limit: params.limit,
-    };
+  const categoryOptions = useMemo(
+    () =>
+      (categoriesResponse?.data ?? [])
+        .map((category) => ({ value: String(category.id), label: category.name }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    [categoriesResponse?.data],
+  );
 
-    // Map filters to query params
-    if (params.filters) {
-      if (params.filters.name) queryParams.q = params.filters.name;
-      if (params.filters.internalCode)
-        queryParams.q = params.filters.internalCode;
-      if (params.filters.licensePlate)
-        queryParams.q = params.filters.licensePlate;
-      if (params.filters.status) queryParams.status = params.filters.status;
-      if (params.filters.categoryId)
-        queryParams.categoryId = parseInt(params.filters.categoryId);
-      if (params.filters.typeId)
-        queryParams.typeId = parseInt(params.filters.typeId);
-      if (params.filters.modelId)
-        queryParams.modelId = parseInt(params.filters.modelId);
+  const columns = useMemo(
+    () =>
+      getEquipmentColumns({
+        onView: (item) => router.push(`/equipments/${item.id}`),
+        categoryOptions,
+      }),
+    [router, categoryOptions],
+  );
 
-      // Fix: Filter by Year
-      if (params.filters.year) {
-        queryParams.year = parseInt(params.filters.year);
-      }
+  const state = useUrlTableState({
+    initialSorting: [{ id: "internalCode", desc: false }],
+    initialColumnFilters: [{ id: "status", value: [EquipmentStatus.ACTIVE] }],
+  });
+  const query = toServerQuery(state.serverParams, QUERY_MAPPING);
 
-      if (params.filters.type) queryParams.q = params.filters.type;
-      if (params.filters.model) queryParams.q = params.filters.model;
-    }
-
-    // Apply global filters
-    if (selectedStatus && selectedStatus !== "ALL") {
-      queryParams.status = selectedStatus;
-    }
-    if (selectedCategory) {
-      queryParams.categoryId = selectedCategory;
-    }
-
-    return EquipmentsService.getAll(queryParams);
-  };
-
-  const { table, isLoading, error, totalItems } = useServerDataTable({
-    // Los filtros externos van en la clave: queryFn los lee del cierre.
-    queryKey: ["equipments", selectedStatus, selectedCategory],
-    queryFn,
-    columns: getEquipmentColumns({
-      onView: (item) => {
-        router.push(`/equipments/${item.id}`);
-      },
-    }),
-    defaultPageSize: 10,
+  const { data, isPending, isFetching, error, refetch } = useQuery({
+    queryKey: ["equipments", "list", query],
+    queryFn: () => EquipmentsService.getAll(query),
+    placeholderData: keepPreviousData,
   });
 
-  const categories = useMemo(() => {
-    const response = categoriesResponse as any;
-    const data = Array.isArray(response?.data)
-      ? response.data
-      : response?.data?.data || [];
-    return (data || []).sort((a: EquipmentCategory, b: EquipmentCategory) =>
-      a.name.localeCompare(b.name),
-    );
-  }, [categoriesResponse]);
+  const { table } = useDataTable<Equipment>({
+    mode: "server",
+    data: data?.data ?? [],
+    rowCount: data?.meta?.total ?? 0,
+    columns,
+    state,
+    storageKey: "equipments",
+    getRowId: (row) => String(row.id),
+  });
+
+  const status = typeof query.status === "string" ? query.status : undefined;
+  const categoryName = categoryOptions.find(
+    (option) => option.value === query.categoryId,
+  )?.label;
 
   return (
     <EntityListLayout
@@ -116,104 +89,41 @@ export default function EquipmentListPage() {
         <div className="flex items-center gap-2">
           <ReportExportMenu
             reportType={ReportType.EQUIPMENT_LIST}
-            filter={{
-              status:
-                selectedStatus === "ALL"
-                  ? undefined
-                  : selectedStatus.toLowerCase(),
-              category: selectedCategory
-                ? categories.find((c: EquipmentCategory) => c.id === selectedCategory)?.name
-                : undefined,
-            }}
+            filter={{ status: status?.toLowerCase(), category: categoryName }}
             title="Equipos"
           />
-          <Link href="/equipments/new">
-            <Button>
-              <Plus className="w-4 h-4 mr-2" />
+          <Button asChild>
+            <Link href="/equipments/new">
+              <Plus className="mr-2 h-4 w-4" />
               Nuevo equipo
-            </Button>
-          </Link>
-        </div>
-      }
-      filters={
-        <div className="flex flex-wrap gap-2">
-          {/* Status filter */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                className="min-w-[140px] justify-between border-dashed"
-              >
-                <div className="flex items-center">
-                  <Filter className="mr-2 h-4 w-4" />
-                  {selectedStatus === "ALL"
-                    ? "Todos los estados"
-                    : equipmentStatusLabels[selectedStatus as EquipmentStatus]}
-                </div>
-                <ChevronDown className="ml-2 h-4 w-4 opacity-50" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuItem onClick={() => setSelectedStatus("ALL")}>
-                Todos los estados
-              </DropdownMenuItem>
-              {Object.entries(equipmentStatusLabels).map(([value, label]) => (
-                <DropdownMenuItem
-                  key={value}
-                  onClick={() => setSelectedStatus(value)}
-                >
-                  {label}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          {/* Category filter */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                className="min-w-[140px] justify-between border-dashed"
-              >
-                <div className="flex items-center">
-                  <Folder className="mr-2 h-4 w-4" />
-                  {selectedCategory
-                    ? categories.find((c: EquipmentCategory) => c.id === selectedCategory)?.name ||
-                      "Categoría no encontrada"
-                    : "Todas las categorías"}
-                </div>
-                <ChevronDown className="ml-2 h-4 w-4 opacity-50" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              className="w-48 overflow-y-auto max-h-60"
-            >
-              <DropdownMenuItem onClick={() => setSelectedCategory(null)}>
-                Todas las categorías
-              </DropdownMenuItem>
-              {categories.map((category: EquipmentCategory) => (
-                <DropdownMenuItem
-                  key={category.id}
-                  onClick={() => setSelectedCategory(category.id)}
-                >
-                  {category.name}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+            </Link>
+          </Button>
         </div>
       }
     >
-      <EntityErrorState error={error} />
-
-      {isLoading ? (
-
-        <EntityLoadingState />
-
-      ) : (
-        <DataTable<Equipment> table={table} totalItems={totalItems} />
-      )}
+      <DataTable
+        table={table}
+        isLoading={isPending}
+        isFetching={isFetching}
+        error={error}
+        onRetry={() => refetch()}
+        onRowClick={(item) => router.push(`/equipments/${item.id}`)}
+        emptyMessage="Todavía no hay equipos."
+        toolbar={
+          <DataTableToolbar
+            table={table}
+            searchPlaceholder="Buscar por código, patente, nombre, tipo..."
+          />
+        }
+      />
     </EntityListLayout>
+  );
+}
+
+export default function EquipmentListPage() {
+  return (
+    <Suspense>
+      <EquipmentList />
+    </Suspense>
   );
 }

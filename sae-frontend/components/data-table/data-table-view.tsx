@@ -11,6 +11,7 @@ import {
 } from "@tanstack/react-table";
 import { AlertCircle, SearchX } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -124,6 +125,19 @@ export function DataTable<TData>({
   const hasFooter = table
     .getAllLeafColumns()
     .some((column) => column.columnDef.footer !== undefined);
+  const headerFilterColumns = new Set(
+    table
+      .getVisibleLeafColumns()
+      .filter((column) => {
+        const filter = column.columnDef.meta?.filter;
+        return (
+          filter?.variant === "text" &&
+          filter.placement === "header" &&
+          column.getCanFilter()
+        );
+      })
+      .map((column) => column.id),
+  );
   const skeletonRows = Math.min(table.getState().pagination.pageSize, 10);
 
   const handleRowClick = (event: MouseEvent<HTMLTableRowElement>, row: Row<TData>) => {
@@ -259,6 +273,39 @@ export function DataTable<TData>({
                 })}
               </TableRow>
             ))}
+            {headerFilterColumns.size > 0 && (
+              <TableRow className="hover:bg-transparent">
+                {table.getVisibleLeafColumns().map((column) => {
+                  const filter = column.columnDef.meta?.filter;
+                  const label =
+                    column.columnDef.meta?.label ??
+                    (typeof column.columnDef.header === "string"
+                      ? column.columnDef.header
+                      : column.id);
+                  return (
+                    <TableHead key={column.id} className="h-auto px-2 py-1.5">
+                      {headerFilterColumns.has(column.id) &&
+                        filter?.variant === "text" && (
+                          <Input
+                            value={
+                              (column.getFilterValue() as string | undefined) ??
+                              ""
+                            }
+                            onChange={(event) =>
+                              column.setFilterValue(
+                                event.target.value || undefined,
+                              )
+                            }
+                            placeholder={filter.placeholder ?? "Filtrar..."}
+                            aria-label={`Filtrar por ${label}`}
+                            className="h-7 min-w-24 bg-background text-xs font-normal"
+                          />
+                        )}
+                    </TableHead>
+                  );
+                })}
+              </TableRow>
+            )}
           </TableHeader>
           <TableBody>{body}</TableBody>
           {hasFooter && rows.length > 0 && !error && (

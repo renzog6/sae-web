@@ -1,46 +1,61 @@
-// filepath: sae-frontend/app/employees/vacations/page.tsx
 "use client";
 
-import { useMemo } from "react";
-import type { Employee } from "@/lib/types/domain/employee";
-import { DataTable } from "@/components/data-table/data-table-v2";
-import { useServerDataTable } from "@/components/hooks/useServerDataTable";
-import { EmployeesService } from "@/lib/api/employees/employees.service";
-import { getVacationColumns } from "./columns";
-import { ReportExportMenu } from "@/components/reports/report-export-menu";
-import { ReportType } from "@/lib/types";
+import { Suspense, useMemo } from "react";
+import { useRouter } from "next/navigation";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import {
+  DataTable,
+  DataTableToolbar,
+  toServerQuery,
+  useDataTable,
+  useUrlTableState,
+} from "@/components/data-table";
 import { EntityListLayout } from "@/components/entities/entity-list-layout";
-import { EntityErrorState } from "@/components/entities/entity-error-state";
+import { ReportExportMenu } from "@/components/reports/report-export-menu";
+import { EmployeesService } from "@/lib/api/employees/employees.service";
+import { ReportType } from "@/lib/types";
+import { EmployeeStatus, type Employee } from "@/lib/types/domain/employee";
+import { getVacationColumns } from "./columns";
 
-export default function EmployeeVacationsPage() {
-  const columns = useMemo(() => getVacationColumns(), []);
+// Sólo empleados activos; `fullName` ordena por apellido.
+const QUERY_MAPPING = {
+  sort: { fullName: "lastName" },
+  fixed: { status: EmployeeStatus.ACTIVE },
+};
 
-  // Query function for server-side data table
-  const queryFn = async (params: {
-    page: number;
-    limit: number;
-    filters?: Record<string, string>;
-  }) => {
-    const queryParams: any = {
-      page: params.page,
-      limit: params.limit,
-      status: "ACTIVE",
-    };
+const detailUrl = (employee: Employee) =>
+  `/employees/vacations/detail?id=${employee.id}`;
 
-    // Map column filters to query params
-    if (params.filters) {
-      if (params.filters.employeeCode) queryParams.q = params.filters.employeeCode;
-      if (params.filters.fullName) queryParams.q = params.filters.fullName;
-    }
+function VacationList() {
+  const router = useRouter();
 
-    return EmployeesService.getAll(queryParams);
-  };
+  const columns = useMemo(
+    () =>
+      getVacationColumns({
+        onView: (employee) => router.push(detailUrl(employee)),
+      }),
+    [router],
+  );
 
-  const { table, isLoading, error, totalItems } = useServerDataTable({
-    queryKey: ["employees-vacations"],
-    queryFn,
+  const state = useUrlTableState({
+    initialSorting: [{ id: "fullName", desc: false }],
+  });
+  const query = toServerQuery(state.serverParams, QUERY_MAPPING);
+
+  const { data, isPending, isFetching, error, refetch } = useQuery({
+    queryKey: ["employees", "vacations", query],
+    queryFn: () => EmployeesService.getAll(query),
+    placeholderData: keepPreviousData,
+  });
+
+  const { table } = useDataTable<Employee>({
+    mode: "server",
+    data: data?.data ?? [],
+    rowCount: data?.meta?.total ?? 0,
     columns,
-    defaultPageSize: 10,
+    state,
+    storageKey: "employee-vacations",
+    getRowId: (row) => String(row.id),
   });
 
   return (
@@ -55,15 +70,29 @@ export default function EmployeeVacationsPage() {
         />
       }
     >
-      <EntityErrorState error={error} />
-
-      {isLoading ? (
-        <div className="flex items-center justify-center py-8">
-          <p className="text-muted-foreground">Cargando empleados...</p>
-        </div>
-      ) : (
-        <DataTable<Employee> table={table} totalItems={totalItems} />
-      )}
+      <DataTable
+        table={table}
+        isLoading={isPending}
+        isFetching={isFetching}
+        error={error}
+        onRetry={() => refetch()}
+        onRowClick={(employee) => router.push(detailUrl(employee))}
+        emptyMessage="No hay empleados activos."
+        toolbar={
+          <DataTableToolbar
+            table={table}
+            searchPlaceholder="Buscar por nombre, legajo, CUIL..."
+          />
+        }
+      />
     </EntityListLayout>
+  );
+}
+
+export default function EmployeeVacationsPage() {
+  return (
+    <Suspense>
+      <VacationList />
+    </Suspense>
   );
 }

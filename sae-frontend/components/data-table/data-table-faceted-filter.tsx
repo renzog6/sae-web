@@ -26,6 +26,8 @@ interface DataTableFacetedFilterProps<TData, TValue> {
   column: Column<TData, TValue>;
   title: string;
   options: DataTableOption[];
+  /** `false`: elegir una opción reemplaza la anterior. */
+  multiple?: boolean;
 }
 
 /**
@@ -36,6 +38,7 @@ export function DataTableFacetedFilter<TData, TValue>({
   column,
   title,
   options,
+  multiple = true,
 }: DataTableFacetedFilterProps<TData, TValue>) {
   const facets = column.getFacetedUniqueValues?.();
   const selected = new Set(
@@ -43,6 +46,10 @@ export function DataTableFacetedFilter<TData, TValue>({
   );
 
   const toggle = (value: string) => {
+    if (!multiple) {
+      column.setFilterValue(selected.has(value) ? undefined : [value]);
+      return;
+    }
     const next = new Set(selected);
     if (next.has(value)) next.delete(value);
     else next.add(value);

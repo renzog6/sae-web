@@ -1,74 +1,78 @@
-// filepath: sae-frontend/app/equipments/transactions/columns.tsx
 "use client";
 
-import type { ColumnDef, Row } from "@tanstack/react-table";
-import type { EquipmentTransaction } from "@/lib/types/domain/equipment-transaction";
+import type { ColumnDef } from "@tanstack/react-table";
+import type { DataTableOption } from "@/components/data-table";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import {
+  EquipmentTransactionType,
+  type EquipmentTransaction,
+} from "@/lib/types/domain/equipment-transaction";
 import { equipmentTransactionUtils } from "@/lib/utils/equipment-transaction";
-import { Edit, Trash2 } from "lucide-react";
+import { formatText } from "@/lib/utils/format";
 
-export function getEquipmentTransactionColumns({
-  onEdit,
-  onDelete,
-}: {
-  onEdit?: (transaction: EquipmentTransaction) => void;
-  onDelete?: (transaction: EquipmentTransaction) => void;
-}): ColumnDef<EquipmentTransaction>[] {
+const TYPE_OPTIONS: DataTableOption[] = Object.values(
+  EquipmentTransactionType,
+).map((type) => ({
+  value: type,
+  label: equipmentTransactionUtils.formatType(type),
+}));
+
+/** Columnas de transacciones de equipos (modo `server`). */
+export function getEquipmentTransactionColumns(): ColumnDef<EquipmentTransaction>[] {
   return [
     {
       accessorKey: "type",
       header: "Tipo",
-      cell: ({ row }: { row: Row<EquipmentTransaction> }) => {
+      cell: ({ row }) => {
         const type = row.original.type;
-        const icon = equipmentTransactionUtils.getTransactionIcon(type);
-        const label = equipmentTransactionUtils.formatType(type);
-
         return (
           <div className="flex items-center gap-2">
-            <span className="text-lg">{icon}</span>
+            <span aria-hidden className="text-lg">
+              {equipmentTransactionUtils.getTransactionIcon(type)}
+            </span>
             <Badge variant={type === "PURCHASE" ? "default" : "secondary"}>
-              {label}
+              {equipmentTransactionUtils.formatType(type)}
             </Badge>
           </div>
         );
+      },
+      meta: {
+        filter: { variant: "select", options: TYPE_OPTIONS, multiple: false },
       },
     },
     {
       accessorKey: "transactionDate",
       header: "Fecha",
-      cell: ({ row }: { row: Row<EquipmentTransaction> }) => (
+      cell: ({ row }) => (
         <span className="font-medium">
           {equipmentTransactionUtils.formatTransactionDate(
-            row.original.transactionDate
+            row.original.transactionDate,
           )}
         </span>
       ),
     },
     {
-      accessorKey: "equipment",
+      id: "equipment",
       header: "Equipo",
-      cell: ({ row }: { row: Row<EquipmentTransaction> }) => (
+      accessorFn: (row) => row.equipment?.name ?? "",
+      cell: ({ row }) => (
         <div className="flex flex-col">
-          <span className="font-medium">
-            {row.original.equipment?.name || "-"}
-          </span>
+          <span className="font-medium">{formatText(row.original.equipment?.name)}</span>
           <span className="text-sm text-muted-foreground">
-            {row.original.equipment?.internalCode || "-"}
+            {formatText(row.original.equipment?.internalCode)}
           </span>
         </div>
       ),
     },
     {
-      accessorKey: "company",
+      id: "company",
       header: "Empresa",
-      cell: ({ row }: { row: Row<EquipmentTransaction> }) => (
+      accessorFn: (row) => row.company?.name ?? "",
+      cell: ({ row }) => (
         <div className="flex flex-col">
-          <span className="font-medium">
-            {row.original.company?.name || "-"}
-          </span>
+          <span className="font-medium">{formatText(row.original.company?.name)}</span>
           <span className="text-sm text-muted-foreground">
-            {row.original.company?.businessName || "-"}
+            {formatText(row.original.company?.businessName)}
           </span>
         </div>
       ),
@@ -76,19 +80,18 @@ export function getEquipmentTransactionColumns({
     {
       accessorKey: "amount",
       header: "Monto",
-      cell: ({ row }: { row: Row<EquipmentTransaction> }) => (
-        <span className="font-medium">
-          {equipmentTransactionUtils.formatAmount(
-            row.original.amount,
-            row.original.currency
-          )}
-        </span>
-      ),
+      cell: ({ row }) =>
+        equipmentTransactionUtils.formatAmount(
+          row.original.amount,
+          row.original.currency,
+        ),
+      meta: { align: "right" },
     },
     {
       accessorKey: "currency",
       header: "Moneda",
-      cell: ({ row }: { row: Row<EquipmentTransaction> }) => (
+      enableSorting: false,
+      cell: ({ row }) => (
         <Badge variant="outline">
           {equipmentTransactionUtils.formatCurrency(row.original.currency)}
         </Badge>
@@ -97,40 +100,12 @@ export function getEquipmentTransactionColumns({
     {
       accessorKey: "observation",
       header: "Observación",
-      cell: ({ row }: { row: Row<EquipmentTransaction> }) => (
+      enableSorting: false,
+      cell: ({ row }) => (
         <span className="text-sm text-muted-foreground">
-          {row.original.observation || "-"}
+          {formatText(row.original.observation)}
         </span>
       ),
-    },
-    {
-      id: "actions",
-      header: () => <div className="text-right">Acciones</div>,
-      cell: ({ row }: { row: Row<EquipmentTransaction> }) => {
-        const transaction = row.original;
-        return (
-          <div className="flex justify-end gap-2">
-            {onEdit && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onEdit(transaction)}
-              >
-                <Edit className="w-4 h-4" />
-              </Button>
-            )}
-            {onDelete && (
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={() => onDelete(transaction)}
-              >
-                <Trash2 className="w-4 h-4" />
-              </Button>
-            )}
-          </div>
-        );
-      },
     },
   ];
 }

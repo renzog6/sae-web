@@ -1,185 +1,85 @@
-// filepath: sae-frontend/app/equipments/transactions/page.tsx
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo } from "react";
+import Link from "next/link";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { ChevronDown } from "lucide-react";
+  DataTable,
+  DataTableToolbar,
+  toServerQuery,
+  useDataTable,
+  useUrlTableState,
+} from "@/components/data-table";
+import { EntityListLayout } from "@/components/entities/entity-list-layout";
+import { EquipmentTransactionsService } from "@/lib/api/equipments/equipment-transactions.service";
 import { routes } from "@/lib/routes";
-import { useRouter } from "next/navigation";
-import { useEquipmentTransactions } from "@/lib/hooks/useEquipmentTransactions";
+import type {
+  EquipmentTransaction,
+  EquipmentTransactionQueryDto,
+} from "@/lib/types/domain/equipment-transaction";
 import { getEquipmentTransactionColumns } from "./columns";
 
-import { PaginationBar } from "@/components/data-table/pagination-bar";
-import { DataTable } from "@/components/data-table/data-table";
-import { useDataTable } from "@/components/hooks/useDataTable";
-import {
-  EquipmentTransactionType,
-  EquipmentTransaction,
-} from "@/lib/types/domain/equipment-transaction";
-import { EntityErrorState } from "@/components/entities/entity-error-state";
-import { EntityLoadingState } from "@/components/entities/entity-loading-state";
+const service = new EquipmentTransactionsService();
 
-export default function EquipmentTransactionsPage() {
-  const router = useRouter();
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
-  const [selectedType, setSelectedType] = useState<
-    EquipmentTransactionType | ""
-  >("");
-  const [selectedTransaction, setSelectedTransaction] =
-    useState<EquipmentTransaction | null>(null);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [dialogMode, setDialogMode] = useState<"create" | "edit">("create");
+function TransactionList() {
+  const columns = useMemo(() => getEquipmentTransactionColumns(), []);
 
-  const {
-    data: transactionsResponse,
-    isLoading,
-    error,
-  } = useEquipmentTransactions({
-    page,
-    limit,
-    ...(selectedType ? { type: selectedType } : {}),
+  const state = useUrlTableState({
+    initialSorting: [{ id: "transactionDate", desc: true }],
+  });
+  const query = toServerQuery(state.serverParams);
+
+  const { data, isPending, isFetching, error, refetch } = useQuery({
+    // Mismo prefijo que useEquipmentTransactions: crear o borrar invalida la lista.
+    queryKey: ["equipment-transactions", "list", query],
+    queryFn: () => service.findAll(query as EquipmentTransactionQueryDto),
+    placeholderData: keepPreviousData,
   });
 
-  const transactions = transactionsResponse?.data ?? [];
-
-  const columns = useMemo(
-    () =>
-      getEquipmentTransactionColumns({
-        onEdit: (transaction) => {
-          setSelectedTransaction(transaction);
-          setDialogMode("edit");
-          setDialogOpen(true);
-        },
-      }),
-    []
-  );
-
-  const meta = {
-    total: transactionsResponse?.meta?.total ?? 0,
-    page: transactionsResponse?.meta?.page ?? 1,
-    limit: transactionsResponse?.meta?.limit ?? 10,
-    totalPages: transactionsResponse?.meta?.totalPages ?? 1,
-  };
-
-  // TanStack Table
-  const { table, globalFilter, setGlobalFilter } = useDataTable({
-    data: transactions,
+  const { table } = useDataTable<EquipmentTransaction>({
+    mode: "server",
+    data: data?.data ?? [],
+    rowCount: data?.meta?.total ?? 0,
     columns,
-    pageCount: meta.totalPages,
-    rowCount: meta.total,
-    manualPagination: true,
-    manualFiltering: true,
+    state,
+    storageKey: "equipment-transactions",
+    getRowId: (row) => String(row.id),
   });
-
-  const filteredCount = table.getFilteredRowModel().rows.length;
 
   return (
-    <div className="p-0 space-y-0 sm:space-y-2 md:space-y-4">
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between gap-2">
-            <CardTitle className="text-2xl">Transacciones de equipos</CardTitle>
+    <EntityListLayout
+      title="Transacciones de equipos"
+      description="Gestión de compras y ventas de equipos"
+      actions={
+        <Button asChild>
+          <Link href={routes.equipments.transactions.new}>
+            <Plus className="mr-2 h-4 w-4" />
+            Nueva transacción
+          </Link>
+        </Button>
+      }
+    >
+      <DataTable
+        table={table}
+        isLoading={isPending}
+        isFetching={isFetching}
+        error={error}
+        onRetry={() => refetch()}
+        emptyMessage="Todavía no hay transacciones."
+        toolbar={
+          <DataTableToolbar table={table} searchPlaceholder="Buscar por observación..." />
+        }
+      />
+    </EntityListLayout>
+  );
+}
 
-            {/* Create transaction button */}
-            <Button
-              onClick={() => router.push(routes.equipments.transactions.new)}
-            >
-              <span className="mr-2">➕</span>
-              Nueva transacción
-            </Button>
-          </div>
-
-          <CardDescription>
-            Gestión de compras y ventas de equipos
-          </CardDescription>
-
-          {/* Filtros */}
-          <div className="flex flex-col gap-4 mt-4 sm:flex-row">
-            <div className="flex gap-2">
-              {/* Type filter */}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className="min-w-[140px] justify-between"
-                  >
-                    <span className="mr-2">🔄</span>
-                    {selectedType || "Tipo"}
-                    <ChevronDown className="w-4 h-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-
-                <DropdownMenuContent
-                  align="end"
-                  className="w-48 overflow-y-auto max-h-60"
-                >
-                  <DropdownMenuItem onClick={() => setSelectedType("")}>
-                    Todos los tipos
-                  </DropdownMenuItem>
-
-                  <DropdownMenuItem
-                    onClick={() =>
-                      setSelectedType(EquipmentTransactionType.PURCHASE)
-                    }
-                  >
-                    📥 Compras
-                  </DropdownMenuItem>
-
-                  <DropdownMenuItem
-                    onClick={() =>
-                      setSelectedType(EquipmentTransactionType.SALE)
-                    }
-                  >
-                    📤 Ventas
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
-        </CardHeader>
-
-        <CardContent>
-          <EntityErrorState error={error} />
-
-          {isLoading ? (
-            <EntityLoadingState />
-          ) : (
-            <DataTable
-              table={table}
-              globalFilter={globalFilter}
-              setGlobalFilter={setGlobalFilter}
-              searchPlaceholder="Buscar por observación…"
-            />
-          )}
-
-          <PaginationBar
-            page={meta.page}
-            totalPages={meta.totalPages}
-            totalItems={meta.total}
-            limit={meta.limit}
-            onPageChange={setPage}
-            onLimitChange={(newLimit) => {
-              setLimit(newLimit);
-              setPage(1);
-            }}
-          />
-        </CardContent>
-      </Card>
-
-    </div>
+export default function EquipmentTransactionsPage() {
+  return (
+    <Suspense>
+      <TransactionList />
+    </Suspense>
   );
 }

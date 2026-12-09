@@ -1,103 +1,92 @@
-// filepath: sae-frontend/app/tires/list/columns.tsx
 "use client";
 
-import type { ColumnDef, Row } from "@tanstack/react-table";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import type { ColumnDef } from "@tanstack/react-table";
 import { Eye } from "lucide-react";
 import type { Tire } from "@/lib/types/domain/tire";
+import {
+  getActionsColumn,
+  headerTextFilter,
+  optionsFromLabels,
+  type DataTableOption,
+} from "@/components/data-table";
+import { Badge } from "@/components/ui/badge";
+import { tireStatusLabels } from "@/lib/constants/tire.constants";
+import { formatDate, formatKm, formatText } from "@/lib/utils/format";
 
-export function getTireColumns(): ColumnDef<Tire>[] {
+const STATUS_OPTIONS = optionsFromLabels(tireStatusLabels);
+
+/** Columnas de la lista de neumáticos (modo `server`). */
+export function getTireColumns({
+  onView,
+  sizeOptions,
+}: {
+  onView: (tire: Tire) => void;
+  sizeOptions: DataTableOption[];
+}): ColumnDef<Tire>[] {
   return [
     {
       accessorKey: "serialNumber",
-      header: "N° Serie",
-      enableColumnFilter: true, // Enable filter
-      cell: ({ row }: { row: Row<Tire> }) => (
-        <span className="font-medium">{row.original.serialNumber}</span>
+      header: "N° de serie",
+      cell: ({ row }) => (
+        <span className="font-medium">{formatText(row.original.serialNumber)}</span>
       ),
+      meta: { filter: headerTextFilter() },
     },
     {
       id: "brand",
       header: "Marca",
-      accessorFn: (row) => row.model?.brand?.name, // Needed for filtering
-      enableColumnFilter: true, // Enable filter
-      cell: ({ row }: { row: Row<Tire> }) => (
-        <span>{row.original.model?.brand?.name || "-"}</span>
-      ),
+      accessorFn: (row) => row.model?.brand?.name ?? "",
+      cell: ({ row }) => formatText(row.original.model?.brand?.name),
+      meta: { filter: headerTextFilter() },
     },
     {
       id: "model",
       header: "Modelo",
-      accessorFn: (row) => row.model?.name, // Needed for filtering
-      enableColumnFilter: true, // Enable filter
-      cell: ({ row }: { row: Row<Tire> }) => (
-        <span>{row.original.model?.name || "-"}</span>
-      ),
+      accessorFn: (row) => row.model?.name ?? "",
+      cell: ({ row }) => formatText(row.original.model?.name),
+      meta: { filter: headerTextFilter() },
     },
     {
       id: "size",
       header: "Medida",
-      accessorFn: (row) => row.model?.size?.mainCode, // Needed for filtering
-      enableColumnFilter: true, // Enable filter
-      cell: ({ row }: { row: Row<Tire> }) => (
-        <span>{row.original.model?.size?.mainCode || "-"}</span>
-      ),
+      accessorFn: (row) => row.model?.size?.mainCode ?? "",
+      cell: ({ row }) => formatText(row.original.model?.size?.mainCode),
+      meta: {
+        filter: { variant: "select", options: sizeOptions, multiple: false },
+      },
     },
     {
       accessorKey: "position",
       header: "Posición",
-      cell: ({ row }: { row: Row<Tire> }) => (
-        <span>{row.original.position || "-"}</span>
-      ),
+      enableSorting: false,
+      cell: ({ row }) => formatText(row.original.position),
     },
     {
       accessorKey: "status",
       header: "Estado",
-      cell: ({ row }: { row: Row<Tire> }) => {
-        const status = row.original.status;
-        const statusLabels: Record<string, string> = {
-          IN_STOCK: "En Stock",
-          IN_USE: "En Uso",
-          UNDER_REPAIR: "En Reparación",
-          RECAP: "Recapado",
-          DISCARDED: "Descartado",
-        };
-        return <span>{statusLabels[status] || status}</span>;
+      cell: ({ row }) => (
+        <Badge variant={row.original.status === "IN_USE" ? "default" : "secondary"}>
+          {tireStatusLabels[row.original.status] ?? row.original.status}
+        </Badge>
+      ),
+      meta: {
+        filter: { variant: "select", options: STATUS_OPTIONS, multiple: false },
       },
     },
     {
       accessorKey: "totalKm",
-      header: "Km Totales",
-      cell: ({ row }: { row: Row<Tire> }) => (
-        <span>{row.original.totalKm || "-"}</span>
-      ),
+      header: "Km totales",
+      cell: ({ row }) => formatKm(row.original.totalKm),
+      meta: { align: "right" },
     },
     {
       accessorKey: "createdAt",
-      header: "Creado",
-      cell: ({ row }: { row: Row<Tire> }) => {
-        const d = row.original.createdAt
-          ? new Date(row.original.createdAt)
-          : null;
-        return <span>{d ? d.toLocaleDateString() : "-"}</span>;
-      },
+      header: "Alta",
+      cell: ({ row }) => formatDate(row.original.createdAt),
     },
-    {
-      id: "actions",
-      header: () => <div className="text-right">Acciones</div>,
-      cell: ({ row }: { row: Row<Tire> }) => {
-        const tire = row.original;
-        return (
-          <div className="flex justify-end gap-2">
-            <Link href={`/tires/${tire.id}`}>
-              <Button variant="outline" size="sm" title="Ver / Editar">
-                <Eye className="w-4 h-4" />
-              </Button>
-            </Link>
-          </div>
-        );
-      },
-    },
+    getActionsColumn<Tire>(
+      (tire) => [{ label: "Ver / editar", icon: Eye, onSelect: () => onView(tire) }],
+      (tire) => `neumático ${tire.serialNumber}`,
+    ),
   ];
 }

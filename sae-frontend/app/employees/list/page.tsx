@@ -1,83 +1,87 @@
-// filepath: sae-frontend/app/employees/list/page.tsx
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { ChevronDown, Plus, Filter, Folder } from "lucide-react";
-import type { Employee, EmployeeCategory } from "@/lib/types/domain/employee";
-import { EmployeeStatus } from "@/lib/types/domain/employee";
-import { useEmployeeCategories } from "@/lib/hooks/useEmployees";
-import { employeeStatusLabels } from "@/lib/constants";
-import { DataTable } from "@/components/data-table/data-table-v2";
-import { useServerDataTable } from "@/components/hooks/useServerDataTable";
-import { EmployeesService } from "@/lib/api/employees/employees.service";
-import { getEmployeeColumns } from "./columns";
-import { ReportExportMenu } from "@/components/reports/report-export-menu";
-import { ReportType } from "@/lib/types/domain/report";
-import Link from "next/link";
+  DataTable,
+  DataTableToolbar,
+  toServerQuery,
+  useDataTable,
+  useUrlTableState,
+} from "@/components/data-table";
 import { EntityListLayout } from "@/components/entities/entity-list-layout";
-import { EntityErrorState } from "@/components/entities/entity-error-state";
-import { EntityLoadingState } from "@/components/entities/entity-loading-state";
+import { ReportExportMenu } from "@/components/reports/report-export-menu";
+import { EmployeesService } from "@/lib/api/employees/employees.service";
+import {
+  useEmployeeCategories,
+  useEmployeePositions,
+} from "@/lib/hooks/useEmployees";
+import { ReportType } from "@/lib/types/domain/report";
+import { EmployeeStatus, type Employee } from "@/lib/types/domain/employee";
+import { getEmployeeColumns } from "./columns";
 
+// Columna → parámetro del backend (GET /employees).
+const QUERY_MAPPING = {
+  filters: { category: "categoryId", position: "positionId" },
+  sort: { fullName: "lastName" },
+};
 
-export default function EmployeesPage() {
-  const [selectedStatus, setSelectedStatus] = useState<string>(
-    EmployeeStatus.ACTIVE
+const toOptions = (items: { id: number; name: string }[] = []) =>
+  items
+    .map((item) => ({ value: String(item.id), label: item.name }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+
+function EmployeeList() {
+  const router = useRouter();
+  const { data: categoriesResponse } = useEmployeeCategories().useGetAllNoLimit();
+  const { data: positionsResponse } = useEmployeePositions().useGetAllNoLimit();
+
+  const categoryOptions = useMemo(
+    () => toOptions(categoriesResponse?.data),
+    [categoriesResponse?.data],
   );
-  const [selectedCategory, setSelectedCategory] = useState<string>("");
-  const { useGetAllNoLimit: useGetCategories } = useEmployeeCategories();
-  const { data: categoriesResponse } = useGetCategories();
+  const positionOptions = useMemo(
+    () => toOptions(positionsResponse?.data),
+    [positionsResponse?.data],
+  );
 
-  const categories = useMemo(() => {
-    return (categoriesResponse?.data || []).sort(
-      (a: EmployeeCategory, b: EmployeeCategory) =>
-        a.name.localeCompare(b.name)
-    );
-  }, [categoriesResponse?.data]);
+  const columns = useMemo(
+    () =>
+      getEmployeeColumns({
+        onView: (employee) => router.push(`/employees/${employee.id}`),
+        categoryOptions,
+        positionOptions,
+      }),
+    [router, categoryOptions, positionOptions],
+  );
 
-  // Query function for server-side data table
-  const queryFn = async (params: {
-    page: number;
-    limit: number;
-    filters?: Record<string, string>;
-  }) => {
-    const queryParams: any = {
-      page: params.page,
-      limit: params.limit,
-    };
-
-    if (params.filters) {
-      if (params.filters.employeeCode) queryParams.q = params.filters.employeeCode;
-      if (params.filters.fullName) queryParams.q = params.filters.fullName;
-      if (params.filters.cuil) queryParams.q = params.filters.cuil;
-    }
-
-    if (selectedStatus && selectedStatus !== "ALL") {
-      queryParams.status = selectedStatus;
-    }
-
-    if (selectedCategory) {
-      const category = categories.find(c => c.name === selectedCategory);
-      if (category) {
-        queryParams.categoryId = category.id;
-      }
-    }
-
-    return EmployeesService.getAll(queryParams);
-  };
-
-  const { table, isLoading, error, totalItems } = useServerDataTable({
-    queryKey: ["employees", selectedStatus, selectedCategory],
-    queryFn,
-    columns: useMemo(() => getEmployeeColumns(), []),
-    defaultPageSize: 10,
+  const state = useUrlTableState({
+    initialSorting: [{ id: "fullName", desc: false }],
+    initialColumnFilters: [{ id: "status", value: [EmployeeStatus.ACTIVE] }],
   });
+  const query = toServerQuery(state.serverParams, QUERY_MAPPING);
+
+  const { data, isPending, isFetching, error, refetch } = useQuery({
+    queryKey: ["employees", "list", query],
+    queryFn: () => EmployeesService.getAll(query),
+    placeholderData: keepPreviousData,
+  });
+
+  const { table } = useDataTable<Employee>({
+    mode: "server",
+    data: data?.data ?? [],
+    rowCount: data?.meta?.total ?? 0,
+    columns,
+    state,
+    storageKey: "employees",
+    getRowId: (row) => String(row.id),
+  });
+
+  const status = typeof query.status === "string" ? query.status : undefined;
 
   return (
     <EntityListLayout
@@ -87,96 +91,41 @@ export default function EmployeesPage() {
         <div className="flex items-center gap-2">
           <ReportExportMenu
             reportType={ReportType.EMPLOYEE_LIST}
-            filter={{
-              status: selectedStatus === "ALL" ? undefined : selectedStatus.toLowerCase()
-            }}
+            filter={{ status: status?.toLowerCase() }}
             title="Empleados"
           />
-          <Link href="/employees/new">
-            <Button>
-              <Plus className="w-4 h-4 mr-2" />
+          <Button asChild>
+            <Link href="/employees/new">
+              <Plus className="mr-2 h-4 w-4" />
               Nuevo empleado
-            </Button>
-          </Link>
-        </div>
-      }
-      filters={
-        <div className="flex flex-wrap gap-2">
-          {/* Status filter */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                className="min-w-[140px] justify-between border-dashed"
-              >
-                <div className="flex items-center">
-                  <Filter className="mr-2 h-4 w-4" />
-                  {selectedStatus === "ALL"
-                    ? "Todos"
-                    : employeeStatusLabels[selectedStatus as EmployeeStatus]}
-                </div>
-                <ChevronDown className="ml-2 h-4 w-4 opacity-50" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuItem onClick={() => setSelectedStatus("ALL")}>
-                Todos
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setSelectedStatus(EmployeeStatus.ACTIVE)}>
-                {employeeStatusLabels[EmployeeStatus.ACTIVE]}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setSelectedStatus(EmployeeStatus.SUSPENDED)}>
-                {employeeStatusLabels[EmployeeStatus.SUSPENDED]}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setSelectedStatus(EmployeeStatus.TERMINATED)}>
-                {employeeStatusLabels[EmployeeStatus.TERMINATED]}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          {/* Category filter - New Feature mimicking Equipments */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                className="min-w-[140px] justify-between border-dashed"
-              >
-                <div className="flex items-center">
-                  <Folder className="mr-2 h-4 w-4" />
-                  {selectedCategory || "Todas las categorías"}
-                </div>
-                <ChevronDown className="ml-2 h-4 w-4 opacity-50" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              className="w-48 overflow-y-auto max-h-60"
-            >
-              <DropdownMenuItem onClick={() => setSelectedCategory("")}>
-                Todas las categorías
-              </DropdownMenuItem>
-              {categories.map((category: EmployeeCategory) => (
-                <DropdownMenuItem
-                  key={category.id}
-                  onClick={() => setSelectedCategory(category.name)}
-                >
-                  {category.name}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+            </Link>
+          </Button>
         </div>
       }
     >
-      <EntityErrorState error={error} />
-
-      {isLoading ? (
-        <div className="flex items-center justify-center py-8">
-          <p className="text-muted-foreground">Cargando empleados...</p>
-        </div>
-      ) : (
-        <DataTable<Employee> table={table} totalItems={totalItems} />
-      )}
+      <DataTable
+        table={table}
+        isLoading={isPending}
+        isFetching={isFetching}
+        error={error}
+        onRetry={() => refetch()}
+        onRowClick={(employee) => router.push(`/employees/${employee.id}`)}
+        emptyMessage="Todavía no hay empleados."
+        toolbar={
+          <DataTableToolbar
+            table={table}
+            searchPlaceholder="Buscar por nombre, legajo, CUIL..."
+          />
+        }
+      />
     </EntityListLayout>
+  );
+}
+
+export default function EmployeesPage() {
+  return (
+    <Suspense>
+      <EmployeeList />
+    </Suspense>
   );
 }

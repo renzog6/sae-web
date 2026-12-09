@@ -1,6 +1,6 @@
 # Plan de implementación: estandarización de tablas del frontend
 
-**Estado:** en progreso (fases 0 y 1 hechas)
+**Estado:** en progreso (fases 0 a 4 hechas)
 **Última actualización:** 9 de diciembre de 2026
 
 Este plan se actualizará conforme avance la implementación. Se marcarán con `[x]`
@@ -204,9 +204,40 @@ Hoy conviven cuatro formas de armar una tabla:
 
 ### Fase 4: migrar listas grandes (modo `server`)
 
-- [ ] Equipos, empleados, empresas, neumáticos, vacaciones.
-- [ ] Transacciones de equipos.
-- [ ] Mantener `ReportExportMenu` con los filtros activos.
+- [x] Equipos, empleados, empresas, neumáticos, vacaciones.
+- [x] Transacciones de equipos.
+- [x] Mantener `ReportExportMenu` con los filtros activos.
+
+**Notas de implementación (fase 4)**
+
+- Las seis listas usan `useUrlTableState` + `useQuery` con
+  `placeholderData: keepPreviousData` + `useDataTable({ mode: "server" })`.
+  `toServerQuery` traduce el estado a `page`, `limit`, `q`, `sortBy`,
+  `sortOrder` y un parámetro por filtro; cada página declara su mapa
+  columna → parámetro (`type` → `typeName`, `fullName` → `lastName` para
+  ordenar, etc.).
+- Página, búsqueda, filtros y orden viven en la URL: volver atrás desde el
+  detalle conserva la vista. Quitar un filtro por defecto escribe `f=0` para
+  que "todos los estados" sobreviva a una recarga.
+- Los filtros de texto por columna (que V2 tenía debajo del encabezado)
+  siguen ahí con `headerTextFilter()`; la barra queda con la búsqueda general y
+  los filtros de selección. Los desplegables de estado, categoría, rubro y
+  tipo pasaron a filtros de selección única (`multiple: false`) en su columna:
+  el backend acepta un valor.
+- Columnas nuevas: código interno, categoría y estado en equipos; estado en
+  empleados (con puesto como filtro). Las columnas que el backend no ordena
+  (descripción, antigüedad, días de vacaciones, posición, moneda) tienen
+  `enableSorting: false`.
+- Exportación: equipos envía estado y categoría; empleados y neumáticos, el
+  estado; vacaciones, sólo activos, como antes.
+- Transacciones: el botón "Editar" abría un diálogo que la página nunca
+  dibujaba (no hacía nada); se quitó. La búsqueda ahora consulta al servidor
+  (observación) en lugar de filtrar sólo la página visible.
+- Verificado en el navegador contra la base: equipos 177 activos / 264 todos,
+  John Deere 44 activos y 66 en total, orden por tipo descendente en página 2,
+  volver atrás desde el detalle a la página 3; empleados 61 activos, puesto
+  "Otros" 50, "jose aguirre" 1; vacaciones 61; empresas 3 (razón social "rcm"
+  = 1); neumáticos 32 (Aplus en stock 16, en uso 0); transacciones 0.
 
 ### Fase 5: tablas especiales
 

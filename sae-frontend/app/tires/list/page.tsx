@@ -1,66 +1,76 @@
-// filepath: sae-frontend/app/tires/list/page.tsx
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { ChevronDown, Plus, Filter } from "lucide-react";
-import type { Tire } from "@/lib/types/domain/tire";
-import { TiresService } from "@/lib/api/tires/tires.service";
-import { DataTable } from "@/components/data-table/data-table-v2";
-import { useServerDataTable } from "@/components/hooks/useServerDataTable";
-import { useTires } from "@/lib/hooks/useTires";
-import { getTireColumns } from "./columns";
-import { ReportExportMenu } from "@/components/reports/report-export-menu";
-import { ReportType } from "@/lib/types";
-import Link from "next/link";
+  DataTable,
+  DataTableToolbar,
+  toServerQuery,
+  useDataTable,
+  useUrlTableState,
+} from "@/components/data-table";
 import { EntityListLayout } from "@/components/entities/entity-list-layout";
-import { EntityErrorState } from "@/components/entities/entity-error-state";
-import { EntityLoadingState } from "@/components/entities/entity-loading-state";
+import { ReportExportMenu } from "@/components/reports/report-export-menu";
+import { TiresService } from "@/lib/api/tires/tires.service";
+import { useTireSizes } from "@/lib/hooks/useTires";
+import { ReportType } from "@/lib/types";
+import type { Tire } from "@/lib/types/domain/tire";
+import { getTireColumns } from "./columns";
 
-export default function TiresPage() {
-  const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
+// Columna → parámetro del backend (GET /tires).
+const QUERY_MAPPING = {
+  filters: { brand: "brandName", model: "modelName", size: "sizeId" },
+};
 
-    const queryFn = async (params: {
-      page: number;
-      limit: number;
-      filters?: Record<string, string>;
-    }) => {
-      const queryParams: any = {
-        page: params.page,
-        limit: params.limit,
-     };
+function TireList() {
+  const router = useRouter();
+  const { data: sizesResponse } = useTireSizes().useGetAllNoLimit();
 
-     if (params.filters) {
-       // Map basic search fields to 'q' if they are used as column filters
-       if (params.filters.serialNumber) queryParams.q = params.filters.serialNumber;
-       if (params.filters.brand) queryParams.q = params.filters.brand;
-       if (params.filters.model) queryParams.q = params.filters.model;
-     }
+  const sizeOptions = useMemo(
+    () =>
+      (sizesResponse?.data ?? [])
+        .map((size) => ({ value: String(size.id), label: size.mainCode }))
+        .sort((a, b) =>
+          a.label.localeCompare(b.label, "es", { numeric: true }),
+        ),
+    [sizesResponse?.data],
+  );
 
-     if (selectedStatus && selectedStatus !== "ALL") {
-       queryParams.status = selectedStatus;
-     }
+  const columns = useMemo(
+    () =>
+      getTireColumns({
+        onView: (tire) => router.push(`/tires/${tire.id}`),
+        sizeOptions,
+      }),
+    [router, sizeOptions],
+  );
 
-     // We're keeping the direct service call for now to maintain compatibility with useServerDataTable
-     // In a future refactor, we could modify useServerDataTable to work directly with the hook's data
-     const response = await TiresService.getAll(queryParams);
-     return response;
-   };
-
-  const columns = useMemo(() => getTireColumns(), []);
-
-  const { table, isLoading, error, totalItems } = useServerDataTable({
-    queryKey: ["tires", selectedStatus],
-    queryFn,
-    columns,
-    defaultPageSize: 10,
+  const state = useUrlTableState({
+    initialSorting: [{ id: "serialNumber", desc: false }],
   });
+  const query = toServerQuery(state.serverParams, QUERY_MAPPING);
+
+  const { data, isPending, isFetching, error, refetch } = useQuery({
+    queryKey: ["tires", "list", query],
+    queryFn: () => TiresService.getAll(query),
+    placeholderData: keepPreviousData,
+  });
+
+  const { table } = useDataTable<Tire>({
+    mode: "server",
+    data: data?.data ?? [],
+    rowCount: data?.meta?.total ?? 0,
+    columns,
+    state,
+    storageKey: "tires",
+    getRowId: (row) => String(row.id),
+  });
+
+  const status = typeof query.status === "string" ? query.status : undefined;
 
   return (
     <EntityListLayout
@@ -70,64 +80,41 @@ export default function TiresPage() {
         <div className="flex items-center gap-2">
           <ReportExportMenu
             reportType={ReportType.TIRE_LIST}
-            filter={{ status: selectedStatus === "ALL" ? undefined : selectedStatus }}
+            filter={{ status }}
             title="Neumáticos"
           />
-          <Link href="/tires/new">
-            <Button>
-              <Plus className="w-4 h-4 mr-2" />
+          <Button asChild>
+            <Link href="/tires/new">
+              <Plus className="mr-2 h-4 w-4" />
               Nuevo neumático
-            </Button>
-          </Link>
-        </div>
-      }
-      filters={
-        <div className="flex gap-2">
-          {/* Status filter */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                className="min-w-[140px] justify-between border-dashed"
-              >
-                <div className="flex items-center">
-                  <Filter className="mr-2 h-4 w-4" />
-                  {selectedStatus === "ALL" ? "Todos los estados" : selectedStatus}
-                </div>
-                <ChevronDown className="ml-2 h-4 w-4 opacity-50" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => setSelectedStatus("ALL")}>
-                Todos los estados
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setSelectedStatus("IN_STOCK")}>
-                En Stock
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setSelectedStatus("IN_USE")}>
-                En Uso
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setSelectedStatus("UNDER_REPAIR")}>
-                En Reparación
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setSelectedStatus("RECAP")}>
-                Recapado
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setSelectedStatus("DISCARDED")}>
-                Descartado
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+            </Link>
+          </Button>
         </div>
       }
     >
-      <EntityErrorState error={error} />
-
-      {isLoading ? (
-        <EntityLoadingState />
-      ) : (
-        <DataTable<Tire> table={table} totalItems={totalItems} />
-      )}
+      <DataTable
+        table={table}
+        isLoading={isPending}
+        isFetching={isFetching}
+        error={error}
+        onRetry={() => refetch()}
+        onRowClick={(tire) => router.push(`/tires/${tire.id}`)}
+        emptyMessage="Todavía no hay neumáticos."
+        toolbar={
+          <DataTableToolbar
+            table={table}
+            searchPlaceholder="Buscar por serie, marca o modelo..."
+          />
+        }
+      />
     </EntityListLayout>
+  );
+}
+
+export default function TiresPage() {
+  return (
+    <Suspense>
+      <TireList />
+    </Suspense>
   );
 }

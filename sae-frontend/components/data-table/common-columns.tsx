@@ -3,7 +3,11 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { Badge } from "@/components/ui/badge";
-import { inSelectionFilter } from "./types";
+import {
+  inSelectionFilter,
+  type DataTableColumnFilter,
+  type DataTableOption,
+} from "./types";
 
 interface ActiveRecord {
   isActive?: boolean | null;
@@ -47,4 +51,16 @@ export function getActiveStatusColumn<TData extends ActiveRecord>(): ColumnDef<T
       );
     },
   };
+}
+
+/** Filtro de texto bajo el encabezado de la columna (listas en modo `server`). */
+export function headerTextFilter(placeholder?: string): DataTableColumnFilter {
+  return { variant: "text", placement: "header", placeholder };
+}
+
+/** Opciones de un filtro a partir de un mapa valor → etiqueta (enums). */
+export function optionsFromLabels(
+  labels: Record<string, string>,
+): DataTableOption[] {
+  return Object.entries(labels).map(([value, label]) => ({ value, label }));
 }

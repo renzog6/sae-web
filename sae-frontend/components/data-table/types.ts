@@ -10,8 +10,23 @@ export interface DataTableOption {
 }
 
 export type DataTableColumnFilter =
-  | { variant: "text"; placeholder?: string }
-  | { variant: "select"; options: DataTableOption[]; title?: string };
+  | {
+      variant: "text";
+      placeholder?: string;
+      /**
+       * `toolbar` (por defecto): campo en la barra de herramientas.
+       * `header`: campo debajo del encabezado de la columna, para listas con
+       * muchos filtros de texto.
+       */
+      placement?: "toolbar" | "header";
+    }
+  | {
+      variant: "select";
+      options: DataTableOption[];
+      title?: string;
+      /** `false`: se elige una sola opción (el backend acepta un valor). */
+      multiple?: boolean;
+    };
 
 declare module "@tanstack/react-table" {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars

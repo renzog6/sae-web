@@ -1,101 +1,116 @@
-// filepath: sae-frontend/app/employees/list/columns.tsx
 "use client";
 
-import type { ColumnDef, Row } from "@tanstack/react-table";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import type { ColumnDef } from "@tanstack/react-table";
 import { Eye } from "lucide-react";
 import type { Employee } from "@/lib/types/domain/employee";
+import {
+  getActionsColumn,
+  headerTextFilter,
+  optionsFromLabels,
+  type DataTableOption,
+} from "@/components/data-table";
+import { Badge } from "@/components/ui/badge";
+import { employeeStatusLabels } from "@/lib/constants";
 import { formatTenure } from "@/lib/utils/date";
+import { formatDate, formatText } from "@/lib/utils/format";
 
-export function getEmployeeColumns(): ColumnDef<Employee>[] {
+const STATUS_OPTIONS = optionsFromLabels(employeeStatusLabels);
+
+export const employeeFullName = (employee: Employee) =>
+  `${employee.person?.lastName ?? ""} ${employee.person?.firstName ?? ""}`.trim();
+
+/**
+ * Columnas de la lista de empleados (modo `server`). `fullName` ordena por
+ * apellido; el resto de los `id` coincide con la lista blanca del backend.
+ */
+export function getEmployeeColumns({
+  onView,
+  categoryOptions,
+  positionOptions,
+}: {
+  onView: (employee: Employee) => void;
+  categoryOptions: DataTableOption[];
+  positionOptions: DataTableOption[];
+}): ColumnDef<Employee>[] {
   return [
     {
       accessorKey: "employeeCode",
       header: "Legajo",
-      enableColumnFilter: true,
-      cell: ({ row }: { row: Row<Employee> }) => (
-        <span>{row.original.employeeCode || "-"}</span>
-      ),
+      cell: ({ row }) => formatText(row.original.employeeCode),
+      meta: { filter: headerTextFilter() },
     },
     {
       id: "fullName",
-      header: "Apellido y Nombre",
-      enableColumnFilter: true,
-      accessorFn: (row: Employee) =>
-        `${row.person?.lastName ?? ""} ${row.person?.firstName ?? ""}`.trim(),
-      cell: ({ row }: { row: Row<Employee> }) => (
-        <span className="font-medium">
-          {`${row.original.person?.lastName ?? ""} ${row.original.person?.firstName ?? ""
-            }`.trim() || "-"}
-        </span>
+      header: "Apellido y nombre",
+      accessorFn: employeeFullName,
+      cell: ({ row }) => (
+        <span className="font-medium">{formatText(employeeFullName(row.original))}</span>
       ),
+      meta: { filter: headerTextFilter() },
     },
     {
       id: "cuil",
       header: "CUIL",
-      enableColumnFilter: true,
-      accessorFn: (row: Employee) => row.person?.cuil || "",
-      cell: ({ row }: { row: Row<Employee> }) => (
-        <span>{row.original.person?.cuil || "-"}</span>
-      ),
+      accessorFn: (row) => row.person?.cuil ?? "",
+      cell: ({ row }) => formatText(row.original.person?.cuil),
+      meta: { filter: headerTextFilter() },
     },
     {
       accessorKey: "hireDate",
       header: "Ingreso",
-      enableColumnFilter: false,
-      cell: ({ row }: { row: Row<Employee> }) => {
-        const d = row.original.hireDate
-          ? new Date(row.original.hireDate)
-          : null;
-        return <span>{d ? d.toLocaleDateString() : "-"}</span>;
-      },
+      cell: ({ row }) => formatDate(row.original.hireDate),
     },
     {
       id: "tenure",
       header: "Antigüedad",
-      enableColumnFilter: false,
-      cell: ({ row }: { row: Row<Employee> }) => (
-        <span>{formatTenure(row.original.hireDate, row.original.status === "TERMINATED" ? row.original.endDate : undefined)}</span>
-      ),
+      enableSorting: false,
+      cell: ({ row }) =>
+        formatTenure(
+          row.original.hireDate,
+          row.original.status === "TERMINATED" ? row.original.endDate : undefined,
+        ),
     },
     {
       id: "category",
       header: "Categoría",
-      cell: ({ row }: { row: Row<Employee> }) => (
-        <span>{row.original.category?.name || "-"}</span>
-      ),
+      accessorFn: (row) => row.category?.name ?? "",
+      cell: ({ row }) => formatText(row.original.category?.name),
+      meta: {
+        filter: { variant: "select", options: categoryOptions, multiple: false },
+      },
     },
     {
       id: "position",
       header: "Puesto",
-      cell: ({ row }: { row: Row<Employee> }) => (
-        <span>{row.original.position?.name || "-"}</span>
+      accessorFn: (row) => row.position?.name ?? "",
+      cell: ({ row }) => formatText(row.original.position?.name),
+      meta: {
+        filter: { variant: "select", options: positionOptions, multiple: false },
+      },
+    },
+    {
+      accessorKey: "status",
+      header: "Estado",
+      cell: ({ row }) => (
+        <Badge variant={row.original.status === "ACTIVE" ? "default" : "secondary"}>
+          {employeeStatusLabels[row.original.status] ?? row.original.status}
+        </Badge>
       ),
+      meta: {
+        filter: { variant: "select", options: STATUS_OPTIONS, multiple: false },
+      },
     },
     {
       accessorKey: "information",
       header: "Info",
-      enableColumnFilter: false,
-      cell: ({ row }: { row: Row<Employee> }) => (
-        <span>{row.original.information || "-"}</span>
-      ),
+      enableSorting: false,
+      cell: ({ row }) => formatText(row.original.information),
     },
-    {
-      id: "actions",
-      header: () => <div className="text-right">Acciones</div>,
-      cell: ({ row }: { row: Row<Employee> }) => {
-        const employee = row.original;
-        return (
-          <div className="flex justify-end gap-2">
-            <Link href={`/employees/${employee.id}`}>
-              <Button variant="outline" size="sm" title="Ver / Editar">
-                <Eye className="w-4 h-4" />
-              </Button>
-            </Link>
-          </div>
-        );
-      },
-    },
+    getActionsColumn<Employee>(
+      (employee) => [
+        { label: "Ver / editar", icon: Eye, onSelect: () => onView(employee) },
+      ],
+      (employee) => employeeFullName(employee) || `legajo ${employee.employeeCode}`,
+    ),
   ];
 }

@@ -1,64 +1,64 @@
-// filepath: sae-frontend/app/companies/list/columns.tsx
 "use client";
 
-import type { ColumnDef, Row } from "@tanstack/react-table";
-import type { Company } from "@/lib/types/domain/company";
-import { Button } from "@/components/ui/button";
-import Link from "next/link";
+import type { ColumnDef } from "@tanstack/react-table";
 import { Eye } from "lucide-react";
+import type { Company } from "@/lib/types/domain/company";
+import {
+  getActionsColumn,
+  headerTextFilter,
+  type DataTableOption,
+} from "@/components/data-table";
+import { formatText } from "@/lib/utils/format";
 
-export function getCompanyColumns(): ColumnDef<Company>[] {
+/** Columnas de la lista de empresas (modo `server`). */
+export function getCompanyColumns({
+  onView,
+  categoryOptions,
+}: {
+  onView: (company: Company) => void;
+  categoryOptions: DataTableOption[];
+}): ColumnDef<Company>[] {
   return [
     {
       accessorKey: "name",
       header: "Nombre",
-      cell: ({ row }: { row: Row<Company> }) => (
-        <span className="font-medium">{row.original.name}</span>
+      cell: ({ row }) => (
+        <span className="font-medium">{formatText(row.original.name)}</span>
       ),
+      meta: { filter: headerTextFilter() },
     },
     {
       accessorKey: "cuit",
       header: "CUIT",
-      cell: ({ row }: { row: Row<Company> }) => (
-        <span>{row.original.cuit}</span>
-      ),
+      cell: ({ row }) => formatText(row.original.cuit),
+      meta: { filter: headerTextFilter() },
     },
     {
       accessorKey: "businessName",
       header: "Razón social",
-      cell: ({ row }: { row: Row<Company> }) => (
-        <span>{row.original.businessName || "-"}</span>
-      ),
+      cell: ({ row }) => formatText(row.original.businessName),
+      meta: { filter: headerTextFilter() },
     },
     {
-      accessorKey: "businessCategory.name",
+      id: "businessCategory",
       header: "Rubro",
-      cell: ({ row }: { row: Row<Company> }) => (
-        <span>{row.original.businessCategory?.name || "-"}</span>
-      ),
+      accessorFn: (row) => row.businessCategory?.name ?? "",
+      cell: ({ row }) => formatText(row.original.businessCategory?.name),
+      meta: {
+        filter: { variant: "select", options: categoryOptions, multiple: false },
+      },
     },
     {
       accessorKey: "information",
       header: "Info",
-      cell: ({ row }: { row: Row<Company> }) => (
-        <span>{row.original.information || "-"}</span>
-      ),
+      enableSorting: false,
+      cell: ({ row }) => formatText(row.original.information),
     },
-    {
-      id: "actions",
-      header: () => <div className="text-right">Acciones</div>,
-      cell: ({ row }: { row: Row<Company> }) => {
-        const company = row.original;
-        return (
-          <div className="flex justify-end gap-2">
-            <Link href={`/companies/${company.id}`}>
-              <Button variant="outline" size="sm" title="Ver detalle">
-                <Eye className="w-4 h-4" />
-              </Button>
-            </Link>
-          </div>
-        );
-      },
-    },
+    getActionsColumn<Company>(
+      (company) => [
+        { label: "Ver detalle", icon: Eye, onSelect: () => onView(company) },
+      ],
+      (company) => company.name,
+    ),
   ];
 }

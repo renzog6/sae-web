@@ -232,7 +232,12 @@ function readFromUrl(
         Number.isInteger(limit) && limit > 0 ? limit : base.pagination.pageSize,
     },
     sorting: sortParam === null ? base.sorting : sorting,
-    columnFilters: columnFilters.length ? columnFilters : base.columnFilters,
+    // Sin parámetros de filtro se usan los iniciales; `f=0` indica que el
+    // usuario los quitó (p. ej. "todos los estados" en vez de sólo activos).
+    columnFilters:
+      columnFilters.length || params.has(key("f"))
+        ? columnFilters
+        : base.columnFilters,
     globalFilter: params.get(key("q")) ?? "",
   };
 }
@@ -264,6 +269,11 @@ function writeToUrl(
   const sort = encodeSort(state.sorting);
   if (sort === encodeSort(base.sorting)) params.delete(key("sort"));
   else params.set(key("sort"), sort);
+  if (state.columnFilters.length === 0 && base.columnFilters.length > 0) {
+    params.set(key("f"), "0");
+  } else {
+    params.delete(key("f"));
+  }
   for (const { id, value } of state.columnFilters) {
     if (Array.isArray(value)) {
       if (value.length) params.set(key(`f.${id}`), `[]${value.join("|")}`);

@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 9 de diciembre de 2026 (tablas: fases 0 a 3; limpieza de planes cerrados, skill de Hermes y CI)
+**Última actualización:** 9 de diciembre de 2026 (tablas: fases 0 a 4; limpieza de planes cerrados, skill de Hermes y CI)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -285,6 +285,11 @@ de desarrollo `3305`.
   transacciones, y filtros por columna que ya no pisan `q`. Corregido el
   filtro `positionId` de empleados, que daba 500. `tsc`, `npm run build`,
   `lint:check`, `openapi:export` y `openapi:types` sin errores.
+- Tablas, fase 4: equipos, empleados, vacaciones, empresas, neumáticos y
+  transacciones usan la tabla nueva en modo servidor (orden, filtros y
+  paginación en el backend, estado en la URL, volver atrás conserva la vista).
+  Verificado en el navegador con los conteos de la base. `data-table-v2` y
+  `useServerDataTable` ya no se usan; se borran en la fase 6.
 
 ### CI
 

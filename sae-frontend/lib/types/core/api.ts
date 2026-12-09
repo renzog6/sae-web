@@ -26,6 +26,10 @@ export interface BaseQueryParams {
   // Búsqueda
   q?: string;
 
+  // Orden (lista blanca por módulo en el backend)
+  sortBy?: string;
+  sortOrder?: "asc" | "desc";
+
   // Filtros comunes
   isActive?: boolean;
   status?: string;
