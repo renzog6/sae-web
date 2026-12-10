@@ -34,11 +34,6 @@ export class CitiesController extends BaseController<City> {
     super(citiesService, City, "City");
   }
 
-  @Roles(Role.ADMIN)
-  override remove(id: number) {
-    return super.remove(id);
-  }
-
   // Custom methods start here
 
 
@@ -74,11 +69,13 @@ export class CitiesController extends BaseController<City> {
     return this.citiesService.findByPostalCode(postalCode);
   }
   @Post()
+  @Roles(Role.ADMIN)
   create(@Body() dto: CreateCityDto) {
     return super.create(dto);
   }
 
   @Put(":id")
+  @Roles(Role.ADMIN)
   update(@Param("id", ParseIntPipe) id: number, @Body() dto: UpdateCityDto) {
     return super.update(id, dto);
   }

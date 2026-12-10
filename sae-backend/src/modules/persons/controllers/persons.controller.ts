@@ -39,6 +39,7 @@ export class PersonsController extends BaseController<Person> {
   }
 
   @Post()
+  @Roles(Role.ADMIN)
   @ApiOperation({
     summary: "Create a new person",
     description:
@@ -61,6 +62,7 @@ export class PersonsController extends BaseController<Person> {
   // We override create just to keep the specific Swagger decorators for CreatePersonDto if needed.
   // Actually BaseController accepts 'any' for DTO, so overriding allows typing.
   @Put(":id")
+  @Roles(Role.ADMIN)
   update(@Param("id", ParseIntPipe) id: number, @Body() dto: UpdatePersonDto) {
     return super.update(id, dto);
   }

@@ -35,11 +35,13 @@ export class CompaniesController extends BaseController<Company> {
     return super.remove(id);
   }
   @Post()
+  @Roles(Role.ADMIN)
   create(@Body() dto: CreateCompanyDto) {
     return super.create(dto);
   }
 
   @Put(":id")
+  @Roles(Role.ADMIN)
   update(@Param("id", ParseIntPipe) id: number, @Body() dto: UpdateCompanyDto) {
     return super.update(id, dto);
   }

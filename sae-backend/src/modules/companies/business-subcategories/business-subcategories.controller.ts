@@ -19,21 +19,14 @@ export class BusinessSubcategoriesController extends BaseController<BusinessSubC
     super(service, BusinessSubCategory, "BusinessSubCategory");
   }
 
-  @Roles(Role.ADMIN)
-  override remove(id: number) {
-    return super.remove(id);
-  }
-
-  @Roles(Role.ADMIN)
-  override restore(id: number) {
-    return super.restore(id);
-  }
   @Post()
+  @Roles(Role.ADMIN)
   create(@Body() dto: CreateBusinessSubCategoryDto) {
     return super.create(dto);
   }
 
   @Put(":id")
+  @Roles(Role.ADMIN)
   update(@Param("id", ParseIntPipe) id: number, @Body() dto: UpdateBusinessSubCategoryDto) {
     return super.update(id, dto);
   }

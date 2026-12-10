@@ -58,6 +58,7 @@ export class EquipmentTypeController extends BaseController<EquipmentType> {
     return this.equipmentTypeService.findByCategory(categoryId);
   }
   @Put(":id")
+  @Roles(Role.ADMIN)
   update(@Param("id", ParseIntPipe) id: number, @Body() dto: UpdateEquipmentTypeDto) {
     return super.update(id, dto);
   }

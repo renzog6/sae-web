@@ -960,6 +960,78 @@
         "tags": [
           "business-subcategories"
         ]
+      },
+      "delete": {
+        "description": "Deletes an item by ID. If the model supports soft deletion, the item will be marked as deleted rather than permanently removed.",
+        "operationId": "BusinessSubcategoriesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Unique identifier of the item to delete",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully deleted the item"
+          },
+          "400": {
+            "description": "Invalid ID provided for deletion"
+          },
+          "404": {
+            "description": "Item not found with the specified ID"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete item (soft delete if applicable)",
+        "tags": [
+          "business-subcategories"
+        ]
+      }
+    },
+    "/api/business-subcategories/{id}/restore": {
+      "patch": {
+        "description": "Restores a previously soft-deleted item, making it active again.",
+        "operationId": "BusinessSubcategoriesController_restore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Unique identifier of the soft-deleted item to restore",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully restored the item"
+          },
+          "400": {
+            "description": "Invalid ID provided or item cannot be restored"
+          },
+          "404": {
+            "description": "Soft-deleted item not found with the specified ID"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Restore soft-deleted item",
+        "tags": [
+          "business-subcategories"
+        ]
       }
     },
     "/api/business-subcategories/{id}/force": {
@@ -1205,6 +1277,78 @@
           }
         ],
         "summary": "Get item by ID",
+        "tags": [
+          "business-categories"
+        ]
+      },
+      "delete": {
+        "description": "Deletes an item by ID. If the model supports soft deletion, the item will be marked as deleted rather than permanently removed.",
+        "operationId": "BusinessCategoriesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Unique identifier of the item to delete",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully deleted the item"
+          },
+          "400": {
+            "description": "Invalid ID provided for deletion"
+          },
+          "404": {
+            "description": "Item not found with the specified ID"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete item (soft delete if applicable)",
+        "tags": [
+          "business-categories"
+        ]
+      }
+    },
+    "/api/business-categories/{id}/restore": {
+      "patch": {
+        "description": "Restores a previously soft-deleted item, making it active again.",
+        "operationId": "BusinessCategoriesController_restore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Unique identifier of the soft-deleted item to restore",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully restored the item"
+          },
+          "400": {
+            "description": "Invalid ID provided or item cannot be restored"
+          },
+          "404": {
+            "description": "Soft-deleted item not found with the specified ID"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Restore soft-deleted item",
         "tags": [
           "business-categories"
         ]
@@ -9185,6 +9329,44 @@
         "tags": [
           "locations/addresses"
         ]
+      },
+      "delete": {
+        "description": "Deletes an item by ID. If the model supports soft deletion, the item will be marked as deleted rather than permanently removed.",
+        "operationId": "AddressesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Unique identifier of the item to delete",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully deleted the item"
+          },
+          "400": {
+            "description": "Invalid ID provided for deletion"
+          },
+          "404": {
+            "description": "Item not found with the specified ID"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete item (soft delete if applicable)",
+        "tags": [
+          "locations/addresses"
+        ]
       }
     },
     "/api/locations/addresses/{id}/restore": {
@@ -9559,6 +9741,44 @@
           }
         ],
         "summary": "Get item by ID",
+        "tags": [
+          "locations/cities"
+        ]
+      },
+      "delete": {
+        "description": "Deletes an item by ID. If the model supports soft deletion, the item will be marked as deleted rather than permanently removed.",
+        "operationId": "CitiesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Unique identifier of the item to delete",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully deleted the item"
+          },
+          "400": {
+            "description": "Invalid ID provided for deletion"
+          },
+          "404": {
+            "description": "Item not found with the specified ID"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete item (soft delete if applicable)",
         "tags": [
           "locations/cities"
         ]
@@ -10306,6 +10526,44 @@
           }
         ],
         "summary": "Get item by ID",
+        "tags": [
+          "locations/provinces"
+        ]
+      },
+      "delete": {
+        "description": "Deletes an item by ID. If the model supports soft deletion, the item will be marked as deleted rather than permanently removed.",
+        "operationId": "ProvincesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Unique identifier of the item to delete",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully deleted the item"
+          },
+          "400": {
+            "description": "Invalid ID provided for deletion"
+          },
+          "404": {
+            "description": "Item not found with the specified ID"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete item (soft delete if applicable)",
         "tags": [
           "locations/provinces"
         ]

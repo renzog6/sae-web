@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 10 de diciembre de 2026 (detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
+**Última actualización:** 10 de diciembre de 2026 (roles en las escrituras del CRUD genérico y de documentos; detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -259,6 +259,28 @@ de desarrollo `3305`.
     diálogos y del formulario, y las props muertas. Los hooks
     `createApiHooks` ahora se crean una sola vez por módulo.
 
+- Roles en las escrituras del backend (10/12/2026):
+  - `BaseController` exige ADMIN en `POST /`, `PUT /:id`, `DELETE /:id`,
+    `PATCH /:id/restore` y `DELETE /:id/force`. Antes, en los 30 controladores
+    que lo extienden, cualquier usuario autenticado podía borrar, restaurar o
+    borrar definitivamente.
+  - Los metadatos de ruta y de `@Roles` viven en la función: un override pierde
+    los del padre. Por eso cada override de `create`/`update` sin rol recibió
+    `@Roles(Role.ADMIN)`: marcas, unidades, rubros y subrubros, empresas,
+    países, provincias, localidades, direcciones (también sus `POST
+    person/:personId` y `company/:companyId`), personas, familia (`PUT`),
+    contactos (`PUT`), categorías y puestos de empleados, vacaciones (`PUT`),
+    categorías, tipos y modelos de equipo, mantenimiento y movimientos de
+    equipo (`PUT`). `POST /persons/family` sigue siendo ADMIN+USER.
+  - Rubros, subrubros, provincias, localidades y direcciones sobrescribían
+    `remove` (y rubros/subrubros también `restore`) sin `@Delete`/`@Patch`, así
+    que Nest no registraba la ruta y respondía 404; la pantalla de rubros la
+    usa. Se quitaron esos overrides y ahora heredan las rutas, con ADMIN.
+  - `server-files`: subir queda para ADMIN y USER, quitar un documento sólo
+    para ADMIN. Listar y descargar no cambian.
+  - Contrato: aparecen `DELETE /:id` en esos cinco recursos y `PATCH
+    /:id/restore` en rubros y subrubros. Tipos del frontend regenerados.
+
 ## Verificaciones realizadas
 
 ### Backend
@@ -397,6 +419,17 @@ GitHub: el run 48316660708 (commit `a9c5cbe`) pasó los cuatro jobs.
   Los datos de prueba se borraron. La vista como USER no se probó, porque no
   hay una cuenta de prueba con ese rol.
 
+- Roles en las escrituras (10/12/2026): en el backend, `tsc`, `build` y
+  `lint:check` sin errores; `openapi:export` y `openapi:types` regenerados, y
+  `typecheck` del frontend sin errores. Un relevamiento de la metadata compilada
+  confirma que las escrituras de los 30 controladores exigen ADMIN (salvo
+  `POST /persons/family`) y que no quedan overrides sin ruta. Contra la API
+  local, con tokens de un ADMIN y de un USER y ids inexistentes (sin crear
+  datos): USER recibe 403 en `POST`, `PUT`, `DELETE`, restore y force, y en
+  `DELETE /server-files/:id`; `GET` sigue en 200 y la subida pasa el guard
+  (400 sin archivo). ADMIN llega al servicio (404) en esas rutas y en las cinco
+  que antes no estaban registradas.
+
 ## Pendientes actuales
 
 ### Prioridad alta
@@ -437,12 +470,13 @@ GitHub: el run 48316660708 (commit `a9c5cbe`) pasó los cuatro jobs.
    actual con una nueva auditoría.
 7. Incorporar una ayuda accesible desde `/treasury` que explique flujos, saldos y
    permisos de ADMIN/USER; está planificada, aún no implementada.
-8. Permisos del backend sin rol:
-   - `DELETE /:id`, `PATCH /:id/restore` y `DELETE /:id/force` de
-     `BaseController` no llevan `@Roles`, así que cualquier usuario autenticado
-     los puede usar en los 31 controladores que lo extienden.
-   - `server-files` permite subir y quitar documentos a cualquier usuario.
-   - Decidir qué rol corresponde y cubrirlo con pruebas.
+8. Decidir el rol de las escrituras operativas que no heredan de
+   `BaseController` y siguen abiertas a cualquier usuario autenticado:
+   montaje y desmontaje (`tires/assignments/mount`, `unmount`), rotaciones,
+   eventos, inspecciones, recapados y posiciones de neumáticos,
+   `tires/reports/usage`, `reports/generate` y
+   `employees/:employeeId/history/incidents`. También `GET /users/:id`, que
+   sigue abierto mientras el listado de usuarios es de ADMIN.
 
 ### Prioridad baja
 
@@ -456,6 +490,8 @@ GitHub: el run 48316660708 (commit `a9c5cbe`) pasó los cuatro jobs.
    medida, la asignación muestra todo el stock.
 6. Decidir si se elimina la dependencia `next-themes`, actualmente sin uso después
    de retirar el proveedor que generaba un error de React en desarrollo.
+7. `InspectionTypeController` (`inspection-types`) no está registrado en ningún
+   módulo: sus rutas no existen. Montarlo o eliminarlo.
 
 ### Para más adelante (de planes ya cerrados)
 

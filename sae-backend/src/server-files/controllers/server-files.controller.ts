@@ -147,6 +147,7 @@ export class ServerFilesController {
   }
 
   @Post("upload")
+  @Roles(Role.ADMIN, Role.USER)
   @ApiConsumes("multipart/form-data")
   @ApiOperation({
     summary: "Upload a file",
@@ -273,6 +274,7 @@ export class ServerFilesController {
   }
 
   @Delete(":id")
+  @Roles(Role.ADMIN)
   @ApiOperation({
     summary: "Soft-delete a file",
     description:

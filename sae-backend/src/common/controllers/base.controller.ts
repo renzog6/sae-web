@@ -28,6 +28,7 @@ import { BaseQueryDto } from "../dto/base-query.dto";
 import { PaginationResponseDto } from "../dto/pagination-response.dto";
 import { JwtAuthGuard } from "@auth/guards/jwt-auth.guard";
 import { RolesGuard } from "@common/guards/roles.guard";
+import { Roles, Role } from "@common/decorators/roles.decorator";
 
 /**
  * BaseController genérico.
@@ -52,6 +53,11 @@ import { RolesGuard } from "@common/guards/roles.guard";
  */
 
 // La autenticación es global (APP_GUARD en AppModule): no hace falta repetirla acá.
+//
+// Las escrituras (create, update, remove, restore, hardDelete) exigen ADMIN.
+// Los metadatos de ruta y de @Roles viven en la función: un controlador que
+// sobrescribe uno de estos métodos pierde la ruta y el rol del padre, así que el
+// override tiene que repetir el decorador de ruta y su propio @Roles.
 @ApiBearerAuth()
 export class BaseController<T> {
   constructor(
@@ -100,6 +106,7 @@ export class BaseController<T> {
   }
 
   @Post()
+  @Roles(Role.ADMIN)
   @ApiOperation({
     summary: "Create new item",
     description: "Creates a new item with the provided data.",
@@ -116,6 +123,7 @@ export class BaseController<T> {
   }
 
   @Put(":id")
+  @Roles(Role.ADMIN)
   @ApiOperation({
     summary: "Update existing item",
     description: "Updates an existing item with the provided data.",
@@ -138,6 +146,7 @@ export class BaseController<T> {
   }
 
   @Delete(":id")
+  @Roles(Role.ADMIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: "Delete item (soft delete if applicable)",
@@ -157,6 +166,7 @@ export class BaseController<T> {
   }
 
   @Patch(":id/restore")
+  @Roles(Role.ADMIN)
   @ApiOperation({
     summary: "Restore soft-deleted item",
     description:
@@ -179,6 +189,7 @@ export class BaseController<T> {
   }
 
   @Delete(":id/force")
+  @Roles(Role.ADMIN)
   @ApiOperation({
     summary: "Permanently delete item",
     description:
