@@ -71,6 +71,8 @@ export class EquipmentService extends BaseService<Equipment> {
       include: { type: true, brand: true },
     },
     category: true,
+    company: true,
+    axleTemplate: { select: { id: true, name: true } },
     EquipmentAxle: {
       include: {
         tirePositions: true,

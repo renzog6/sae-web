@@ -263,6 +263,19 @@ export class TireAssignmentsService {
     });
   }
 
+  /** Ledger completo (montados y desmontados) de un equipo, del más reciente al más viejo. */
+  async findByEquipment(equipmentId: number) {
+    const assignments = await this.prisma.tireAssignment.findMany({
+      where: { positionConfig: { axle: { equipmentId } } },
+      include: {
+        tire: { include: { model: { include: { brand: true, size: true } } } },
+        positionConfig: { include: { axle: true } },
+      },
+      orderBy: [{ startDate: "desc" }, { id: "desc" }],
+    });
+    return { data: assignments };
+  }
+
   // opcional: obtener assignments abiertos
   async findOpenAssignments() {
     const assignments = await this.prisma.tireAssignment.findMany({

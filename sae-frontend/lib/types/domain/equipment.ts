@@ -170,6 +170,9 @@ export type Equipment = {
 
   /** Plantilla de ejes que originó la configuración actual */
   axleTemplateId?: number | null;
+  axleTemplate?: { id: number; name: string } | null;
+  /** Ejes con sus posiciones (incluidos en GET /equipment/:id) */
+  EquipmentAxle?: EquipmentAxle[];
 };
 
 // ===== DTOs for API =====

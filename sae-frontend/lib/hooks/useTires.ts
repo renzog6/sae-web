@@ -169,10 +169,18 @@ export const useTireAssignments = () => {
       enabled: !!equipmentId,
     });
 
+  const useGetByEquipment = (equipmentId: number) =>
+    useQuery({
+      queryKey: ["tireAssignments", "byEquipment", equipmentId],
+      queryFn: () => TireAssignmentsService.getByEquipment(equipmentId),
+      enabled: !!equipmentId,
+    });
+
   return {
     ...base,
     useGetOpen,
     useGetOpenByEquipment,
+    useGetByEquipment,
   };
 };
 

@@ -3975,6 +3975,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tires/assignments/equipment/{equipmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the assignment ledger (open and closed) of an equipment */
+        get: operations["TireAssignmentsController_byEquipment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tires/assignments/open": {
         parameters: {
             query?: never;
@@ -15322,6 +15339,25 @@ export interface operations {
             header?: never;
             path: {
                 tireId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TireAssignmentsController_byEquipment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                equipmentId: number;
             };
             cookie?: never;
         };

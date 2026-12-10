@@ -1,110 +1,187 @@
-// filepath: sae-frontend/app/equipments/[id]/layout.tsx
-
+// filepath: sae-frontend/app/equipments/[id]/equipment-shell.tsx
 "use client";
 
-import { ReactNode } from "react";
-import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useEquipments } from "@/lib/hooks/useEquipments";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useParams, usePathname } from "next/navigation";
+import { useSession } from "next-auth/react";
+import {
+  ArrowLeft,
+  CircleDot,
+  History,
+  Info,
+  Pencil,
+  Settings2,
+  Truck,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Truck, Edit, Settings, CircleDot, History } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useEquipments } from "@/lib/hooks/useEquipments";
+import {
+  equipmentStatusLabels,
+  equipmentStatusVariants,
+} from "@/lib/constants";
+import { equipmentDisplayName } from "@/lib/utils/equipment-display";
+import { cn } from "@/lib/utils";
 
-const navItems = [
-  { href: "", label: "Detalle", icon: Truck },
-  { href: "/edit", label: "Editar", icon: Edit },
-  {
-    href: "/axle-configurator",
-    label: "Configuración de Ejes",
-    icon: Settings,
-  },
+const TABS = [
+  { href: "", label: "Detalle", icon: Info },
+  { href: "/axle-configurator", label: "Ejes", icon: Settings2 },
   { href: "/tires", label: "Neumáticos", icon: CircleDot },
   { href: "/history", label: "Historial", icon: History },
-];
+] as const;
 
-export default function EquipmentLayout({ children }: { children: ReactNode }) {
-  const params = useParams();
-  const id = params?.id as string;
+/** Encabezado y pestañas del equipo (parte cliente de `layout.tsx`). */
+export function EquipmentShell({ children }: { children: ReactNode }) {
+  const params = useParams<{ id: string }>();
+  const pathname = usePathname();
+  const { data: session } = useSession();
+  const isAdmin = session?.user?.role === "ADMIN";
 
-  const { useGetById: useEquipmentDetail } = useEquipments();
+  const equipmentId = Number(params?.id);
+  const validId = Number.isInteger(equipmentId) && equipmentId > 0;
+  const base = `/equipments/${params?.id}`;
 
-  const equipmentId = id ? parseInt(id) : 0;
+  const { useGetById } = useEquipments();
+  const {
+    data: equipment,
+    isLoading,
+    isError,
+  } = useGetById(validId ? equipmentId : 0);
 
-  const { data: equipment, isLoading, error } = useEquipmentDetail(equipmentId);
+  if (validId && isLoading) return <EquipmentLayoutSkeleton />;
 
-  if (isLoading) {
+  if (!validId || isError || !equipment) {
     return (
-      <div className="flex flex-col gap-6 p-6 md:flex-row">
-        <Card className="w-full md:w-64">
-          <CardContent className="p-6">
-            <div className="space-y-4 animate-pulse">
-              <div className="w-3/4 h-4 rounded bg-muted"></div>
-              <div className="w-1/2 h-3 rounded bg-muted"></div>
-              <div className="w-1/4 h-3 rounded bg-muted"></div>
-              <div className="space-y-2">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <div key={i} className="h-8 rounded bg-muted"></div>
-                ))}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="flex-1">
-          <CardContent className="p-6">
-            <div className="space-y-4 animate-pulse">
-              <div className="w-1/4 h-6 rounded bg-muted"></div>
-              <div className="w-1/2 h-4 rounded bg-muted"></div>
-              <div className="h-32 rounded bg-muted"></div>
-            </div>
+      <div className="p-6">
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
+            <Truck className="size-10 text-muted-foreground" aria-hidden />
+            <h1 className="text-lg font-semibold">Equipo no encontrado</h1>
+            <p className="max-w-sm text-sm text-muted-foreground">
+              El equipo no existe, fue dado de baja o no se pudo cargar.
+            </p>
+            <Button asChild variant="outline" className="mt-2">
+              <Link href="/equipments/list">
+                <ArrowLeft aria-hidden />
+                Volver a equipos
+              </Link>
+            </Button>
           </CardContent>
         </Card>
       </div>
     );
   }
 
-  if (error || !equipment) {
-    notFound();
-  }
+  const title = equipmentDisplayName(equipment);
+  const subtitle = [
+    equipment.type?.name,
+    equipment.model?.brand?.name,
+    equipment.model?.name,
+    equipment.year,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  // Si no tiene nombre, el título ya es la patente: no repetirla.
+  const plate = equipment.licensePlate?.trim();
+  const showPlate = !!plate && plate !== title;
+  const isEditing = pathname === `${base}/edit`;
 
   return (
-    <div className="flex flex-col gap-6 p-6 md:flex-row">
-      {/* Sidebar con info básica del equipo */}
-      <Card className="w-full md:w-64">
-        <CardHeader className="pb-4">
-          <CardTitle className="text-2xl">
-            {equipment.name || "Sin nombre"}
-          </CardTitle>
-          <p className="text-sm text-muted-foreground">
-            {equipment.type?.name} - {equipment.model?.name}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {equipment.licensePlate && `Patente: ${equipment.licensePlate}`}
-          </p>
-        </CardHeader>
-        <CardContent className="pt-0">
-          <nav className="flex flex-col gap-1">
-            {navItems.map((item) => (
-              <Button
-                key={item.href}
-                variant="ghost"
-                className="justify-start px-3 h-9"
-                asChild
-              >
-                <Link href={`/equipments/${id}${item.href}`}>
-                  <item.icon className="w-4 h-4 mr-2" />
-                  {item.label}
-                </Link>
-              </Button>
-            ))}
-          </nav>
-        </CardContent>
-      </Card>
+    <div className="flex flex-col gap-6 p-6">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 space-y-1">
+          <Link
+            href="/equipments/list"
+            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-4" aria-hidden />
+            Equipos
+          </Link>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 className="truncate text-2xl font-semibold tracking-tight">
+              {title}
+            </h1>
+            <Badge variant={equipmentStatusVariants[equipment.status]}>
+              {equipmentStatusLabels[equipment.status]}
+            </Badge>
+          </div>
+          {(subtitle || showPlate) && (
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+              {subtitle && <span>{subtitle}</span>}
+              {showPlate && (
+                <span className="inline-flex items-center rounded border border-border bg-muted/50 px-1.5 py-0.5 font-mono text-xs font-medium tracking-wider text-foreground uppercase">
+                  <span className="sr-only">Patente </span>
+                  {plate}
+                </span>
+              )}
+            </p>
+          )}
+        </div>
+        {isAdmin && !isEditing && (
+          <Button asChild variant="outline" className="shrink-0">
+            <Link href={`${base}/edit`}>
+              <Pencil aria-hidden />
+              Editar
+            </Link>
+          </Button>
+        )}
+      </header>
 
-      {/* Contenido dinámico de cada sección */}
-      <Card className="flex-1">
-        <CardContent className="p-0">{children}</CardContent>
-      </Card>
+      {!isEditing && (
+        <nav aria-label="Secciones del equipo" className="-mt-2 border-b">
+          <ul className="-mb-px flex gap-1 overflow-x-auto">
+            {TABS.map(({ href, label, icon: Icon }) => {
+              const to = `${base}${href}`;
+              const active = href ? pathname.startsWith(to) : pathname === to;
+              return (
+                <li key={label}>
+                  <Link
+                    href={to}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors",
+                      "focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      active
+                        ? "border-primary text-foreground"
+                        : "border-transparent text-muted-foreground hover:border-border hover:text-foreground"
+                    )}
+                  >
+                    <Icon className="size-4" aria-hidden />
+                    {label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      )}
+
+      <section>{children}</section>
+    </div>
+  );
+}
+
+function EquipmentLayoutSkeleton() {
+  return (
+    <div className="flex flex-col gap-6 p-6" aria-busy="true">
+      <span className="sr-only">Cargando equipo…</span>
+      <div className="space-y-2">
+        <Skeleton className="h-4 w-20" />
+        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-4 w-48" />
+      </div>
+      <div className="flex gap-4 border-b pb-3">
+        {TABS.map((t) => (
+          <Skeleton key={t.label} className="h-5 w-20" />
+        ))}
+      </div>
+      <div className="grid gap-6 md:grid-cols-2">
+        <Skeleton className="h-56" />
+        <Skeleton className="h-56" />
+      </div>
     </div>
   );
 }

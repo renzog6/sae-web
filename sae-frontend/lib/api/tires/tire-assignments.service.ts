@@ -65,6 +65,21 @@ class TireAssignmentsServiceClass extends BaseApiService<
     );
   }
 
+  /** Ledger completo (montados y desmontados) de un equipo, más reciente primero */
+  async getByEquipment(equipmentId: number): Promise<TireAssignment[]> {
+    return ApiErrorHandler.handleApiCall(
+      async () => {
+        const response = await ApiClient.get<ApiResponse<TireAssignment[]>>(
+          `${this.basePath}/equipment/${equipmentId}`
+        );
+        return response.data;
+      },
+      this.constructor.name,
+      "getByEquipment",
+      { equipmentId }
+    );
+  }
+
   /** All open assignments */
   async getOpen(): Promise<TireAssignment[]> {
     return ApiErrorHandler.handleApiCall(

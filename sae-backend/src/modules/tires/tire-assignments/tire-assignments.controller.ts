@@ -1,5 +1,14 @@
 //filepath: sae-backend/src/tires/tire-assignments/tire-assignments.controller.ts
-import { Controller, Post, Body, Put, Param, Get, Query } from "@nestjs/common";
+import {
+  Controller,
+  Post,
+  Body,
+  Put,
+  Param,
+  Get,
+  Query,
+  ParseIntPipe,
+} from "@nestjs/common";
 import { TireAssignmentsService } from "./tire-assignments.service";
 import { MountTireDto } from "./dto/mount-tire.dto";
 import { UnmountTireDto } from "./dto/unmount-tire.dto";
@@ -31,6 +40,14 @@ export class TireAssignmentsController {
   @ApiOperation({ summary: "Get assignments history for a tire" })
   async history(@Param("tireId") tireId: string) {
     return this.svc.findByTire(+tireId);
+  }
+
+  @Get("equipment/:equipmentId")
+  @ApiOperation({
+    summary: "Get the assignment ledger (open and closed) of an equipment",
+  })
+  async byEquipment(@Param("equipmentId", ParseIntPipe) equipmentId: number) {
+    return this.svc.findByEquipment(equipmentId);
   }
 
   @Get("open")

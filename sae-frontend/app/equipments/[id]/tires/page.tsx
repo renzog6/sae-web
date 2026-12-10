@@ -1,220 +1,267 @@
 // filepath: sae-frontend/app/equipments/[id]/tires/page.tsx
 "use client";
 
-import { useParams } from "next/navigation";
-import { useTireAssignments } from "@/lib/hooks/useTires";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { ArrowLeft } from "lucide-react";
+import { useCallback, useMemo } from "react";
 import Link from "next/link";
+import { useParams } from "next/navigation";
+import { AlertTriangle, ArrowRight, CircleDot } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  ChassisAxleDiagram,
+  chassisFromEquipment,
+  type ChassisSlot,
+  type ChassisSlotState,
+} from "@/components/tire/chassis-axle-diagram";
+import { useEquipmentAxles } from "@/lib/hooks/useEquipments";
+import { useTireAssignments, useTirePositions } from "@/lib/hooks/useTires";
+import { axleShortLabel, slotShortLabel } from "@/lib/utils/axle-layout";
+import { formatDate } from "@/lib/utils/date";
+import { formatKm } from "@/lib/utils/format";
+import type { EquipmentAxle } from "@/lib/types/domain/equipment";
+import type {
+  TireAssignment,
+  TirePositionConfig,
+} from "@/lib/types/domain/tire";
+
+/** Las respuestas llegan como `T[]` o `{ data: T[] }` según el endpoint. */
+function asList<T>(data: unknown): T[] {
+  if (Array.isArray(data)) return data as T[];
+  const inner = (data as { data?: unknown } | null | undefined)?.data;
+  return Array.isArray(inner) ? (inner as T[]) : [];
+}
 
 export default function EquipmentTiresPage() {
-  const params = useParams();
+  const params = useParams<{ id: string }>();
+  const equipmentId = Number(params?.id);
 
-  const equipmentId = params?.id as string;
-
+  const { useGetAll: useGetAxles } = useEquipmentAxles();
+  const axlesQuery = useGetAxles({ equipmentId });
+  const { useGetByEquipment: usePositions } = useTirePositions();
+  const positionsQuery = usePositions(equipmentId);
   const { useGetOpenByEquipment } = useTireAssignments();
-  const {
-    data: tireAssignments,
-    isLoading,
-    error,
-  } = useGetOpenByEquipment(parseInt(equipmentId));
+  const assignmentsQuery = useGetOpenByEquipment(equipmentId);
 
-  if (isLoading) {
+  const axles = useMemo(
+    () => asList<EquipmentAxle>(axlesQuery.data),
+    [axlesQuery.data]
+  );
+  const positions = useMemo(
+    () => asList<TirePositionConfig>(positionsQuery.data),
+    [positionsQuery.data]
+  );
+  const chassis = useMemo(
+    () => chassisFromEquipment(axles, positions),
+    [axles, positions]
+  );
+
+  const byPosition = useMemo(() => {
+    const map = new Map<number, TireAssignment>();
+    for (const a of asList<TireAssignment>(assignmentsQuery.data))
+      map.set(a.positionConfigId, a);
+    return map;
+  }, [assignmentsQuery.data]);
+
+  const getSlotState = useCallback(
+    (slot: ChassisSlot): ChassisSlotState => {
+      const assignment = byPosition.get(Number(slot.id));
+      if (!assignment) return { mounted: false };
+      const model = assignment.tire?.model;
+      return {
+        mounted: true,
+        label: assignment.tire?.serialNumber,
+        details: [
+          `Serie ${assignment.tire?.serialNumber ?? "—"}`,
+          [model?.brand?.name, model?.name].filter(Boolean).join(" ") ||
+            undefined,
+          model?.size?.mainCode ? `Medida ${model.size.mainCode}` : undefined,
+          `Montado el ${formatDate(assignment.startDate)}`,
+        ].filter(Boolean) as string[],
+      };
+    },
+    [byPosition]
+  );
+
+  const rows = chassis.flatMap((axle) =>
+    axle.slots.map((slot) => ({ axle, slot, assignment: byPosition.get(Number(slot.id)) }))
+  );
+  const mounted = rows.filter((r) => r.assignment).length;
+
+  const isLoading =
+    axlesQuery.isLoading || positionsQuery.isLoading || assignmentsQuery.isLoading;
+  const isError =
+    axlesQuery.isError || positionsQuery.isError || assignmentsQuery.isError;
+  const manageHref = `/tires/assignments?equipmentId=${equipmentId}`;
+
+  if (isError) {
     return (
-      <div className="space-y-4 animate-pulse">
-        <div className="w-1/4 h-8 bg-gray-200 rounded"></div>
-        <div className="h-64 bg-gray-200 rounded"></div>
-      </div>
-    );
-  }
-
-  if (error || !tireAssignments) {
-    return (
-      <div className="text-center">
-        <h1 className="text-2xl font-bold text-destructive">Error</h1>
-        <p className="text-gray-600">
-          {(error as Error)?.message || "No se pudieron cargar los neumáticos"}
-        </p>
-        <Link href={`/equipments/${equipmentId}`}>
-          <Button className="mt-4">
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Volver al equipo
-          </Button>
-        </Link>
-      </div>
-    );
-  }
-
-  // El endpoint responde { data: [...] }
-  const assignments: any[] = Array.isArray(tireAssignments)
-    ? tireAssignments
-    : ((tireAssignments as any)?.data ?? []);
-
-  return (
-    <>
       <Card>
-        <CardContent className="space-y-6">
-          <div className="pt-4 border-t border-slate-200">
-            <div>
-              <h2 className="text-2xl font-semibold">Neumáticos Instalados</h2>
-              <p className="text-muted-foreground">
-                Lista completa de neumáticos actualmente instalados en este
-                equipo
-              </p>
-            </div>
-
-            {assignments.length === 0 ? (
-              <Card>
-                <CardContent className="py-8">
-                  <div className="text-center text-muted-foreground">
-                    <p className="text-lg">No hay neumáticos instalados</p>
-                    <p className="text-sm">
-                      Los neumáticos instalados aparecerán aquí
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
-            ) : (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {assignments.map((assignment: any) => (
-                  <Card
-                    key={assignment.id}
-                    className="transition-shadow hover:shadow-md"
-                  >
-                    <CardHeader className="pb-3">
-                      <div className="flex items-center justify-between">
-                        <CardTitle className="text-lg">
-                          {assignment.tire?.serialNumber ||
-                            `Neumático ${assignment.id}`}
-                        </CardTitle>
-                        <Badge variant="outline" className="text-xs">
-                          {assignment.positionConfig?.positionKey}
-                        </Badge>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="space-y-3">
-                      {/* Información del neumático */}
-                      <div className="space-y-2">
-                        <div className="flex justify-between text-sm">
-                          <span className="text-muted-foreground">Modelo:</span>
-                          <span className="font-medium">
-                            {assignment.tire?.model?.name || "N/A"}
-                          </span>
-                        </div>
-                        <div className="flex justify-between text-sm">
-                          <span className="text-muted-foreground">Marca:</span>
-                          <span className="font-medium">
-                            {assignment.tire?.model?.brand?.name || "N/A"}
-                          </span>
-                        </div>
-                        <div className="flex justify-between text-sm">
-                          <span className="text-muted-foreground">Medida:</span>
-                          <span className="font-medium">
-                            {assignment.tire?.model?.size?.mainCode || "N/A"}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Información de la instalación */}
-                      <div className="pt-3 space-y-2 border-t">
-                        <div className="flex justify-between text-sm">
-                          <span className="text-muted-foreground">Eje:</span>
-                          <span className="font-medium">
-                            {assignment.positionConfig?.axle?.order || "N/A"}
-                          </span>
-                        </div>
-                        <div className="flex justify-between text-sm">
-                          <span className="text-muted-foreground">Lado:</span>
-                          <span className="font-medium">
-                            {assignment.positionConfig?.side === "LEFT"
-                              ? "Izquierdo"
-                              : assignment.positionConfig?.side === "RIGHT"
-                                ? "Derecho"
-                                : assignment.positionConfig?.side || "N/A"}
-                          </span>
-                        </div>
-                        <div className="flex justify-between text-sm">
-                          <span className="text-muted-foreground">Tipo:</span>
-                          <span className="font-medium">
-                            {assignment.positionConfig?.isDual
-                              ? "Dual"
-                              : "Simple"}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Información de kilometraje */}
-                      {(assignment.kmAtStart || assignment.kmAtEnd) && (
-                        <div className="pt-3 space-y-2 border-t">
-                          <div className="flex justify-between text-sm">
-                            <span className="text-muted-foreground">
-                              KM Inicio:
-                            </span>
-                            <span className="font-medium">
-                              {assignment.kmAtStart?.toLocaleString() || "N/A"}
-                            </span>
-                          </div>
-                          {assignment.kmAtEnd && (
-                            <div className="flex justify-between text-sm">
-                              <span className="text-muted-foreground">
-                                KM Fin:
-                              </span>
-                              <span className="font-medium">
-                                {assignment.kmAtEnd.toLocaleString()}
-                              </span>
-                            </div>
-                          )}
-                          {assignment.kmAtStart && assignment.kmAtEnd && (
-                            <div className="flex justify-between text-sm">
-                              <span className="text-muted-foreground">
-                                KM Recorridos:
-                              </span>
-                              <span className="font-medium text-green-600">
-                                {(
-                                  assignment.kmAtEnd - assignment.kmAtStart
-                                ).toLocaleString()}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {/* Estado */}
-                      <div className="flex items-center justify-between pt-2">
-                        <span className="text-sm text-muted-foreground">
-                          Estado:
-                        </span>
-                        <Badge
-                          className={
-                            assignment.status === "ACTIVE"
-                              ? "bg-green-100 text-green-800"
-                              : "bg-gray-100 text-gray-800"
-                          }
-                        >
-                          {assignment.status === "ACTIVE"
-                            ? "Activo"
-                            : "Inactivo"}
-                        </Badge>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            )}
-
-            <div className="flex justify-center pt-4 border-t border-slate-200">
-              <Link href={`/equipments/${equipmentId}`}>
-                <Button variant="outline">
-                  <ArrowLeft className="w-4 h-4 mr-2" />
-                  Volver al equipo
-                </Button>
-              </Link>
-            </div>
-          </div>
+        <CardContent className="py-10 text-center text-sm text-muted-foreground">
+          No se pudieron cargar los neumáticos del equipo.{" "}
+          <button
+            type="button"
+            className="font-medium text-foreground underline underline-offset-4"
+            onClick={() => {
+              void axlesQuery.refetch();
+              void positionsQuery.refetch();
+              void assignmentsQuery.refetch();
+            }}
+          >
+            Reintentar
+          </button>
         </CardContent>
       </Card>
-    </>
+    );
+  }
+
+  if (!isLoading && rows.length === 0) {
+    return (
+      <Card>
+        <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
+          <CircleDot className="size-10 text-muted-foreground" aria-hidden />
+          <p className="font-medium">El equipo no tiene ejes configurados</p>
+          <p className="max-w-sm text-sm text-muted-foreground">
+            Configurá los ejes para poder montar neumáticos.
+          </p>
+          <Button asChild variant="outline" className="mt-2">
+            <Link href={`/equipments/${equipmentId}/axle-configurator`}>
+              Configurar ejes
+              <ArrowRight aria-hidden />
+            </Link>
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,22rem)_1fr]">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Disposición</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            {isLoading
+              ? "Cargando…"
+              : `${mounted} de ${rows.length} posiciones con neumático`}
+          </p>
+        </CardHeader>
+        <CardContent>
+          <ChassisAxleDiagram
+            axles={chassis}
+            mode="operational"
+            getSlotState={getSlotState}
+            isLoading={isLoading}
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <CardTitle className="text-base">Neumáticos montados</CardTitle>
+          <Button asChild size="sm">
+            <Link href={manageHref}>
+              Montar o desmontar
+              <ArrowRight aria-hidden />
+            </Link>
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="space-y-2">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <Skeleton key={i} className="h-9" />
+              ))}
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Posición</TableHead>
+                  <TableHead>Neumático</TableHead>
+                  <TableHead>Marca y modelo</TableHead>
+                  <TableHead>Medida</TableHead>
+                  <TableHead>Montado</TableHead>
+                  <TableHead className="text-right">Km acumulados</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map(({ axle, slot, assignment }) => {
+                  const tire = assignment?.tire;
+                  const size = tire?.model?.size?.mainCode;
+                  const sizeMismatch =
+                    !!size && !!axle.tireSize && size !== axle.tireSize;
+                  return (
+                    <TableRow key={slot.id}>
+                      <TableCell className="whitespace-nowrap">
+                        <span className="font-medium">
+                          {slotShortLabel(slot)}
+                        </span>{" "}
+                        <span className="text-muted-foreground">
+                          · {axleShortLabel(axle)}
+                        </span>
+                      </TableCell>
+                      {tire ? (
+                        <>
+                          <TableCell>
+                            <Link
+                              href={`/tires/${tire.id}`}
+                              className="font-mono font-medium underline-offset-4 hover:underline"
+                            >
+                              {tire.serialNumber}
+                            </Link>
+                          </TableCell>
+                          <TableCell>
+                            {[tire.model?.brand?.name, tire.model?.name]
+                              .filter(Boolean)
+                              .join(" ") || "—"}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            {size ?? "—"}
+                            {sizeMismatch && (
+                              <span
+                                className="ml-1 inline-flex items-center text-amber-600 dark:text-amber-400"
+                                title={`El eje usa ${axle.tireSize}`}
+                              >
+                                <AlertTriangle className="size-3.5" aria-hidden />
+                                <span className="sr-only">
+                                  Distinta a la del eje ({axle.tireSize})
+                                </span>
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            {formatDate(assignment.startDate)}
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            {formatKm(tire.totalKm)}
+                          </TableCell>
+                        </>
+                      ) : (
+                        <TableCell
+                          colSpan={5}
+                          className="text-muted-foreground"
+                        >
+                          Sin neumático
+                          {axle.tireSize ? ` · usa ${axle.tireSize}` : ""}
+                        </TableCell>
+                      )}
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   );
 }

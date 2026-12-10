@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import {
-  ArrowLeft,
   CircleDot,
   LayoutTemplate,
   Search,
@@ -155,12 +154,12 @@ export default function AxleConfiguratorPage() {
   };
 
   return (
-    <div className="space-y-6 border-t border-slate-200 pt-4">
+    <div className="space-y-6">
       {/* Encabezado */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-semibold">Configuración de Ejes</h2>
-          <p className="text-muted-foreground">
+          <h2 className="text-lg font-semibold">Configuración de ejes</h2>
+          <p className="text-sm text-muted-foreground">
             Elegí una plantilla para generar todos los ejes y posiciones del
             equipo en un paso, o ajustá ejes manualmente.
           </p>
@@ -174,12 +173,6 @@ export default function AxleConfiguratorPage() {
               </Link>
             </Button>
           )}
-          <Button variant="outline" asChild>
-            <Link href={`/equipments/${equipmentId}`}>
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              Volver al equipo
-            </Link>
-          </Button>
         </div>
       </div>
 

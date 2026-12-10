@@ -13372,6 +13372,35 @@
         ]
       }
     },
+    "/api/tires/assignments/equipment/{equipmentId}": {
+      "get": {
+        "operationId": "TireAssignmentsController_byEquipment",
+        "parameters": [
+          {
+            "name": "equipmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the assignment ledger (open and closed) of an equipment",
+        "tags": [
+          "tire-assignments"
+        ]
+      }
+    },
     "/api/tires/assignments/open": {
       "get": {
         "operationId": "TireAssignmentsController_open",

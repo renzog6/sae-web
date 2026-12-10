@@ -1,254 +1,164 @@
 ﻿// filepath: sae-frontend/app/equipments/[id]/page.tsx
 "use client";
 
-import { useParams } from "next/navigation";
-import { useEquipments } from "@/lib/hooks/useEquipments";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { ArrowLeft } from "lucide-react";
+import type { ReactNode } from "react";
 import Link from "next/link";
-import { EquipmentStatus } from "@/lib/types/shared/enums";
-import { equipmentStatusLabels } from "@/lib/constants";
+import { useParams } from "next/navigation";
+import { ArrowRight } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { useEquipments } from "@/lib/hooks/useEquipments";
+import { fuelTypeLabels } from "@/lib/constants";
+import { formatDate } from "@/lib/utils/date";
+import { formatText } from "@/lib/utils/format";
+import { isSpareAxle } from "@/lib/utils/axle-layout";
+import { cn } from "@/lib/utils";
 
-const statusColors: Record<EquipmentStatus, string> = {
-  ACTIVE: "bg-green-100 text-green-800",
-  INACTIVE: "bg-gray-100 text-gray-800",
-  MAINTENANCE: "bg-yellow-100 text-yellow-800",
-  RETIRED: "bg-red-100 text-red-800",
-  SOLD: "bg-purple-100 text-purple-800",
-};
+/** Par etiqueta/valor; muestra "—" si no hay valor, así la grilla no salta. */
+function Field({
+  label,
+  children,
+  mono,
+}: {
+  label: string;
+  children?: ReactNode;
+  mono?: boolean;
+}) {
+  const empty =
+    children === null ||
+    children === undefined ||
+    (typeof children === "string" && children.trim() === "");
+  return (
+    <div className="space-y-1">
+      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+      <dd
+        className={cn(
+          "text-sm break-words",
+          mono && "font-mono",
+          empty && "text-muted-foreground"
+        )}
+      >
+        {empty ? formatText(null) : children}
+      </dd>
+    </div>
+  );
+}
+
+function Section({
+  title,
+  action,
+  children,
+  className,
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <Card className={className}>
+      <CardHeader className="flex flex-row items-center justify-between gap-2">
+        <CardTitle className="text-base">{title}</CardTitle>
+        {action}
+      </CardHeader>
+      <CardContent>
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4">{children}</dl>
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function EquipmentDetailPage() {
-  const params = useParams();
-  const id = params?.id as string;
+  const params = useParams<{ id: string }>();
+  const { useGetById } = useEquipments();
+  // El layout ya cargó el equipo: esto sale de la caché de TanStack Query.
+  const { data: equipment } = useGetById(Number(params?.id));
+  if (!equipment) return null;
 
-  const { useGetById: useEquipmentDetail } = useEquipments();
-
-  const equipmentId = id ? parseInt(id) : 0;
-
-  const { data: equipment, isLoading, error } = useEquipmentDetail(equipmentId);
-
-  if (isLoading) {
-    return (
-      <div className="space-y-4 animate-pulse">
-        <div className="w-1/4 h-8 bg-gray-200 rounded"></div>
-        <div className="h-64 bg-gray-200 rounded"></div>
-      </div>
-    );
-  }
-
-  if (error || !equipment) {
-    return (
-      <div className="text-center">
-        <h1 className="text-2xl font-bold text-destructive">Error</h1>
-        <p className="text-gray-600">
-          {(error as Error)?.message || "Equipo no encontrado"}
-        </p>
-        <Link href="/equipments/list">
-          <Button className="mt-4">
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Volver a la lista
-          </Button>
-        </Link>
-      </div>
-    );
-  }
+  const axles = equipment.EquipmentAxle ?? [];
+  const rollingAxles = axles.filter((a) => !isSpareAxle(a.axleType));
+  const wheelCount = rollingAxles.reduce(
+    (n, a) => n + (a.tirePositions?.length ?? a.wheelCount ?? 0),
+    0
+  );
+  const spareCount = axles
+    .filter((a) => isSpareAxle(a.axleType))
+    .reduce((n, a) => n + (a.tirePositions?.length ?? a.wheelCount ?? 0), 0);
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {/* Información básica */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Información Básica</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div>
-              <label className="text-sm font-medium text-gray-500">
-                Estado
-              </label>
-              <div className="mt-1">
-                <Badge
-                  className={statusColors[equipment.status as EquipmentStatus]}
-                >
-                  {equipmentStatusLabels[equipment.status as EquipmentStatus]}
-                </Badge>
-              </div>
-            </div>
+    <div className="grid gap-6 lg:grid-cols-2">
+      <Section title="General">
+        <Field label="Código interno" mono>
+          {equipment.internalCode}
+        </Field>
+        <Field label="Nombre">{equipment.name}</Field>
+        <Field label="Año">{equipment.year}</Field>
+        <Field label="Color">{equipment.color}</Field>
+        <Field label="Combustible">
+          {equipment.fuelType ? fuelTypeLabels[equipment.fuelType] : null}
+        </Field>
+        <Field label="Empresa">{equipment.company?.name}</Field>
+      </Section>
 
-            {equipment.internalCode && (
-              <div>
-                <label className="text-sm font-medium text-gray-500">
-                  Código Interno
-                </label>
-                <p className="mt-1">{equipment.internalCode}</p>
-              </div>
-            )}
+      <Section title="Clasificación">
+        <Field label="Categoría">{equipment.category?.name}</Field>
+        <Field label="Tipo">{equipment.type?.name}</Field>
+        <Field label="Marca">{equipment.model?.brand?.name}</Field>
+        <Field label="Modelo">
+          {equipment.model &&
+            [equipment.model.name, equipment.model.year]
+              .filter(Boolean)
+              .join(" · ")}
+        </Field>
+      </Section>
 
-            {equipment.name && (
-              <div>
-                <label className="text-sm font-medium text-gray-500">
-                  Nombre
-                </label>
-                <p className="mt-1">{equipment.name}</p>
-              </div>
-            )}
+      <Section title="Identificación">
+        <Field label="Patente" mono>
+          {equipment.licensePlate}
+        </Field>
+        <Field label="Chasis" mono>
+          {equipment.chassis}
+        </Field>
+        <Field label="Motor" mono>
+          {equipment.engine}
+        </Field>
+      </Section>
 
-            {equipment.year && (
-              <div>
-                <label className="text-sm font-medium text-gray-500">Año</label>
-                <p className="mt-1">{equipment.year}</p>
-              </div>
-            )}
+      <Section
+        title="Ejes y ruedas"
+        action={
+          <Button asChild variant="ghost" size="sm">
+            <Link href={`/equipments/${equipment.id}/axle-configurator`}>
+              Configurar
+              <ArrowRight aria-hidden />
+            </Link>
+          </Button>
+        }
+      >
+        <Field label="Ejes">
+          {rollingAxles.length ? String(rollingAxles.length) : null}
+        </Field>
+        <Field label="Ruedas">{wheelCount ? String(wheelCount) : null}</Field>
+        <Field label="Auxilios">{spareCount ? String(spareCount) : null}</Field>
+        <Field label="Plantilla">{equipment.axleTemplate?.name}</Field>
+      </Section>
 
-            {equipment.color && (
-              <div>
-                <label className="text-sm font-medium text-gray-500">
-                  Color
-                </label>
-                <p className="mt-1">{equipment.color}</p>
-              </div>
-            )}
-
-            {equipment.fuelType && (
-              <div>
-                <label className="text-sm font-medium text-gray-500">
-                  Tipo de Combustible
-                </label>
-                <p className="mt-1">
-                  {equipment.fuelType === "DIESEL"
-                    ? "Diésel"
-                    : equipment.fuelType === "GASOLINE"
-                      ? "Nafta/Gasolina"
-                      : equipment.fuelType === "ELECTRIC"
-                        ? "Eléctrico"
-                        : equipment.fuelType === "HYBRID"
-                          ? "Híbrido"
-                          : equipment.fuelType === "LPG" ||
-                              equipment.fuelType === "CNG"
-                            ? "GNC"
-                            : "Ninguno"}
-                </p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Identificación */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Identificación</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {equipment.licensePlate && (
-              <div>
-                <label className="text-sm font-medium text-gray-500">
-                  Patente
-                </label>
-                <p className="mt-1">{equipment.licensePlate}</p>
-              </div>
-            )}
-
-            {equipment.chassis && (
-              <div>
-                <label className="text-sm font-medium text-gray-500">
-                  Chasis
-                </label>
-                <p className="mt-1">{equipment.chassis}</p>
-              </div>
-            )}
-
-            {equipment.engine && (
-              <div>
-                <label className="text-sm font-medium text-gray-500">
-                  Motor
-                </label>
-                <p className="mt-1">{equipment.engine}</p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Clasificación */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Clasificación</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {equipment.category && (
-              <div>
-                <label className="text-sm font-medium text-gray-500">
-                  Categoría
-                </label>
-                <p className="mt-1">{equipment.category.name}</p>
-              </div>
-            )}
-
-            {equipment.type && (
-              <div>
-                <label className="text-sm font-medium text-gray-500">
-                  Tipo
-                </label>
-                <p className="mt-1">{equipment.type.name}</p>
-              </div>
-            )}
-
-            {equipment.model && (
-              <div>
-                <label className="text-sm font-medium text-gray-500">
-                  Modelo
-                </label>
-                <p className="mt-1">{equipment.model.name}</p>
-                {equipment.model.year && (
-                  <p className="text-xs text-gray-500">
-                    Año {equipment.model.year}
-                  </p>
-                )}
-              </div>
-            )}
-
-            {(equipment.company as any) && (
-              <div>
-                <label className="text-sm font-medium text-gray-500">
-                  Empresa
-                </label>
-                <p className="mt-1">
-                  {(equipment.company as any)?.name || "N/A"}
-                </p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Descripción */}
-        {(equipment.description || equipment.observation) && (
-          <Card className="md:col-span-2 lg:col-span-3">
-            <CardHeader>
-              <CardTitle>Detalles Adicionales</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {equipment.description && (
-                <div>
-                  <label className="text-sm font-medium text-gray-500">
-                    Descripción
-                  </label>
-                  <p className="mt-1">{equipment.description}</p>
-                </div>
-              )}
-
-              {equipment.observation && (
-                <div>
-                  <label className="text-sm font-medium text-gray-500">
-                    Observaciones
-                  </label>
-                  <p className="mt-1">{equipment.observation}</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        )}
-      </div>
+      <Section title="Notas" className="lg:col-span-2">
+        <Field label="Descripción">
+          {equipment.description && (
+            <span className="whitespace-pre-line">{equipment.description}</span>
+          )}
+        </Field>
+        <Field label="Observaciones">
+          {equipment.observation && (
+            <span className="whitespace-pre-line">{equipment.observation}</span>
+          )}
+        </Field>
+        <Field label="Alta">{formatDate(equipment.createdAt)}</Field>
+        <Field label="Última modificación">
+          {formatDate(equipment.updatedAt)}
+        </Field>
+      </Section>
     </div>
   );
 }

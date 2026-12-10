@@ -53,6 +53,9 @@ export function Header({ onMenuClick }: HeaderProps) {
     vacations: "Vacaciones",
     new: "Nuevo",
     edit: "Editar",
+    history: "Historial",
+    "axle-configurator": "Ejes",
+    "axle-templates": "Plantillas de ejes",
   };
 
   const segments = (pathname || "/")
