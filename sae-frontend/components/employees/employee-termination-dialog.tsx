@@ -15,7 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { useToast } from "@/components/ui/toaster";
+import { toast } from "sonner";
 import { useTerminateEmployee } from "@/lib/hooks/useEmployees";
 import { employeeTerminationReasonLabels } from "@/lib/constants";
 import {
@@ -50,7 +50,6 @@ export function EmployeeTerminationDialog({
   hireDate,
   onSuccess,
 }: EmployeeTerminationDialogProps) {
-  const { toast } = useToast();
   const terminationMutation = useTerminateEmployee();
   const form = useForm<EmployeeTerminationFormInput>({
     resolver: zodResolver(employeeTerminationSchema),
@@ -78,19 +77,15 @@ export function EmployeeTerminationDialog({
         id: employeeId,
         dto: data,
       });
-      toast({
-        title: "Baja registrada",
+      toast.success("Baja registrada", {
         description: `Se registró la baja laboral de ${employeeName}. El legajo y sus documentos se conservaron.`,
-        variant: "success",
       });
       onOpenChange(false);
       onSuccess?.();
     } catch (error) {
-      toast({
-        title: "No se pudo registrar la baja",
+      toast.error("No se pudo registrar la baja", {
         description:
-          error instanceof Error ? error.message : "Intenta nuevamente.",
-        variant: "error",
+          error instanceof Error ? error.message : "Intentá nuevamente.",
       });
     }
   }

@@ -6,9 +6,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, SquarePen } from "lucide-react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Form,
@@ -18,17 +20,21 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { EmptyState, PanelCard } from "@/components/treasury/treasury-ui";
 import { AddressDialog } from "@/components/addresses/address-dialog";
 import { ContactDialog } from "@/components/contacts/contact-dialog";
 
-import { useUpdateEmployeeApplication } from "@/lib/hooks/useEmployees";
 import {
-  Employee,
+  invalidateEmployeeDetail,
+  useUpdateEmployeeApplication,
+} from "@/lib/hooks/useEmployees";
+import {
+  type Employee,
   EmployeeStatus,
   Gender,
   MaritalStatus,
 } from "@/lib/types/domain/employee";
-import { employeeStatusLabels } from "@/lib/constants";
+import { employeeStatusLabels, genderLabels, maritalLabels } from "@/lib/constants";
 import {
   employeeToUpdateForm,
   updateEmployeeSchema,
@@ -41,76 +47,92 @@ import {
   type UpdatePersonFormInput,
   type UpdatePersonFormData,
 } from "@/lib/validations/person";
+import type { AddressFormData } from "@/lib/validations/location";
+import type { ContactFormData } from "@/lib/validations/contact";
 import { useAddresses } from "@/lib/hooks/useLocations";
 import { useContacts } from "@/lib/hooks/useContacts";
 import type { Address } from "@/lib/types/shared/location";
 import type { Contact } from "@/lib/types/domain/contact";
-import { genderLabels, maritalLabels } from "@/lib/constants";
+import { toDateInput } from "@/lib/utils/date";
 
 interface EmployeeEditFormProps {
   employee: Employee;
-  employeeId: number;
   categories: { id: number; name: string }[];
   positions: { id: number; name: string }[];
-  isLoading?: boolean;
-  fetchError?: Error | null;
 }
 
 const selectClass =
-  "w-full h-10 px-2 border rounded border-input text-foreground bg-background";
+  "h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+const errorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : "Intentá nuevamente.";
+
+/** "YYYY-MM-DD" del input de fecha a ISO; undefined si se borró. */
+const dateInputToIso = (value: string) =>
+  value ? new Date(value).toISOString() : undefined;
+
+function formatAddress(addr: Address) {
+  return [
+    addr.reference && `${addr.reference}:`,
+    `${addr.street ?? ""} ${addr.number ?? ""}`.trim(),
+    addr.floor && `piso ${addr.floor}`,
+    addr.apartment && `depto ${addr.apartment}`,
+    addr.city?.name &&
+      `— ${addr.city.name}${addr.city.postalCode ? ` (${addr.city.postalCode})` : ""}`,
+    addr.city?.province?.name && `, ${addr.city.province.name}`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
 
 export function EmployeeEditForm({
   employee,
-  employeeId,
   categories,
   positions,
-  isLoading,
-  fetchError,
 }: EmployeeEditFormProps) {
   const queryClient = useQueryClient();
-  const updateEmployeeApplicationMutation = useUpdateEmployeeApplication();
-  const [error, setError] = useState<string | null>(null);
+  const employeeId = employee.id;
+  const personId = employee.personId;
+  // Una mutación por formulario, para que cada botón muestre su propio estado.
+  const updatePerson = useUpdateEmployeeApplication();
+  const updateEmployee = useUpdateEmployeeApplication();
 
-  const personId = employee?.personId;
-
-  // ─── Address hooks ────────────────────────────────────────────────────────
-  const {
-    useByPerson: useAddressesByPerson,
-    useCreate: useCreateAddress,
-    useUpdate: useUpdateAddress,
-    useDelete: useDeleteAddress,
-  } = useAddresses();
-  const { data: personAddresses } = useAddressesByPerson(personId ?? 0);
-  const createAddressMut = useCreateAddress();
-  const updateAddressMut = useUpdateAddress();
-  const deleteAddressMut = useDeleteAddress();
-
+  // ─── Direcciones y contactos ────────────────────────────────────────────
+  const addresses = useAddresses();
+  const { data: personAddresses } = addresses.useByPerson(personId ?? 0);
+  const createAddress = addresses.useCreate();
+  const updateAddress = addresses.useUpdate();
+  const deleteAddress = addresses.useDelete();
   const [addressOpen, setAddressOpen] = useState(false);
-  const [editingAddress, setEditingAddress] = useState<any | undefined>(undefined);
+  const [editingAddress, setEditingAddress] = useState<Address | undefined>();
 
-  // ─── Contact hooks ────────────────────────────────────────────────────────
-  const {
-    useByPerson: useContactsByPerson,
-    useCreate: useCreateContact,
-    useUpdate: useUpdateContact,
-    useDelete: useDeleteContact,
-  } = useContacts();
-  const { data: personContacts } = useContactsByPerson(personId);
-  const createContactMut = useCreateContact();
-  const updateContactMut = useUpdateContact();
-  const deleteContactMut = useDeleteContact();
-
+  const contacts = useContacts();
+  const { data: personContacts } = contacts.useByPerson(personId);
+  const createContact = contacts.useCreate();
+  const updateContact = contacts.useUpdate();
+  const deleteContact = contacts.useDelete();
   const [contactOpen, setContactOpen] = useState(false);
-  const [editingContact, setEditingContact] = useState<any | undefined>(undefined);
+  const [editingContact, setEditingContact] = useState<Contact | undefined>();
 
-  const displayAddresses = employee?.person?.address
-    ? [employee.person.address]
-    : personAddresses ?? [];
+  const displayAddresses: Address[] =
+    personAddresses ?? (employee.person?.address ? [employee.person.address] : []);
 
-  // ─── Employee (Datos Laborales) form ─────────────────────────────────────
+  /** Callbacks de las mutaciones de dirección y contacto: refrescan la persona y el detalle. */
+  const relatedCallbacks = (kind: "addresses" | "contacts", success: string) => ({
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [kind, "byPerson", personId] });
+      invalidateEmployeeDetail(queryClient, employeeId);
+      toast.success(success);
+    },
+    onError: (error: unknown) =>
+      toast.error("No se pudieron guardar los cambios", {
+        description: errorMessage(error),
+      }),
+  });
+
+  // ─── Datos laborales ────────────────────────────────────────────────────
   const employeeDefaults = useMemo(() => {
-    if (!employee) return undefined;
-    const base = employeeToUpdateForm(employee as Employee);
+    const base = employeeToUpdateForm(employee);
     return {
       companyId: base.companyId ?? 1,
       employeeCode: base.employeeCode,
@@ -125,398 +147,515 @@ export function EmployeeEditForm({
 
   const form = useForm<UpdateEmployeeFormInput>({
     resolver: zodResolver(updateEmployeeSchema),
-    defaultValues: employeeDefaults,
     values: employeeDefaults,
   });
 
-  async function handleSubmit(data: UpdateEmployeeFormInput) {
-    setError(null);
-    try {
-      await updateEmployeeApplicationMutation.mutateAsync({
+  function handleSubmit(data: UpdateEmployeeFormInput) {
+    updateEmployee.mutate(
+      {
         id: employeeId,
         data: {
           personData: {},
           employeeData: data as unknown as UpdateEmployeeFormData,
         },
-      });
-    } catch (e: any) {
-      setError((e as Error)?.message || "Error al guardar datos laborales");
-    }
+      },
+      {
+        onSuccess: () => toast.success("Datos laborales guardados"),
+        onError: (error) =>
+          toast.error("No se pudieron guardar los datos laborales", {
+            description: errorMessage(error),
+          }),
+      },
+    );
   }
 
-  // ─── Person (Datos Personales) form ──────────────────────────────────────
-  const personDefaults = useMemo(() => {
-    if (!employee?.person) return undefined;
-    return personToUpdateForm(employee.person);
-  }, [employee?.person]);
+  // ─── Datos personales ───────────────────────────────────────────────────
+  const personDefaults = useMemo(
+    () => (employee.person ? personToUpdateForm(employee.person) : undefined),
+    [employee.person],
+  );
 
   const personForm = useForm<UpdatePersonFormInput>({
     resolver: zodResolver(updatePersonSchema),
-    defaultValues: personDefaults,
     values: personDefaults,
   });
 
-  async function handlePersonSubmit(data: UpdatePersonFormInput) {
-    setError(null);
-    try {
-      await updateEmployeeApplicationMutation.mutateAsync({
+  function handlePersonSubmit(data: UpdatePersonFormInput) {
+    updatePerson.mutate(
+      {
         id: employeeId,
         data: {
           personData: data as unknown as UpdatePersonFormData,
           employeeData: {},
         },
-      });
-    } catch (e: any) {
-      setError((e as Error)?.message || "Error al guardar datos personales");
-    }
+      },
+      {
+        onSuccess: () => toast.success("Datos personales guardados"),
+        onError: (error) =>
+          toast.error("No se pudieron guardar los datos personales", {
+            description: errorMessage(error),
+          }),
+      },
+    );
   }
 
   return (
-    <div className="space-y-8">
-      {(error || fetchError) && (
-        <div className="p-3 text-sm text-destructive border border-destructive/30 rounded-md bg-destructive/10">
-          {error || (fetchError as any)?.message}
-        </div>
-      )}
+    <div className="space-y-6">
+      <PanelCard title="Datos personales">
+        <Form {...personForm}>
+          <form
+            onSubmit={personForm.handleSubmit(handlePersonSubmit)}
+            className="space-y-4"
+          >
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <FormField
+                control={personForm.control}
+                name="firstName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Nombre</FormLabel>
+                    <FormControl>
+                      <Input {...field} value={field.value ?? ""} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={personForm.control}
+                name="lastName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Apellido</FormLabel>
+                    <FormControl>
+                      <Input {...field} value={field.value ?? ""} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={personForm.control}
+                name="birthDate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Fecha de nacimiento</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="date"
+                        value={toDateInput(field.value as string | undefined)}
+                        onChange={(e) => field.onChange(dateInputToIso(e.target.value))}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={personForm.control}
+                name="dni"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>DNI</FormLabel>
+                    <FormControl>
+                      <Input {...field} value={field.value ?? ""} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <div className="space-y-2">
+                <Label htmlFor="employee-cuil">CUIL</Label>
+                <Input
+                  id="employee-cuil"
+                  value={employee.person?.cuil ?? ""}
+                  readOnly
+                  className="bg-muted"
+                />
+              </div>
+              <FormField
+                control={personForm.control}
+                name="gender"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Género</FormLabel>
+                    <FormControl>
+                      <select
+                        className={selectClass}
+                        value={field.value ?? Gender.OTHER}
+                        onChange={(e) => field.onChange(e.target.value as Gender)}
+                      >
+                        {Object.values(Gender).map((g) => (
+                          <option key={g} value={g}>
+                            {genderLabels[g]}
+                          </option>
+                        ))}
+                      </select>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={personForm.control}
+                name="maritalStatus"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Estado civil</FormLabel>
+                    <FormControl>
+                      <select
+                        className={selectClass}
+                        value={field.value ?? MaritalStatus.SINGLE}
+                        onChange={(e) => field.onChange(e.target.value as MaritalStatus)}
+                      >
+                        {Object.values(MaritalStatus).map((m) => (
+                          <option key={m} value={m}>
+                            {maritalLabels[m]}
+                          </option>
+                        ))}
+                      </select>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={personForm.control}
+                name="information"
+                render={({ field }) => (
+                  <FormItem className="md:col-span-3">
+                    <FormLabel>Información</FormLabel>
+                    <FormControl>
+                      <Textarea placeholder="Notas" {...field} value={field.value ?? ""} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+            <div className="flex justify-end">
+              <Button type="submit" disabled={updatePerson.isPending}>
+                {updatePerson.isPending ? "Guardando…" : "Guardar datos personales"}
+              </Button>
+            </div>
+          </form>
+        </Form>
+      </PanelCard>
 
-      {/* Datos Personales */}
-      {!isLoading && employee && (
-        <section className="pt-4 border-t border-border">
-          <h2 className="mb-2 text-lg font-semibold text-foreground">
-            Datos Personales
-          </h2>
-          <Form {...personForm}>
-            <form
-              onSubmit={personForm.handleSubmit(handlePersonSubmit)}
-              className="space-y-3"
+      <div className="grid gap-6 lg:grid-cols-2">
+        <PanelCard
+          title="Domicilios"
+          actions={
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setEditingAddress(undefined);
+                setAddressOpen(true);
+              }}
+              disabled={!personId}
             >
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                <FormField
-                  control={personForm.control}
-                  name="firstName"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Nombre</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Nombre" value={field.value ?? ""} onChange={field.onChange} onBlur={field.onBlur} name={field.name} ref={field.ref} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={personForm.control}
-                  name="lastName"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Apellido</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Apellido" value={field.value ?? ""} onChange={field.onChange} onBlur={field.onBlur} name={field.name} ref={field.ref} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={personForm.control}
-                  name="birthDate"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Fecha de Nacimiento</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="date"
-                          value={field.value ? (field.value as string).substring(0, 10) : ""}
-                          onChange={(e) => field.onChange(e.target.value ? new Date(e.target.value).toISOString() : undefined)}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={personForm.control}
-                  name="dni"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>DNI</FormLabel>
-                      <FormControl>
-                        <Input placeholder="DNI" value={field.value ?? ""} onChange={field.onChange} onBlur={field.onBlur} name={field.name} ref={field.ref} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <div>
-                  <label className="text-sm text-muted-foreground">CUIL</label>
-                  <Input value={employee.person?.cuil ?? ""} readOnly className="bg-muted" />
-                </div>
-                <FormField
-                  control={personForm.control}
-                  name="gender"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Género</FormLabel>
-                      <FormControl>
-                        <select className={selectClass} value={field.value ?? Gender.OTHER} onChange={(e) => field.onChange(e.target.value as Gender)}>
-                          {Object.values(Gender).map((g) => (<option key={g} value={g}>{genderLabels[g]}</option>))}
-                        </select>
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={personForm.control}
-                  name="maritalStatus"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Estado Civil</FormLabel>
-                      <FormControl>
-                        <select className={selectClass} value={field.value ?? MaritalStatus.SINGLE} onChange={(e) => field.onChange(e.target.value as MaritalStatus)}>
-                          {Object.values(MaritalStatus).map((m) => (<option key={m} value={m}>{maritalLabels[m]}</option>))}
-                        </select>
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={personForm.control}
-                  name="information"
-                  render={({ field }) => (
-                    <FormItem className="md:col-span-3">
-                      <FormLabel>Información</FormLabel>
-                      <FormControl>
-                        <Textarea placeholder="Notas" value={field.value ?? ""} onChange={field.onChange} onBlur={field.onBlur} name={field.name} ref={field.ref} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button type="submit" disabled={updateEmployeeApplicationMutation.isPending}>
-                  {updateEmployeeApplicationMutation.isPending ? "Guardando..." : "Guardar Datos Personales"}
-                </Button>
-              </div>
-            </form>
-          </Form>
-        </section>
-      )}
-
-      {/* Direcciones */}
-      <section className="pt-4 border-t border-border">
-        <div className="flex items-center gap-4 mb-2">
-          <h2 className="w-24 text-lg font-semibold text-foreground">Direcciones</h2>
-          <Button size="sm" variant="outline" onClick={() => setAddressOpen(true)} disabled={!personId}>
-            <Plus />
-          </Button>
-        </div>
-        <div className="space-y-2">
-          {displayAddresses?.length ? (
-            displayAddresses.map((addr: Address) => (
-              <div key={addr.id ?? `${addr.street}-${addr.number}-${addr.cityId}`} className="flex items-center justify-between p-3 border rounded-lg border-border bg-muted/30">
-                <span className="text-foreground">
-                  {addr.reference ? `${addr.reference} : ` : ""}
-                  {addr.street ?? ""} {addr.number ?? ""}
-                  {addr.floor ? `, ${addr.floor}` : ""}
-                  {addr.apartment ? ` ${addr.apartment}` : ""}
-                  {addr.city?.name ? ` - ${addr.city.name}` : ""}
-                  {addr.city?.postalCode ? ` (${addr.city.postalCode})` : ""}
-                  {addr.city?.province?.name ? ` - ${addr.city.province.name}` : ""}
-                </span>
-                <Button size="sm" variant="outline" onClick={() => { setEditingAddress(addr as any); setAddressOpen(true); }}>
-                  <SquarePen />
-                </Button>
-              </div>
-            ))
+              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              Agregar
+            </Button>
+          }
+        >
+          {displayAddresses.length ? (
+            <ul className="space-y-2">
+              {displayAddresses.map((addr) => (
+                <li
+                  key={addr.id ?? `${addr.street}-${addr.number}-${addr.cityId}`}
+                  className="flex items-center justify-between gap-2 rounded-lg border p-3 text-sm"
+                >
+                  <span>{formatAddress(addr)}</span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label="Editar domicilio"
+                    onClick={() => {
+                      setEditingAddress(addr);
+                      setAddressOpen(true);
+                    }}
+                  >
+                    <SquarePen className="h-4 w-4" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
           ) : (
-            <div className="text-sm text-muted-foreground">Sin direcciones</div>
+            <EmptyState>Sin domicilios.</EmptyState>
           )}
-        </div>
-      </section>
+        </PanelCard>
 
-      {/* Contactos */}
-      <section className="pt-4 border-t border-border">
-        <div className="flex items-center gap-4 mb-2">
-          <h2 className="w-24 text-lg font-semibold text-foreground">Contactos</h2>
-          <Button size="sm" variant="outline" onClick={() => setContactOpen(true)} disabled={!personId}>
-            <Plus />
-          </Button>
-        </div>
-        <div className="space-y-2">
+        <PanelCard
+          title="Contactos"
+          actions={
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setEditingContact(undefined);
+                setContactOpen(true);
+              }}
+              disabled={!personId}
+            >
+              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              Agregar
+            </Button>
+          }
+        >
           {personContacts?.length ? (
-            personContacts.map((c: Contact) => (
-              <div key={c.id} className="flex items-center justify-between p-3 border rounded-lg border-border bg-muted/30">
-                <div className="flex items-center gap-2 text-foreground">
-                  <span className="font-medium">{c.type}</span>
-                  <span>{c.label ?? "Sin etiqueta"}</span>
-                  <span className="text-muted-foreground">·</span>
-                  <span className="font-mono">{c.value}</span>
-                  {c.information && <span className="text-muted-foreground">— {c.information}</span>}
-                </div>
-                <Button size="sm" variant="outline" onClick={() => { setEditingContact(c as any); setContactOpen(true); }}>
-                  <SquarePen />
-                </Button>
-              </div>
-            ))
+            <ul className="space-y-2">
+              {personContacts.map((c: Contact) => (
+                <li
+                  key={c.id}
+                  className="flex items-center justify-between gap-2 rounded-lg border p-3 text-sm"
+                >
+                  <div className="min-w-0">
+                    <p className="break-all font-medium">{c.value}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {[c.label ?? c.type, c.information].filter(Boolean).join(" · ")}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label="Editar contacto"
+                    onClick={() => {
+                      setEditingContact(c);
+                      setContactOpen(true);
+                    }}
+                  >
+                    <SquarePen className="h-4 w-4" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
           ) : (
-            <div className="text-sm text-muted-foreground">Sin contactos</div>
+            <EmptyState>Sin contactos.</EmptyState>
           )}
-        </div>
-      </section>
+        </PanelCard>
+      </div>
 
-      {/* Datos Laborales */}
-      {!isLoading && employee && (
-        <section className="pt-4 border-t border-border">
-          <h2 className="mb-2 text-lg font-semibold text-foreground">Datos Laborales</h2>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-3">
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                <FormField
-                  control={form.control}
-                  name="employeeCode"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Código Empleado</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Legajo interno" value={field.value ?? ""} onChange={field.onChange} onBlur={field.onBlur} name={field.name} ref={field.ref} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <div>
-                  <label className="text-sm text-muted-foreground">CUIL (desde Persona)</label>
-                  <Input value={employee.person?.cuil ?? ""} readOnly className="bg-muted" />
-                </div>
-                <FormField
-                  control={form.control}
-                  name="status"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Estado</FormLabel>
-                      <FormControl>
-                        <select className={selectClass} value={field.value ?? EmployeeStatus.ACTIVE} onChange={(e) => field.onChange(e.target.value as EmployeeStatus)}>
-                          {(field.value === EmployeeStatus.TERMINATED
-                            ? [EmployeeStatus.TERMINATED]
-                            : [EmployeeStatus.ACTIVE, EmployeeStatus.SUSPENDED]
-                          ).map((status) => (
-                            <option key={status} value={status}>
-                              {employeeStatusLabels[status]}
-                            </option>
-                          ))}
-                        </select>
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="hireDate"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Fecha de Ingreso</FormLabel>
-                      <FormControl>
-                        <Input type="date" value={field.value ? field.value.substring(0, 10) : ""} onChange={(e) => field.onChange(new Date(e.target.value).toISOString())} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="categoryId"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Categoría</FormLabel>
-                      <FormControl>
-                        <select className={selectClass} value={field.value ?? ""} onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : undefined)}>
-                          <option value="">Seleccione</option>
-                          {categories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
-                        </select>
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="positionId"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Posición</FormLabel>
-                      <FormControl>
-                        <select className={selectClass} value={field.value ?? ""} onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : undefined)}>
-                          <option value="">Seleccione</option>
-                          {positions.map((p) => (<option key={p.id} value={p.id}>{p.name}</option>))}
-                        </select>
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="information"
-                  render={({ field }) => (
-                    <FormItem className="md:col-span-3">
-                      <FormLabel>Información</FormLabel>
-                      <FormControl>
-                        <Textarea placeholder="Notas opcionales..." value={field.value ?? ""} onChange={field.onChange} onBlur={field.onBlur} name={field.name} ref={field.ref} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button type="submit" disabled={updateEmployeeApplicationMutation.isPending}>
-                  {updateEmployeeApplicationMutation.isPending ? "Guardando..." : "Guardar Datos Laborales"}
-                </Button>
-              </div>
-            </form>
-          </Form>
-        </section>
-      )}
+      <PanelCard title="Datos laborales">
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <FormField
+                control={form.control}
+                name="employeeCode"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Legajo</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Legajo interno" {...field} value={field.value ?? ""} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="status"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Estado</FormLabel>
+                    <FormControl>
+                      <select
+                        className={selectClass}
+                        value={field.value ?? EmployeeStatus.ACTIVE}
+                        onChange={(e) => field.onChange(e.target.value as EmployeeStatus)}
+                      >
+                        {/* La baja se registra desde Detalle, no desde acá. */}
+                        {(field.value === EmployeeStatus.TERMINATED
+                          ? [EmployeeStatus.TERMINATED]
+                          : [EmployeeStatus.ACTIVE, EmployeeStatus.SUSPENDED]
+                        ).map((status) => (
+                          <option key={status} value={status}>
+                            {employeeStatusLabels[status]}
+                          </option>
+                        ))}
+                      </select>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="hireDate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Fecha de ingreso</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="date"
+                        value={toDateInput(field.value)}
+                        onChange={(e) => field.onChange(dateInputToIso(e.target.value))}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="categoryId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Categoría</FormLabel>
+                    <FormControl>
+                      <select
+                        className={selectClass}
+                        value={field.value ?? ""}
+                        onChange={(e) =>
+                          field.onChange(e.target.value ? Number(e.target.value) : undefined)
+                        }
+                      >
+                        <option value="">Seleccione</option>
+                        {categories.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="positionId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Puesto</FormLabel>
+                    <FormControl>
+                      <select
+                        className={selectClass}
+                        value={field.value ?? ""}
+                        onChange={(e) =>
+                          field.onChange(e.target.value ? Number(e.target.value) : undefined)
+                        }
+                      >
+                        <option value="">Seleccione</option>
+                        {positions.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
+                      </select>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="information"
+                render={({ field }) => (
+                  <FormItem className="md:col-span-3">
+                    <FormLabel>Información</FormLabel>
+                    <FormControl>
+                      <Textarea placeholder="Notas opcionales…" {...field} value={field.value ?? ""} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+            <div className="flex justify-end">
+              <Button type="submit" disabled={updateEmployee.isPending}>
+                {updateEmployee.isPending ? "Guardando…" : "Guardar datos laborales"}
+              </Button>
+            </div>
+          </form>
+        </Form>
+      </PanelCard>
 
-      {isLoading && (
-        <div className="text-sm text-muted-foreground">Cargando datos del empleado...</div>
-      )}
-
-      {/* Address Dialog */}
       <AddressDialog
         open={addressOpen}
-        onOpenChange={(v) => { if (!v) setEditingAddress(undefined); setAddressOpen(v); }}
+        onOpenChange={(v) => {
+          if (!v) setEditingAddress(undefined);
+          setAddressOpen(v);
+        }}
         initial={
           editingAddress
-            ? { street: editingAddress.street, number: editingAddress.number, floor: editingAddress.floor, apartment: editingAddress.apartment, neighborhood: editingAddress.neighborhood, reference: editingAddress.reference, cityId: editingAddress.cityId, personId: editingAddress.personId ?? personId }
-            : personId ? { cityId: 1, personId } : undefined
+            ? {
+                street: editingAddress.street,
+                number: editingAddress.number,
+                floor: editingAddress.floor,
+                apartment: editingAddress.apartment,
+                neighborhood: editingAddress.neighborhood,
+                reference: editingAddress.reference,
+                cityId: editingAddress.cityId,
+                personId: editingAddress.personId ?? personId,
+              }
+            : personId
+              ? { cityId: 1, personId }
+              : undefined
         }
-        onDelete={editingAddress?.id ? () => deleteAddressMut.mutate(editingAddress.id!, { onSuccess: () => queryClient.invalidateQueries({ queryKey: ["addresses", "byPerson", personId] }) }) : undefined}
-        onSave={(data) => {
+        onDelete={
+          editingAddress?.id
+            ? () =>
+                deleteAddress.mutate(
+                  editingAddress.id!,
+                  relatedCallbacks("addresses", "Domicilio eliminado"),
+                )
+            : undefined
+        }
+        onSave={(data: AddressFormData) => {
           if (!personId) return;
           if (editingAddress?.id) {
-            updateAddressMut.mutate({ id: editingAddress.id, dto: data }, { onSuccess: () => queryClient.invalidateQueries({ queryKey: ["addresses", "byPerson", personId] }) });
+            updateAddress.mutate(
+              { id: editingAddress.id, dto: data },
+              relatedCallbacks("addresses", "Domicilio actualizado"),
+            );
           } else {
-            createAddressMut.mutate({ ...data, personId }, { onSuccess: () => queryClient.invalidateQueries({ queryKey: ["addresses", "byPerson", personId] }) });
+            createAddress.mutate(
+              { ...data, personId },
+              relatedCallbacks("addresses", "Domicilio agregado"),
+            );
           }
         }}
       />
 
-      {/* Contact Dialog */}
       <ContactDialog
         open={contactOpen}
-        onOpenChange={(v) => { if (!v) setEditingContact(undefined); setContactOpen(v); }}
-        initial={editingContact ? { type: editingContact.type, value: editingContact.value, label: editingContact.label ?? undefined, information: editingContact.information ?? undefined } : undefined}
-        onDelete={editingContact?.id ? () => deleteContactMut.mutate(editingContact.id!, { onSuccess: () => queryClient.invalidateQueries({ queryKey: ["contacts", "byPerson", personId] }) }) : undefined}
-        onSave={(data) => {
+        onOpenChange={(v) => {
+          if (!v) setEditingContact(undefined);
+          setContactOpen(v);
+        }}
+        initial={
+          editingContact
+            ? {
+                type: editingContact.type,
+                value: editingContact.value,
+                label: editingContact.label ?? undefined,
+                information: editingContact.information ?? undefined,
+              }
+            : undefined
+        }
+        onDelete={
+          editingContact?.id
+            ? () =>
+                deleteContact.mutate(
+                  editingContact.id,
+                  relatedCallbacks("contacts", "Contacto eliminado"),
+                )
+            : undefined
+        }
+        onSave={(data: ContactFormData) => {
           if (editingContact?.id) {
-            updateContactMut.mutate({ id: editingContact.id, dto: data }, { onSuccess: () => queryClient.invalidateQueries({ queryKey: ["contacts", "byPerson", personId] }) });
+            updateContact.mutate(
+              { id: editingContact.id, dto: data },
+              relatedCallbacks("contacts", "Contacto actualizado"),
+            );
           } else if (personId) {
-            createContactMut.mutate({ ...data, personId }, { onSuccess: () => queryClient.invalidateQueries({ queryKey: ["contacts", "byPerson", personId] }) });
+            createContact.mutate(
+              { ...data, personId },
+              relatedCallbacks("contacts", "Contacto agregado"),
+            );
           }
         }}
       />

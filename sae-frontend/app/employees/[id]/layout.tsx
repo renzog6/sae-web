@@ -2,12 +2,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { notFound } from "next/navigation";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useEmployees } from "@/lib/hooks/useEmployees";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { usePathname } from "next/navigation";
 import {
   User,
   Edit,
@@ -16,12 +12,18 @@ import {
   Calendar,
   Wallet,
 } from "lucide-react";
-import { useSession } from "next-auth/react";
-import { getInitials } from "@/lib/utils/string";
+import { useEmployees } from "@/lib/hooks/useEmployees";
+import { useEmployeeId, useIsAdmin } from "@/lib/hooks/useEmployeeId";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { QueryErrorState } from "@/components/treasury/treasury-ui";
+import { employeeStatusLabels } from "@/lib/constants";
+import { cn } from "@/lib/utils";
 
 const navItems = [
   { href: "", label: "Detalle", icon: User },
-  { href: "/edit", label: "Editar", icon: Edit },
+  { href: "/edit", label: "Editar", icon: Edit, adminOnly: true },
   { href: "/history", label: "Historial", icon: History },
   { href: "/documents", label: "Documentos", icon: FileText },
   { href: "/vacations", label: "Vacaciones", icon: Calendar },
@@ -29,82 +31,80 @@ const navItems = [
 ];
 
 export default function EmployeeLayout({ children }: { children: ReactNode }) {
-  const params = useParams();
-  const id = Number(params.id);
-
+  const id = useEmployeeId();
+  const pathname = usePathname();
   const { data: employee, isLoading, error } = useEmployees().useGetById(id);
-  const { data: session } = useSession();
-  const isAdmin = session?.user?.role === "ADMIN";
+  const { isAdmin } = useIsAdmin();
   const visibleNavItems = navItems.filter((item) => !item.adminOnly || isAdmin);
+  const basePath = `/employees/${id}`;
 
-  if (isLoading) {
+  if (!id || error || (!isLoading && !employee)) {
     return (
-      <div className="flex flex-col gap-6 p-6 md:flex-row">
-        <Card className="w-full md:w-64">
-          <CardContent className="p-6">
-            <div className="space-y-4 animate-pulse">
-              <div className="w-3/4 h-4 rounded bg-muted"></div>
-              <div className="w-1/2 h-3 rounded bg-muted"></div>
-              <div className="w-1/4 h-3 rounded bg-muted"></div>
-              <div className="space-y-2">
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <div key={i} className="h-8 rounded bg-muted"></div>
-                ))}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <div className="flex-1 min-w-0 p-6">
-          <div className="space-y-4 animate-pulse">
-            <div className="w-1/4 h-6 rounded bg-muted"></div>
-            <div className="w-1/2 h-4 rounded bg-muted"></div>
-            <div className="h-32 rounded bg-muted"></div>
-          </div>
-        </div>
+      <div className="mx-auto max-w-xl space-y-4 p-6">
+        {error ? (
+          <QueryErrorState error={error} />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            No se encontró el empleado.
+          </p>
+        )}
+        <Button asChild variant="outline">
+          <Link href="/employees/list">Volver al listado</Link>
+        </Button>
       </div>
     );
   }
 
-  if (error || !employee) {
-    notFound();
-  }
-
   return (
-    <div className="flex flex-col gap-6 p-6 md:flex-row">
-      {/* Sidebar con info básica del empleado */}
-      <Card className="w-full md:w-64">
+    <div className="flex flex-col gap-6 p-6 md:flex-row md:items-start">
+      <Card className="w-full md:sticky md:top-6 md:w-64 md:shrink-0">
         <CardHeader className="pb-4">
-          <CardTitle className="text-2xl">
-            {employee.person?.lastName} {getInitials(employee.person?.firstName)}
-          </CardTitle>
-          <p className="text-sm text-muted-foreground">
-            Puesto: {employee.position?.name}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            Legajo: {employee.employeeCode}
-          </p>
+          {employee ? (
+            <>
+              <CardTitle className="text-xl">
+                {employee.person?.lastName}, {employee.person?.firstName}
+              </CardTitle>
+              <p className="text-sm text-muted-foreground">
+                {employee.position?.name ?? "Sin puesto"}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Legajo {employee.employeeCode ?? `#${employee.id}`} ·{" "}
+                {employeeStatusLabels[employee.status] ?? employee.status}
+              </p>
+            </>
+          ) : (
+            <div className="space-y-2">
+              <Skeleton className="h-6 w-3/4" />
+              <Skeleton className="h-4 w-1/2" />
+              <Skeleton className="h-3 w-1/3" />
+            </div>
+          )}
         </CardHeader>
         <CardContent className="pt-0">
-          <nav className="flex flex-col gap-1">
-            {visibleNavItems.map((item) => (
-              <Button
-                key={item.href}
-                variant="ghost"
-                className="justify-start px-3 h-9"
-                asChild
-              >
-                <Link href={`/employees/${id}${item.href}`}>
-                  <item.icon className="w-4 h-4 mr-2" />
-                  {item.label}
-                </Link>
-              </Button>
-            ))}
+          <nav aria-label="Secciones del empleado" className="flex flex-col gap-1">
+            {visibleNavItems.map((item) => {
+              const href = `${basePath}${item.href}`;
+              const active = pathname === href;
+              return (
+                <Button
+                  key={item.href}
+                  variant={active ? "secondary" : "ghost"}
+                  className={cn("h-9 justify-start px-3", active && "font-semibold")}
+                  asChild
+                >
+                  <Link href={href} aria-current={active ? "page" : undefined}>
+                    <item.icon className="mr-2 h-4 w-4" />
+                    {item.label}
+                  </Link>
+                </Button>
+              );
+            })}
           </nav>
         </CardContent>
       </Card>
 
-      {/* Cada sección controla sus propios recuadros; el layout solo aporta separación. */}
-      <main className="flex-1 min-w-0 p-6">{children}</main>
+      {/* Cada pestaña arma sus recuadros con PanelCard; el layout sólo aporta la separación. */}
+      <main className="min-w-0 flex-1">{children}</main>
     </div>
   );
 }

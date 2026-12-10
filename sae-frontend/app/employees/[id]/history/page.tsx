@@ -3,14 +3,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useParams } from "next/navigation";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   DataTable,
@@ -22,11 +14,14 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmployeeIncidentDialog } from "@/components/employees/employee-incident-dialog";
-import { useEmployees } from "@/lib/hooks/useEmployees";
+import { TabSkeleton } from "@/components/employees/employee-tab";
+import { PanelCard, QueryErrorState } from "@/components/treasury/treasury-ui";
 import { useEmployeeHistory } from "@/lib/hooks/useHistory";
-import {
+import { useEmployeeId, useIsAdmin } from "@/lib/hooks/useEmployeeId";
+import type {
   EmployeeIncident,
-  HistoryLog,
+  HistoryLog} from "@/lib/types/domain/history";
+import {
   SeverityLevel,
 } from "@/lib/types/domain/history";
 import {
@@ -50,11 +45,11 @@ type HistoryItem =
   | (EmployeeIncident & { itemType: "incident" })
   | (HistoryLog & { itemType: "log" });
 
-/** Fecha con la que se ordena: inicio del incidente o fecha del evento. */
-const sortDate = (item: HistoryItem) =>
-  new Date(
-    item.itemType === "log" ? item.eventDate : item.startDate || item.createdAt,
-  ).getTime();
+/** Fecha que se muestra y con la que se ordena: inicio del incidente o fecha del evento. */
+const itemDate = (item: HistoryItem) =>
+  item.itemType === "log" ? item.eventDate : item.startDate || item.createdAt;
+
+const sortDate = (item: HistoryItem) => new Date(itemDate(item)).getTime();
 
 const kindLabel = (item: HistoryItem) =>
   item.itemType === "incident"
@@ -143,44 +138,28 @@ function getSeverityBadgeVariant(severity: SeverityLevel) {
 }
 
 export default function EmployeeHistoryPage() {
-  const params = useParams();
-  const id = Number(params.id);
+  const id = useEmployeeId();
+  const { isAdmin } = useIsAdmin();
+  const { data: historyData, isLoading, error } = useEmployeeHistory(id);
 
-  const { data: employee, isLoading: employeeLoading } = useEmployees().useGetById(id);
-  const {
-    data: historyData,
-    isLoading: historyLoading,
-    refetch,
-  } = useEmployeeHistory(id);
-
-  // Dialog states
+  // Diálogo de incidente: sin `editingIncident` crea uno nuevo.
   const [incidentDialogOpen, setIncidentDialogOpen] = useState(false);
   const [editingIncident, setEditingIncident] =
     useState<EmployeeIncident | null>(null);
-  const handleCreateIncident = () => {
-    setEditingIncident(null);
-    setIncidentDialogOpen(true);
-  };
 
-  const handleIncidentSuccess = () => {
-    refetch();
-  };
-
-  const incidents: EmployeeIncident[] = historyData?.incidents ?? [];
-  const logs: HistoryLog[] = historyData?.logs ?? [];
-
-  // Combine and sort all history items by date
-  const allHistoryItems = useMemo(() => {
-    const items: HistoryItem[] = [
-      ...incidents.map((incident) => ({
+  const allHistoryItems = useMemo<HistoryItem[]>(
+    () => [
+      ...(historyData?.incidents ?? []).map((incident) => ({
         ...incident,
         itemType: "incident" as const,
       })),
-      ...logs.map((log) => ({ ...log, itemType: "log" as const })),
-    ];
-
-    return items;
-  }, [incidents, logs]);
+      ...(historyData?.logs ?? []).map((log) => ({
+        ...log,
+        itemType: "log" as const,
+      })),
+    ],
+    [historyData],
+  );
 
   const columns = useMemo<ColumnDef<HistoryItem>[]>(
     () => [
@@ -188,12 +167,7 @@ export default function EmployeeHistoryPage() {
         id: "date",
         header: "Fecha",
         accessorFn: sortDate,
-        cell: ({ row }) =>
-          formatDate(
-            row.original.itemType === "log"
-              ? row.original.eventDate
-              : row.original.createdAt,
-          ),
+        cell: ({ row }) => formatDate(itemDate(row.original)),
       },
       {
         id: "kind",
@@ -238,22 +212,26 @@ export default function EmployeeHistoryPage() {
         enableSorting: false,
         cell: ({ row }) => <HistoryDetails item={row.original} />,
       },
-      getActionsColumn<HistoryItem>((item) =>
-        item.itemType === "incident"
-          ? [
-              {
-                label: "Editar incidente",
-                icon: Edit,
-                onSelect: () => {
-                  setEditingIncident(item);
-                  setIncidentDialogOpen(true);
-                },
-              },
-            ]
-          : [],
-      ),
+      ...(isAdmin
+        ? [
+            getActionsColumn<HistoryItem>((item) =>
+              item.itemType === "incident"
+                ? [
+                    {
+                      label: "Editar incidente",
+                      icon: Edit,
+                      onSelect: () => {
+                        setEditingIncident(item);
+                        setIncidentDialogOpen(true);
+                      },
+                    },
+                  ]
+                : [],
+            ),
+          ]
+        : []),
     ],
-    [],
+    [isAdmin],
   );
 
   const { table } = useDataTable({
@@ -263,94 +241,59 @@ export default function EmployeeHistoryPage() {
     initialState: { initialSorting: [{ id: "date", desc: true }] },
   });
 
-  if (employeeLoading || historyLoading) {
-    return (
-      <div className="space-y-6">
-        <Card>
-          <CardHeader>
-            <div className="w-1/4 h-6 rounded animate-pulse bg-muted"></div>
-            <div className="w-1/2 h-4 rounded animate-pulse bg-muted"></div>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4 animate-pulse">
-              <div className="w-full h-4 rounded bg-muted"></div>
-              <div className="w-3/4 h-4 rounded bg-muted"></div>
-            </div>
-          </CardContent>
-        </Card>
+  if (isLoading) return <TabSkeleton rows={5} />;
 
-        {/* Dialog para crear/editar incidentes */}
+  return (
+    <PanelCard
+      title="Historial"
+      description="Incidentes, bajas y eventos registrados del empleado."
+    >
+      {error ? (
+        <QueryErrorState error={error} />
+      ) : (
+        <DataTable
+          table={table}
+          emptyMessage={
+            <span className="flex flex-col items-center gap-1 py-4">
+              <FileText className="mb-2 h-10 w-10 text-muted-foreground" />
+              <span className="font-medium text-muted-foreground">
+                No hay registros históricos
+              </span>
+              <span className="text-sm text-muted-foreground">
+                Aparecerán acá los incidentes y eventos del empleado.
+              </span>
+            </span>
+          }
+          toolbar={
+            <DataTableToolbar
+              table={table}
+              searchPlaceholder="Buscar en el historial..."
+              actions={
+                isAdmin && (
+                  <Button
+                    onClick={() => {
+                      setEditingIncident(null);
+                      setIncidentDialogOpen(true);
+                    }}
+                  >
+                    <Plus className="mr-1.5 h-4 w-4" />
+                    Agregar incidente
+                  </Button>
+                )
+              }
+            />
+          }
+        />
+      )}
+
+      {isAdmin && (
         <EmployeeIncidentDialog
           open={incidentDialogOpen}
           onOpenChange={setIncidentDialogOpen}
           employeeId={id}
-          mode={editingIncident ? "edit" : "create"}
           incident={editingIncident}
-          onSuccess={handleIncidentSuccess}
         />
-
-      </div>
-    );
-  }
-
-  if (!employee) {
-    return <div>Empleado no encontrado</div>;
-  }
-
-  return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-2xl">Historial</CardTitle>
-          <CardDescription>
-            Historial completo del empleado: {employee.person?.firstName}{" "}
-            {employee.person?.lastName}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <DataTable
-            table={table}
-            emptyMessage={
-              <span className="flex flex-col items-center py-4">
-                <FileText className="mb-4 h-12 w-12 text-muted-foreground" />
-                <span className="mb-2 text-lg font-medium text-muted-foreground">
-                  No hay registros históricos
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  El historial del empleado aparecerá aquí cuando haya incidentes
-                  o eventos registrados.
-                </span>
-              </span>
-            }
-            toolbar={
-              <DataTableToolbar
-                table={table}
-                searchPlaceholder="Buscar en el historial..."
-                actions={
-                  <Button
-                    onClick={handleCreateIncident}
-                    className="bg-emerald-600 text-white hover:bg-emerald-700"
-                  >
-                    <Plus className="mr-2 h-4 w-4" />
-                    Agregar Incidente
-                  </Button>
-                }
-              />
-            }
-          />
-        </CardContent>
-      </Card>
-
-      {/* Dialog para crear/editar incidentes */}
-      <EmployeeIncidentDialog
-        open={incidentDialogOpen}
-        onOpenChange={setIncidentDialogOpen}
-        employeeId={id}
-        mode={editingIncident ? "edit" : "create"}
-        incident={editingIncident}
-        onSuccess={handleIncidentSuccess}
-      />
-
-    </div>
+      )}
+    </PanelCard>
   );
 }

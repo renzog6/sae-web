@@ -2,15 +2,35 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createApiHooks } from "./createApiHooks";
 import { invalidateEmployeeRelatedQueries } from "@/lib/utils/cache-invalidation";
+import type {
+  CreateEmployeeApplicationData,
+  UpdateEmployeeApplicationData} from "@/lib/api/employees";
 import {
   EmployeesService,
   EmployeesApplicationService,
-  CreateEmployeeApplicationData,
-  UpdateEmployeeApplicationData,
   EmployeeCategoriesService,
   EmployeePositionsService,
 } from "@/lib/api/employees";
 import type { CreateEmployeeTerminationDto } from "@/lib/types/domain/history";
+
+/** Claves de las consultas del detalle de un empleado. */
+export const employeeKeys = {
+  detail: (id: number) => ["employees", "detail", id] as const,
+  history: (id: number) => ["history", id] as const,
+};
+
+/** Refresca el detalle del empleado (incluye persona, contactos y vacaciones) y su historial. */
+export function invalidateEmployeeDetail(
+  queryClient: ReturnType<typeof useQueryClient>,
+  id?: number,
+) {
+  queryClient.invalidateQueries({
+    queryKey: id ? employeeKeys.detail(id) : ["employees", "detail"],
+  });
+  queryClient.invalidateQueries({
+    queryKey: id ? employeeKeys.history(id) : ["history"],
+  });
+}
 
 // ==== EMPLOYEES ====
 const employeesHooks = createApiHooks(EmployeesService, "employees", {
@@ -60,8 +80,8 @@ export function useUpdateEmployeeApplication() {
       data: UpdateEmployeeApplicationData;
     }) => EmployeesApplicationService.updateEmployee(id, data),
     onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: ["employees"] });
-      queryClient.invalidateQueries({ queryKey: ["employee", id] });
+      invalidateEmployeeRelatedQueries(queryClient, id);
+      queryClient.invalidateQueries({ queryKey: employeeKeys.history(id) });
     },
   });
 }
@@ -79,10 +99,7 @@ export function useTerminateEmployee() {
     }) => EmployeesService.terminate(id, dto),
     onSuccess: (_, { id }) => {
       invalidateEmployeeRelatedQueries(queryClient, id);
-      queryClient.invalidateQueries({ queryKey: ["history", id] });
+      queryClient.invalidateQueries({ queryKey: employeeKeys.history(id) });
     },
   });
 }
-
-
-

@@ -2,8 +2,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useParams } from "next/navigation";
-import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { Banknote, FileDown, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { toast } from "sonner";
@@ -40,6 +38,8 @@ import {
   type EmployeeSalary,
 } from "@/lib/types/domain/employee-account";
 import { DeleteConfirmationDialog } from "@/components/ui/delete-confirmation-dialog";
+import { AdminOnlyState } from "@/components/employees/employee-tab";
+import { useEmployeeId, useIsAdmin } from "@/lib/hooks/useEmployeeId";
 import { cn } from "@/lib/utils";
 
 function balanceCaption(value: string) {
@@ -96,10 +96,8 @@ function SummaryTile({
 }
 
 export default function EmployeeAccountPage() {
-  const params = useParams();
-  const employeeId = Number(Array.isArray(params?.id) ? params.id[0] : params?.id) || 0;
-  const { data: session, status } = useSession();
-  const isAdmin = session?.user?.role === "ADMIN";
+  const employeeId = useEmployeeId();
+  const { isAdmin, isLoading: sessionLoading } = useIsAdmin();
 
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -127,13 +125,11 @@ export default function EmployeeAccountPage() {
     "Sueldo eliminado",
   );
 
-  if (status === "loading") {
+  if (sessionLoading) {
     return <Skeleton className="h-40 w-full" />;
   }
   if (!isAdmin) {
-    return (
-      <EmptyState>La cuenta corriente sólo está disponible para administradores.</EmptyState>
-    );
+    return <AdminOnlyState what="La cuenta corriente" />;
   }
 
   async function exportExcel() {
@@ -326,7 +322,7 @@ export default function EmployeeAccountPage() {
             {from && (
               <tr className="text-muted-foreground italic">
                 <SimpleCell>{formatDate(`${from}T00:00:00Z`)}</SimpleCell>
-                <SimpleCell className="text-xs" >Saldo al inicio</SimpleCell>
+                <SimpleCell className="text-xs">Saldo al inicio</SimpleCell>
                 <SimpleCell>{null}</SimpleCell>
                 <SimpleCell>{null}</SimpleCell>
                 <SimpleCell>{null}</SimpleCell>

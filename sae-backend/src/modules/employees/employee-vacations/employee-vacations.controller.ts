@@ -71,6 +71,7 @@ export class EmployeeVacationsController extends BaseController<EmployeeVacation
     res.end(buffer);
   }
   @Put(":id")
+  @Roles(Role.ADMIN)
   update(@Param("id", ParseIntPipe) id: number, @Body() dto: UpdateEmployeeVacationDto) {
     return super.update(id, dto);
   }

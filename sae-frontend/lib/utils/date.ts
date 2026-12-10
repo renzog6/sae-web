@@ -78,3 +78,10 @@ export function calcAge(birthDateISO?: string | null): number | string {
 
   return Math.max(age, 0); // nunca negativo
 }
+
+/** Fecha ISO a "YYYY-MM-DD" para un `<input type="date">`; "" si no hay fecha. */
+export function toDateInput(dateStr?: string | null): string {
+  if (!dateStr) return "";
+  const d = new Date(dateStr);
+  return isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
+}

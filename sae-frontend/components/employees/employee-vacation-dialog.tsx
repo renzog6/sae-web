@@ -1,186 +1,148 @@
-﻿// filepath: sae-frontend/components/employees/employee-vacation-dialog.tsx
+// filepath: sae-frontend/components/employees/employee-vacation-dialog.tsx
 "use client";
 
-import * as React from "react";
-import type {
-  EmployeeVacation,
+import { useMemo } from "react";
+import { toast } from "sonner";
+import {
   VacationType,
-  AvailableYear,
+  type AvailableYear,
+  type EmployeeVacation,
 } from "@/lib/types/domain/employee";
+import type { EmployeeVacationFormData } from "@/lib/validations/employee-vacation";
 import { FormDialog } from "@/components/ui/form-dialog";
-import { useToast } from "@/components/ui/toaster";
 import { EmployeeVacationFormTaken } from "@/components/forms/employee-vacation-form-taken";
 import { EmployeeVacationFormAssigned } from "@/components/forms/employee-vacation-form-assigned";
 import { useEmployeeVacations } from "@/lib/hooks/useEmployeeVacations";
+import { toDateInput } from "@/lib/utils/date";
 
 export interface EmployeeVacationDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   employeeId: number;
-  mode: "create" | "edit";
-  fixedType: VacationType; // ASSIGNED or TAKEN; not shown to the user
+  /** ASSIGNED (vacaciones anuales) o TAKEN (días tomados); no se muestra al usuario. */
+  type: VacationType;
+  /** Registro a editar; sin él, el diálogo crea uno nuevo. */
   vacation?: EmployeeVacation | null;
-  availableYears?: AvailableYear[]; // years with available days to choose
-  onSuccess?: () => void;
+  /** Años con días disponibles, para elegir y validar. */
+  availableYears?: AvailableYear[];
+}
+
+const errorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : "Intentá nuevamente.";
+
+/** Al editar días tomados, los días del propio registro vuelven a estar disponibles. */
+function yearsForEdit(
+  years: AvailableYear[],
+  vacation: EmployeeVacation,
+): AvailableYear[] {
+  const own = years.find((y) => y.year === vacation.year);
+  const restored: AvailableYear = own
+    ? { ...own, available: own.available + vacation.days, taken: own.taken - vacation.days }
+    : { year: vacation.year, available: vacation.days, assigned: vacation.days, taken: 0 };
+  return [restored, ...years.filter((y) => y.year !== vacation.year)].sort(
+    (a, b) => b.year - a.year,
+  );
 }
 
 export function EmployeeVacationDialog({
   open,
   onOpenChange,
   employeeId,
-  mode,
-  fixedType,
+  type,
   vacation,
   availableYears = [],
-  onSuccess,
 }: EmployeeVacationDialogProps) {
-  const { toast } = useToast();
-  const { mutate: createVacation, isPending: creating } =
-    useEmployeeVacations().useCreate();
-  const { mutate: updateVacation, isPending: updating } =
-    useEmployeeVacations().useUpdate();
-  const onSubmit = (data: any) => {
-    if (mode === "create") {
-      createVacation(
-        {
-          ...data,
-          type: fixedType,
-          employeeId,
-        },
-        {
-          onSuccess: () => {
-            toast({
-              title: "Vacación creada",
-              description: "La vacación fue creada correctamente.",
-              variant: "success",
-            });
-            onOpenChange(false);
-            onSuccess?.();
-          },
-          onError: (e: any) => {
-            toast({
-              title: "Error al crear vacación",
-              description: e?.message || "Intenta nuevamente.",
-              variant: "error",
-            });
-          },
-        }
-      );
-    } else if (mode === "edit" && vacation) {
-      updateVacation(
-        {
-          id: vacation.id,
-          dto: {
-            ...data,
-            type: fixedType,
-          },
-        },
-        {
-          onSuccess: () => {
-            toast({
-              title: "Vacación actualizada",
-              description: "La vacación fue guardada correctamente.",
-              variant: "success",
-            });
-            onOpenChange(false);
-            onSuccess?.();
-          },
-          onError: (e: any) => {
-            toast({
-              title: "Error al actualizar vacación",
-              description: e?.message || "Intenta nuevamente.",
-              variant: "error",
-            });
-          },
-        }
-      );
+  const { useCreate, useUpdate } = useEmployeeVacations();
+  const createVacation = useCreate();
+  const updateVacation = useUpdate();
+  const isEdit = !!vacation;
+  const isPending = createVacation.isPending || updateVacation.isPending;
+
+  const years = useMemo(
+    () =>
+      vacation && type === VacationType.TAKEN
+        ? yearsForEdit(availableYears, vacation)
+        : availableYears,
+    [availableYears, vacation, type],
+  );
+
+  const onSubmit = (data: EmployeeVacationFormData) => {
+    const callbacks = {
+      onSuccess: () => {
+        toast.success(isEdit ? "Vacaciones actualizadas" : "Vacaciones registradas");
+        onOpenChange(false);
+      },
+      onError: (error: unknown) =>
+        toast.error(
+          isEdit
+            ? "No se pudieron actualizar las vacaciones"
+            : "No se pudieron registrar las vacaciones",
+          { description: errorMessage(error) },
+        ),
+    };
+    const dto = { ...data, type, employeeId };
+    if (vacation) {
+      updateVacation.mutate({ id: vacation.id, dto }, callbacks);
+    } else {
+      createVacation.mutate(dto, callbacks);
     }
   };
 
-  const title =
-    mode === "create"
-      ? fixedType === "ASSIGNED"
-        ? "Agregar Vacaciones Anuales"
-        : "Asignar Días de Vacaciones"
-      : "Editar Vacación";
+  const defaultValues = vacation
+    ? {
+        detail: vacation.detail ?? "",
+        days: vacation.days,
+        year: vacation.year,
+        startDate: toDateInput(vacation.startDate),
+        settlementDate:
+          toDateInput(vacation.settlementDate) ||
+          new Date().toISOString().slice(0, 10),
+      }
+    : undefined;
+
+  const title = isEdit
+    ? "Editar vacaciones"
+    : type === VacationType.ASSIGNED
+      ? "Agregar vacaciones anuales"
+      : "Registrar días tomados";
 
   return (
-    <>
-      <FormDialog
-        open={open}
-        onOpenChange={onOpenChange}
-        title={title}
-        description={
-          mode === "create"
-            ? "Completa los datos para crear una nueva vacación."
-            : "Modifica los datos de la vacación seleccionada."
-        }
-      >
-        <div className="space-y-4">
-          {/* Vacation Form Taken*/}
-          {fixedType === "TAKEN" && (
-            <EmployeeVacationFormTaken
-              onSubmit={onSubmit}
-              isLoading={creating || updating}
-              defaultValues={
-                mode === "edit" && vacation
-                  ? {
-                      detail: vacation.detail || "",
-                      days: vacation.days,
-                      year: vacation.year,
-                      startDate: vacation.startDate
-                        ? new Date(vacation.startDate)
-                            .toISOString()
-                            .slice(0, 10)
-                        : "",
-                      settlementDate: vacation.settlementDate
-                        ? new Date(vacation.settlementDate)
-                            .toISOString()
-                            .slice(0, 10)
-                        : new Date().toISOString().slice(0, 10),
-                    }
-                  : undefined
-              }
-              isEdit={mode === "edit"}
-              availableYears={availableYears}
-              onCancel={() => onOpenChange(false)}
-              error={null}
-            />
-          )}
-
-          {/* Vacation Form Assigned*/}
-          {fixedType === "ASSIGNED" && (
-            <EmployeeVacationFormAssigned
-              onSubmit={onSubmit}
-              isLoading={creating || updating}
-              defaultValues={
-                mode === "edit" && vacation
-                  ? {
-                      detail: vacation.detail || "",
-                      days: vacation.days,
-                      year: vacation.year,
-                      startDate: vacation.startDate
-                        ? new Date(vacation.startDate)
-                            .toISOString()
-                            .slice(0, 10)
-                        : "",
-                      settlementDate: vacation.settlementDate
-                        ? new Date(vacation.settlementDate)
-                            .toISOString()
-                            .slice(0, 10)
-                        : new Date().toISOString().slice(0, 10),
-                    }
-                  : undefined
-              }
-              isEdit={mode === "edit"}
-              availableYears={availableYears[0] ? [availableYears[0]] : []} // only current year for assigned
-              onCancel={() => onOpenChange(false)}
-              error={null}
-            />
-          )}
-
-        </div>
-      </FormDialog>
-    </>
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={title}
+      description={
+        isEdit
+          ? "Modificá los datos del registro seleccionado."
+          : type === VacationType.ASSIGNED
+            ? "Días de vacaciones que corresponden al empleado en el año."
+            : "Días de vacaciones que el empleado se toma."
+      }
+    >
+      {type === VacationType.TAKEN ? (
+        <EmployeeVacationFormTaken
+          key={vacation?.id ?? "new"}
+          onSubmit={onSubmit}
+          isLoading={isPending}
+          defaultValues={defaultValues}
+          isEdit={isEdit}
+          availableYears={years}
+          onCancel={() => onOpenChange(false)}
+          error={null}
+        />
+      ) : (
+        <EmployeeVacationFormAssigned
+          key={vacation?.id ?? "new"}
+          onSubmit={onSubmit}
+          isLoading={isPending}
+          defaultValues={defaultValues}
+          isEdit={isEdit}
+          // Las anuales se cargan sólo para el año más reciente con saldo.
+          availableYears={years[0] ? [years[0]] : []}
+          onCancel={() => onOpenChange(false)}
+          error={null}
+        />
+      )}
+    </FormDialog>
   );
 }

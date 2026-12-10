@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 9 de diciembre de 2026 (Node 26.15.0 y npm 12.2.3; tablas: fases 0 a 6 completas; limpieza de planes cerrados, skill de Hermes y CI)
+**Última actualización:** 10 de diciembre de 2026 (detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -222,6 +222,43 @@ de desarrollo `3305`.
     - Se agregó un `.gitattributes` que fija `*.sh` en LF. Con CRLF fallaban
       `entrypoint.sh` y los scripts de inicio de MySQL.
 
+- Detalle de empleado (`/employees/[id]`), seis pestañas alineadas (10/12/2026):
+  - Estructura común: cada pestaña arma sus recuadros con `PanelCard` y usa
+    `TabSkeleton`, `QueryErrorState` y `EmptyState`
+    (`components/employees/employee-tab.tsx`). El id sale de `useEmployeeId()`
+    y el rol de `useIsAdmin()` (`lib/hooks/useEmployeeId.ts`).
+  - Layout: el menú marca la pestaña activa, muestra legajo y estado, y ante un
+    error de carga lo muestra en vez de un 404.
+  - Permisos: Editar y Cuenta corriente sólo aparecen para ADMIN, igual que los
+    botones de registrar baja, agregar o editar incidentes y vacaciones. El
+    backend ahora exige ADMIN en `PUT /employee-vacations/:id`.
+  - Caché: los incidentes refrescan el historial; las vacaciones, el detalle; y
+    los domicilios y contactos, la persona y el detalle. Ya no hay `refetch`
+    manual. Se corrigió la clave `["employee", id]` de
+    `useUpdateEmployeeApplication`, que no existía.
+  - Todos los avisos del detalle usan `sonner`. Guardar datos personales o
+    laborales ahora avisa, y las fallas de subida o descarga de documentos
+    también.
+  - Errores corregidos:
+    - La pestaña Detalle no mostraba los contactos: `person.contacts` son
+      vínculos `{ contact }` (tipo `ContactLink`).
+    - Al editar un incidente, el backend rechazaba `createdAt`. Ya no se envía,
+      y la fecha de registro queda bloqueada.
+    - La fecha de los incidentes en Historial no coincidía con el orden.
+    - Al editar días tomados no se contaban los del propio registro como
+      disponibles.
+    - Borrar la fecha de ingreso rompía el formulario (`toISOString` de una
+      fecha inválida).
+    - El servicio de historial ocultaba los errores y devolvía una lista vacía.
+  - Vacaciones: resumen de días disponibles, asignados y tomados, con el
+    detalle por año; sin emojis ni el bloque que repetía los datos del
+    empleado.
+  - Documentos: tabla `SimpleTable` y confirmación con
+    `DeleteConfirmationDialog`.
+  - Limpieza: se quitaron `framer-motion` del detalle, los `any` de los
+    diálogos y del formulario, y las props muertas. Los hooks
+    `createApiHooks` ahora se crean una sola vez por módulo.
+
 ## Verificaciones realizadas
 
 ### Backend
@@ -348,6 +385,18 @@ escribe el `.env` antes de generar. En local pasan typecheck, lint y build del
 backend, y el contrato regenerado no difiere del versionado. Confirmado en
 GitHub: el run 48316660708 (commit `a9c5cbe`) pasó los cuatro jobs.
 
+- Detalle de empleado (10/12/2026): `typecheck` y `eslint` de los archivos
+  tocados sin errores ni advertencias. En el backend, `tsc`, `build` y
+  `lint:check` sin errores, y `openapi:export` sin cambios en el contrato.
+  Probado como ADMIN en el navegador:
+  - Alta y edición de un incidente: el historial se actualiza solo.
+  - Alta y edición de días tomados: al editar, el registro pasa de 3 a 11 días
+    con 8 disponibles.
+  - Un contacto agregado y editado desde Editar aparece en Detalle sin recargar.
+  - Documentos y Cuenta corriente cargan.
+  Los datos de prueba se borraron. La vista como USER no se probó, porque no
+  hay una cuenta de prueba con ese rol.
+
 ## Pendientes actuales
 
 ### Prioridad alta
@@ -388,6 +437,12 @@ GitHub: el run 48316660708 (commit `a9c5cbe`) pasó los cuatro jobs.
    actual con una nueva auditoría.
 7. Incorporar una ayuda accesible desde `/treasury` que explique flujos, saldos y
    permisos de ADMIN/USER; está planificada, aún no implementada.
+8. Permisos del backend sin rol:
+   - `DELETE /:id`, `PATCH /:id/restore` y `DELETE /:id/force` de
+     `BaseController` no llevan `@Roles`, así que cualquier usuario autenticado
+     los puede usar en los 31 controladores que lo extienden.
+   - `server-files` permite subir y quitar documentos a cualquier usuario.
+   - Decidir qué rol corresponde y cubrirlo con pruebas.
 
 ### Prioridad baja
 

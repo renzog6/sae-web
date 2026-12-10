@@ -22,6 +22,15 @@ export interface Contact {
     updatedAt: string;
 }
 
+/** Vínculo de un contacto con una persona o empresa, como lo incluye el detalle de persona. */
+export interface ContactLink {
+    id: number;
+    contactId: number;
+    personId?: number | null;
+    companyId?: number | null;
+    contact: Pick<Contact, "id" | "type" | "value" | "label" | "information">;
+}
+
 export interface CreateContactDto {
     type: ContactType;
     value: string;

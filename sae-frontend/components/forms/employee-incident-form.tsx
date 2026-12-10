@@ -126,7 +126,8 @@ export function EmployeeIncidentForm({
             <FormItem>
               <FormLabel>Fecha del Incidente</FormLabel>
               <FormControl>
-                <Input type="date" {...field} />
+                {/* Es la fecha de registro: se fija al crear y no se edita. */}
+                <Input type="date" {...field} disabled={isEdit} />
               </FormControl>
               <FormMessage />
             </FormItem>

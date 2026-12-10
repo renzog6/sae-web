@@ -10,7 +10,7 @@ import { Address } from "../shared/location";
 import { ServerFile } from "./server-file";
 import { Inspection } from "../shared/shared";
 import { EmployeeIncident } from "./history";
-import { Contact } from "./contact";
+import type { ContactLink } from "./contact";
 
 // Re-export enums for backward compatibility
 export {
@@ -45,7 +45,8 @@ export type Person = {
 
   // Relations
   address?: Address | null;
-  contacts?: Contact[] | null;
+  /** Vínculos persona-contacto; el dato está en `contact`. */
+  contacts?: ContactLink[] | null;
 
   createdAt: string; // ISO
   updatedAt: string; // ISO
@@ -196,7 +197,8 @@ export interface CreateEmployeeVacationDto {
   days: number;
   year: number;
   startDate: string;
-  endDate: string;
+  /** Lo calcula el backend a partir de startDate y days. */
+  endDate?: string;
   settlementDate?: string;
   type?: VacationType;
   employeeId: number;

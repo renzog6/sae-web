@@ -1,126 +1,96 @@
 // filepath: sae-frontend/components/employees/employee-incident-dialog.tsx
 "use client";
 
+import { toast } from "sonner";
 import type { EmployeeIncident } from "@/lib/types/domain/history";
 import { FormDialog } from "@/components/ui/form-dialog";
-import { useToast } from "@/components/ui/toaster";
 import {
   useCreateEmployeeIncident,
   useUpdateEmployeeIncident,
 } from "@/lib/hooks/useHistory";
 import { EmployeeIncidentForm } from "@/components/forms/employee-incident-form";
 import type { EmployeeIncidentFormInput } from "@/lib/validations/employee-incident";
+import { toDateInput } from "@/lib/utils/date";
 
 export interface EmployeeIncidentDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   employeeId: number;
-  mode: "create" | "edit";
+  /** Incidente a editar; sin él, el diálogo crea uno nuevo. */
   incident?: EmployeeIncident | null;
-  onSuccess?: () => void;
 }
+
+const errorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : "Intentá nuevamente.";
 
 export function EmployeeIncidentDialog({
   open,
   onOpenChange,
   employeeId,
-  mode,
   incident,
-  onSuccess,
 }: EmployeeIncidentDialogProps) {
-  const { toast } = useToast();
-  const { mutate: createIncident, isPending: creating } =
-    useCreateEmployeeIncident();
-  const { mutate: updateIncident, isPending: updating } =
-    useUpdateEmployeeIncident();
+  const createIncident = useCreateEmployeeIncident();
+  const updateIncident = useUpdateEmployeeIncident();
+  const isEdit = !!incident;
 
   const onSubmit = (data: EmployeeIncidentFormInput) => {
-    if (mode === "create") {
-      createIncident(
-        {
-          ...data,
-          employeeId,
-        },
-        {
-          onSuccess: () => {
-            toast({
-              title: "Incidente creado",
-              description: "El incidente fue creado correctamente.",
-              variant: "success",
-            });
-            onOpenChange(false);
-            onSuccess?.();
-          },
-          onError: (e: any) => {
-            toast({
-              title: "Error al crear incidente",
-              description: e?.message || "Intenta nuevamente.",
-              variant: "error",
-            });
-          },
-        }
-      );
-    } else if (mode === "edit" && incident) {
-      updateIncident(
+    const callbacks = {
+      onSuccess: () => {
+        toast.success(isEdit ? "Incidente actualizado" : "Incidente registrado");
+        onOpenChange(false);
+      },
+      onError: (error: unknown) =>
+        toast.error(
+          isEdit
+            ? "No se pudo actualizar el incidente"
+            : "No se pudo registrar el incidente",
+          { description: errorMessage(error) },
+        ),
+    };
+    if (incident) {
+      // La fecha de registro no se edita: el backend la rechaza en la actualización.
+      const { type, description, startDate, endDate, doctorNote, paidLeave } = data;
+      updateIncident.mutate(
         {
           id: incident.id,
-          dto: data,
+          dto: { type, description, startDate, endDate, doctorNote, paidLeave },
         },
-        {
-          onSuccess: () => {
-            toast({
-              title: "Incidente actualizado",
-              description: "El incidente fue guardado correctamente.",
-              variant: "success",
-            });
-            onOpenChange(false);
-            onSuccess?.();
-          },
-          onError: (e: any) => {
-            toast({
-              title: "Error al actualizar incidente",
-              description: e?.message || "Intenta nuevamente.",
-              variant: "error",
-            });
-          },
-        }
+        callbacks,
       );
+    } else {
+      createIncident.mutate({ ...data, employeeId }, callbacks);
     }
   };
-
-  const title = mode === "create" ? "Agregar Incidente" : "Editar Incidente";
 
   return (
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={title}
+      title={isEdit ? "Editar incidente" : "Agregar incidente"}
       description={
-        mode === "create"
-          ? "Completa los datos para registrar un nuevo incidente."
-          : "Modifica los datos del incidente seleccionado."
+        isEdit
+          ? "Modificá los datos del incidente seleccionado."
+          : "Completá los datos para registrar un nuevo incidente."
       }
     >
       <EmployeeIncidentForm
+        key={incident?.id ?? "new"}
         onSubmit={onSubmit}
-        isLoading={creating || updating}
+        isLoading={createIncident.isPending || updateIncident.isPending}
         defaultValues={
-          mode === "edit" && incident
+          incident
             ? {
                 type: incident.type,
                 description: incident.description,
-                startDate: incident.startDate
-                  ? new Date(incident.startDate).toISOString().slice(0, 10)
-                  : "",
-                endDate: incident.endDate
-                  ? new Date(incident.endDate).toISOString().slice(0, 10)
-                  : "",
+                createdAt: toDateInput(incident.createdAt),
+                startDate: toDateInput(incident.startDate),
+                endDate: toDateInput(incident.endDate),
                 doctorNote: incident.doctorNote,
                 paidLeave: incident.paidLeave,
               }
             : undefined
         }
-        isEdit={mode === "edit"}
+        isEdit={isEdit}
         onCancel={() => onOpenChange(false)}
         error={null}
       />
