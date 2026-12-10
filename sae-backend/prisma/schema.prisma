@@ -990,7 +990,7 @@ model AxleTemplateAxle {
 model AxleTemplatePosition {
   id             Int          @id @default(autoincrement())
   templateAxleId Int
-  positionNumber Int
+  positionNumber Int? // null en auxilios: no se numeran con las ruedas
   positionKey    TirePosition
   side           TireSide
   isDual         Boolean      @default(false)

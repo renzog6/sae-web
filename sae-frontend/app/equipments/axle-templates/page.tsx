@@ -3,11 +3,26 @@
 
 import { useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
-import { Copy, Pencil, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
+import {
+  Copy,
+  Filter,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { DeleteConfirmationDialog } from "@/components/ui/delete-confirmation-dialog";
 import { useToast } from "@/components/ui/toaster";
 import { AxleTemplateCard } from "@/components/equipment/axle-template-card";
@@ -28,6 +43,8 @@ export default function AxleTemplatesPage() {
   const isAdmin = session?.user?.role === "ADMIN";
 
   const [search, setSearch] = useState("");
+  // "ALL", "NONE" (sin tipo) o el id del tipo de equipo
+  const [typeFilter, setTypeFilter] = useState("ALL");
   const [showDeleted, setShowDeleted] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<AxleTemplate | null>(null);
@@ -39,16 +56,35 @@ export default function AxleTemplatesPage() {
   const duplicateMutation = useDuplicateAxleTemplate();
   const deleteMutation = useDeleteAxleTemplate();
 
+  // Tipos de equipo presentes en las plantillas, para el filtro.
+  const typeOptions = useMemo(() => {
+    const byId = new Map<number, string>();
+    for (const t of templates)
+      if (t.equipmentType) byId.set(t.equipmentType.id, t.equipmentType.name);
+    return [...byId]
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, "es"));
+  }, [templates]);
+  const hasUntyped = templates.some((t) => !t.equipmentType);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return templates;
-    return templates.filter(
-      (t) =>
+    return templates.filter((t) => {
+      if (typeFilter === "NONE" && t.equipmentType) return false;
+      if (
+        typeFilter !== "ALL" &&
+        typeFilter !== "NONE" &&
+        String(t.equipmentType?.id) !== typeFilter
+      )
+        return false;
+      if (!q) return true;
+      return (
         t.name.toLowerCase().includes(q) ||
         t.code?.toLowerCase().includes(q) ||
         t.equipmentType?.name.toLowerCase().includes(q)
-    );
-  }, [templates, search]);
+      );
+    });
+  }, [templates, search, typeFilter]);
 
   const notifyError = (title: string, err: unknown) =>
     toast({
@@ -127,6 +163,21 @@ export default function AxleTemplatesPage() {
             aria-label="Buscar plantillas"
           />
         </div>
+        <Select value={typeFilter} onValueChange={setTypeFilter}>
+          <SelectTrigger className="w-56" aria-label="Filtrar por tipo">
+            <Filter className="mr-2 h-4 w-4 text-gray-400" />
+            <SelectValue placeholder="Tipo" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">Todos los tipos</SelectItem>
+            {typeOptions.map((o) => (
+              <SelectItem key={o.id} value={String(o.id)}>
+                {o.name}
+              </SelectItem>
+            ))}
+            {hasUntyped && <SelectItem value="NONE">Sin tipo</SelectItem>}
+          </SelectContent>
+        </Select>
         <div className="flex items-center gap-2">
           <Checkbox
             id="show-deleted"
@@ -151,7 +202,9 @@ export default function AxleTemplatesPage() {
         </div>
       ) : filtered.length === 0 ? (
         <p className="py-12 text-center text-muted-foreground">
-          {search ? "No hay plantillas que coincidan." : "Todavía no hay plantillas."}
+          {search || typeFilter !== "ALL"
+            ? "No hay plantillas que coincidan."
+            : "Todavía no hay plantillas."}
         </p>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

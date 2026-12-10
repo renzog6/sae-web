@@ -6,7 +6,7 @@ import type { TirePositionConfig } from "@/lib/types/domain/tire";
 export interface AxleTemplatePosition {
   id: number;
   templateAxleId: number;
-  positionNumber: number;
+  positionNumber: number | null;
   positionKey: TirePosition;
   side: TireSide;
   isDual: boolean;
