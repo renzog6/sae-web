@@ -9,7 +9,7 @@ mantenimiento y tesorería.
 | ------------- | ---------------------------------------- | -----------: |
 | Frontend      | Next.js 16.5.1, React 19.3.1, Node.js 26 |         3303 |
 | Backend       | NestJS 12.3.2, Prisma 7.10.1, Node.js 26 |         3305 |
-| Base de datos | MySQL 8.4                                |         3307 |
+| Base de datos | MySQL 9.7 LTS                            |         3307 |
 
 El frontend se conecta al backend desde el navegador mediante `NEXT_PUBLIC_API_URL`
 y desde el contenedor mediante `API_URL=http://sae-backend:3005/api`. El backend
@@ -151,9 +151,12 @@ Para base de datos y servicio de backup:
 docker compose -f docker-compose.mysql-backup.yml up --build -d
 ```
 
-La base nueva se crea desde las migraciones Prisma del backend. El SQL legado
-`sae-data/mysql/archive/legacy-schema-2025.sql` está archivado solo como referencia:
-no se importa porque sus tablas no coinciden con el esquema actual de Prisma. Los
+La base nueva se crea desde las migraciones Prisma del backend. Los SQL legados
+`sae-data/mysql/archive/legacy-schema-2025.sql` y `legacy-dump-2025-09.sql` están
+archivados solo como referencia: no se importan porque sus tablas no coinciden con
+el esquema actual de Prisma. MySQL guarda sus datos en `sae-data/mysql-data-97`
+(`sae-data/mysql-data` queda con los datos de 8.0 hasta cerrar la migración a 9.7,
+ver `PLAN-MYSQL-9.7.md`). Los
 volúmenes `mysql-data`, `backend-data` y `backup-data` persisten los datos entre
 reinicios. Para detener los servicios sin borrar datos, ejecutá `docker compose down`
 (no agregues `-v`).

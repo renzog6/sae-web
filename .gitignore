@@ -11,6 +11,7 @@ node_modules/
 /dist
 /sae-data/backup-data
 /sae-data/mysql-data
+/sae-data/mysql-data-97
 /sae-data/backend-data
 
 # Archivos de entorno (contienen secretos)

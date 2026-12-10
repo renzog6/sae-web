@@ -8,7 +8,7 @@ SAE Backend es una **API REST empresarial completa y profesional** desarrollada 
 
 - **🏗️ Arquitectura Modular Empresarial**: 40+ módulos independientes organizados por dominio de negocio
 - **🔐 Autenticación JWT Robusta**: Sistema de login con refresh tokens, roles jerárquicos (USER, ADMIN, MANAGER) y guards avanzados
-- **🗄️ Base de Datos Compleja**: MySQL 8.0+ con 50+ modelos relacionados, migraciones automatizadas e índices estratégicos
+- **🗄️ Base de Datos Compleja**: MySQL 9.7 con 50+ modelos relacionados, migraciones automatizadas e índices estratégicos
 - **📚 Documentación Interactiva**: Swagger/OpenAPI 7.4+ completa con UI interactiva en `/api/docs`
 - **📄 Gestión Documental Avanzada**: Subida/descarga de archivos con organización automática por entidad y límites configurables
 - **📊 Historial Auditado Completo**: Sistema de logs polimórfico para eventos, incidentes, mantenimiento y operaciones críticas
@@ -32,7 +32,7 @@ SAE Backend es una **API REST empresarial completa y profesional** desarrollada 
 - **Última Actualización**: Diciembre 2024
 - **Lenguaje**: TypeScript 6.x (strict mode)
 - **Framework**: NestJS 12.x con arquitectura modular
-- **Base de Datos**: MySQL 8.0+ con 50+ modelos
+- **Base de Datos**: MySQL 9.7 con 50+ modelos
 - **Cobertura Testing**: >80% (objetivo)
 - **Documentación**: 100% endpoints documentados
 - **Módulos**: 40+ módulos especializados
@@ -53,7 +53,7 @@ SAE Backend es una **API REST empresarial completa y profesional** desarrollada 
 
 ### 🗄️ Base de Datos y ORM
 
-- **Motor de BD**: MySQL 8.0+ con InnoDB engine
+- **Motor de BD**: MySQL 9.7 con InnoDB engine
 - **ORM**: Prisma 7.10.1 con cliente TypeScript generado en `generated/prisma`
 - **Migraciones**: Sistema automatizado con rollback y preview
 - **Relaciones**: Soporte completo para 1:1, 1:N, N:M, polimórficas y self-referencing
@@ -1349,7 +1349,7 @@ Los archivos se manejan mediante `StorageStrategy` y `StorageFactory` en `src/se
 
 ### Arquitectura de Datos Empresarial
 
-El sistema utiliza **MySQL 8.0+** con **Prisma ORM 7.10.1** y el adaptador oficial `@prisma/adapter-mariadb` para una gestión robusta de datos relacionales complejos con más de **50 modelos** y **relaciones polimórficas avanzadas**.
+El sistema utiliza **MySQL 9.7** con **Prisma ORM 7.10.1** y el adaptador oficial `@prisma/adapter-mariadb` para una gestión robusta de datos relacionales complejos con más de **50 modelos** y **relaciones polimórficas avanzadas**.
 
 #### Diagrama de Relaciones Completo
 

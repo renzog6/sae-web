@@ -12,6 +12,7 @@ const adapter = new PrismaMariaDb({
   user: decodeURIComponent(databaseUrl.username),
   password: decodeURIComponent(databaseUrl.password),
   database: decodeURIComponent(databaseUrl.pathname.slice(1)),
+  allowPublicKeyRetrieval: true,
 });
 const prisma = new PrismaClient({ adapter });
 const exportDir = path.join(__dirname, "seeds-data");

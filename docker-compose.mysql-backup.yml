@@ -23,7 +23,7 @@ services:
       - TZ=America/Argentina/Buenos_Aires
     volumes:
       - ./sae-data/mysql/init:/docker-entrypoint-initdb.d
-      - ./sae-data/mysql-data:/var/lib/mysql
+      - ./sae-data/mysql-data-97:/var/lib/mysql
     ports:
       - "3307:3306"
     networks:

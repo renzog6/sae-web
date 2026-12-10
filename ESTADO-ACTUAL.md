@@ -336,7 +336,7 @@ El workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) ejecuta:
 
 - Calidad del backend: Prisma, typecheck, lint sin autofix y build.
 - Calidad del frontend: typecheck, lint y build.
-- Migraciones y pruebas E2E con MySQL 8.4.
+- Migraciones y pruebas E2E con MySQL 9.7.
 - Exportación OpenAPI y verificación de artefactos generados.
 
 El primer fallo del contrato OpenAPI fue corregido estabilizando los ejemplos de
@@ -355,12 +355,20 @@ GitHub: el run 48316660708 (commit `a9c5cbe`) pasó los cuatro jobs.
 1. Rotar secretos de desarrollo que hayan sido compartidos y mantener secretos reales
    fuera de archivos versionados o capturas.
 2. Actualizar el remoto del frontend de `sae-fronted` a `sae-frontend`.
-3. Arreglar la instalación desde cero con Docker.
-   `sae-data/mysql/init/02-sae_web.sql` trae un esquema viejo sin
-   `_prisma_migrations`, así que `prisma migrate deploy` falla con P3005 y el
-   backend se reinicia en loop. No afecta a producción, que ya tiene la base
-   con sus migraciones. Para resolverlo, regenerar el dump desde una base
-   migrada o hacer el baseline después de importarlo.
+3. Migrar MySQL a 9.7 LTS (`PLAN-MYSQL-9.7.md`). La fase 1 (repositorio) está
+   hecha: imagen `mysql:9.7` sin `mysql_native_password`, backup con el
+   `mysqldump` oficial, CI con 9.7 y directorio de datos nuevo
+   `sae-data/mysql-data-97`. El ensayo en desarrollo está hecho (10/12/2026):
+   la base local corre en MySQL 9.7.4 (Docker, `mysql-server`) con los datos
+   de 8.0 importados y verificados. Encontró que, sin TLS, el driver `mariadb`
+   no se autentica tras reiniciar MySQL: se agregó `allowPublicKeyRetrieval`
+   al adaptador. También se ensayó con el volcado de producción del 10/12/2026:
+   importa completo en 9.7 y el esquema coincide con Prisma. La base local
+   quedó con esos datos. Falta la migración de producción (volcado y
+   restauración; 8.0 no actualiza en sitio a 9.x).
+   La instalación desde cero ya no importa `02-sae_web.sql` (archivado como
+   `sae-data/mysql/archive/legacy-dump-2025-09.sql`), que causaba el P3005 de
+   `prisma migrate deploy`; falta confirmarlo levantando los contenedores.
 
 ### Prioridad media
 

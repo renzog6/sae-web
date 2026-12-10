@@ -13,6 +13,7 @@ const prisma = new PrismaClient({
     user: decodeURIComponent(databaseUrl.username),
     password: decodeURIComponent(databaseUrl.password),
     database: decodeURIComponent(databaseUrl.pathname.slice(1)),
+    allowPublicKeyRetrieval: true,
   }),
 });
 

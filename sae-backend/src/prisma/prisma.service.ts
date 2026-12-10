@@ -23,6 +23,10 @@ export class PrismaService
       user: decodeURIComponent(databaseUrl.username),
       password: decodeURIComponent(databaseUrl.password),
       database: decodeURIComponent(databaseUrl.pathname.slice(1)),
+      // MySQL 9 sólo acepta caching_sha2_password. Sin TLS, el primer login
+      // tras reiniciar el servidor necesita su clave pública RSA; sin esta
+      // opción falla con ER_CANNOT_RETRIEVE_RSA_KEY.
+      allowPublicKeyRetrieval: true,
     });
 
     super({

@@ -1,35 +1,33 @@
-# Dockerfile para SAE-Backup con Alpine Linux
+# Dockerfile para SAE-Backup
 # path: sae-data/backup/Dockerfile
-FROM alpine:latest
+#
+# Se basa en la imagen oficial de MySQL para usar el mysqldump de la misma
+# versión que el servidor. El cliente de Alpine es el de MariaDB y no es
+# compatible con MySQL 9 (opciones como --ssl-mode, caching_sha2_password).
+FROM mysql:9.7
 
-# Establecer etiquetas para mejorar la mantenibilidad
 LABEL maintainer="admin@rcmsa.ar"
 LABEL description="Servicio de backup para la base de datos MySQL de SAE-Web"
 
-# Instalar dependencias en una sola capa para reducir el tamaño de la imagen
-RUN apk update && \
-    apk upgrade && \
-    apk add --no-cache mysql-client bash file curl tzdata ca-certificates mailx && \
-    cp /usr/share/zoneinfo/America/Argentina/Buenos_Aires /etc/localtime && \
-    echo "America/Argentina/Buenos_Aires" > /etc/timezone && \
-    update-ca-certificates && \
-    apk del tzdata
+# cronie: cron; file, findutils, gzip, hostname: los usa backup.sh.
+# curl-minimal sólo si la imagen no trae curl.
+RUN microdnf install -y cronie file findutils gzip hostname tzdata && \
+    (command -v curl >/dev/null || microdnf install -y curl-minimal) && \
+    microdnf clean all
 
-# Crear directorio para backups
 RUN mkdir -p /var/backups && chmod 777 /var/backups
 
-# Variables de entorno para configuración
 ENV DB_HOST="sae-mysql" \
     DB_USER="root" \
     DB_NAME="sae_web" \
     BACKUP_SCHEDULE="0 0 * * *" \
-    BACKUP_RETENTION_DAYS=7
+    BACKUP_RETENTION_DAYS=7 \
+    TZ="America/Argentina/Buenos_Aires"
 
-# Agregar script de backup y configurar permisos
 COPY backup.sh /backup.sh
-RUN chmod +x /backup.sh && \
-    mkdir -p /etc/periodic/daily && \
-    ln -s /backup.sh /etc/periodic/daily/backup
+COPY start.sh /start.sh
+RUN chmod +x /backup.sh /start.sh
 
-# Configurar cron y ejecutar
-CMD ["sh", "-c", "crond -f -d 8 & echo \"${BACKUP_SCHEDULE} /backup.sh\" > /etc/crontabs/root && crond -f"]
+# La imagen de MySQL arranca el servidor por defecto: acá sólo corre cron.
+ENTRYPOINT ["/start.sh"]
+CMD []

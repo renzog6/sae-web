@@ -35,14 +35,19 @@ log_message() {
 
 log_message "Iniciando backup de la base de datos $DB_NAME en $DB_HOST"
 
-# MySQL dump command con manejo de errores y desactivando SSL para evitar errores con certificados autofirmados
-MYSQL_DUMP="mysqldump --single-transaction --ssl-mode=DISABLED -h $DB_HOST -u $DB_USER -p$DB_PASS $DB_NAME | gzip > $BACKUP_FILE"
-
-# Execute the backup command
-if eval $MYSQL_DUMP; then
+# mysqldump oficial de MySQL 9.7. Con SSL en modo PREFERRED (por defecto) el
+# certificado autofirmado del servidor no se verifica, y caching_sha2_password
+# funciona sin pedir la clave pública RSA.
+# MYSQL_PWD evita pasar la contraseña por la línea de comandos.
+# pipefail: si mysqldump falla, el backup falla aunque gzip termine bien.
+set -o pipefail
+if MYSQL_PWD="$DB_PASS" mysqldump --single-transaction --routines --triggers \
+    --set-gtid-purged=OFF --no-tablespaces \
+    -h "$DB_HOST" -u "$DB_USER" "$DB_NAME" | gzip > "$BACKUP_FILE"; then
     log_message "Backup completado exitosamente: $BACKUP_FILE"
 else
     log_message "ERROR: Falló el backup de la base de datos"
+    rm -f "$BACKUP_FILE"
     exit 1
 fi
 

@@ -3,7 +3,7 @@
 ## Repository layout
 
 - `sae-frontend/`: Next.js 16 App Router, React 19, TypeScript, Tailwind CSS v4, NextAuth, TanStack Query, Zod and shadcn/ui.
-- `sae-backend/`: NestJS 12 REST API, Prisma 6 and MySQL 8.4.
+- `sae-backend/`: NestJS 12 REST API, Prisma 7 and MySQL 9.7 LTS.
 - `sae-data/`: MySQL backup service and archived/reference SQL data.
 - `docker-compose*.yml`: Docker Compose variants for the full stack or individual services.
 
