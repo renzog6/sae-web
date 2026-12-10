@@ -22,9 +22,11 @@ const STATUS_OPTIONS = optionsFromLabels(equipmentStatusLabels);
 export function getEquipmentColumns({
   onView,
   categoryOptions,
+  typeOptions,
 }: {
   onView: (equipment: Equipment) => void;
   categoryOptions: DataTableOption[];
+  typeOptions: DataTableOption[];
 }): ColumnDef<Equipment>[] {
   return [
     {
@@ -46,7 +48,9 @@ export function getEquipmentColumns({
       header: "Tipo",
       accessorFn: (row) => row.type?.name ?? "",
       cell: ({ row }) => formatText(row.original.type?.name),
-      meta: { filter: headerTextFilter() },
+      meta: {
+        filter: { variant: "select", options: typeOptions, multiple: false },
+      },
     },
     {
       id: "category",

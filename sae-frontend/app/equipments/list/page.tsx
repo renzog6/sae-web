@@ -16,7 +16,10 @@ import {
 import { EntityListLayout } from "@/components/entities/entity-list-layout";
 import { ReportExportMenu } from "@/components/reports/report-export-menu";
 import { EquipmentsService } from "@/lib/api/equipments";
-import { useEquipmentCategories } from "@/lib/hooks/useEquipments";
+import {
+  useEquipmentCategories,
+  useEquipmentTypes,
+} from "@/lib/hooks/useEquipments";
 import { ReportType } from "@/lib/types";
 import type { Equipment } from "@/lib/types/domain/equipment";
 import { EquipmentStatus } from "@/lib/types/shared/enums";
@@ -25,7 +28,7 @@ import { getEquipmentColumns } from "./columns";
 // Columna → parámetro del backend (GET /equipments).
 const QUERY_MAPPING = {
   filters: {
-    type: "typeName",
+    type: "typeId",
     brand: "brandName",
     model: "modelName",
     category: "categoryId",
@@ -36,6 +39,8 @@ function EquipmentList() {
   const router = useRouter();
   const { useGetAll: useGetCategories } = useEquipmentCategories();
   const { data: categoriesResponse } = useGetCategories();
+  const { useGetAll: useGetTypes } = useEquipmentTypes();
+  const { data: typesResponse } = useGetTypes();
 
   const categoryOptions = useMemo(
     () =>
@@ -45,13 +50,22 @@ function EquipmentList() {
     [categoriesResponse?.data],
   );
 
+  const typeOptions = useMemo(
+    () =>
+      (typesResponse?.data ?? [])
+        .map((type) => ({ value: String(type.id), label: type.name }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    [typesResponse?.data],
+  );
+
   const columns = useMemo(
     () =>
       getEquipmentColumns({
         onView: (item) => router.push(`/equipments/${item.id}`),
         categoryOptions,
+        typeOptions,
       }),
-    [router, categoryOptions],
+    [router, categoryOptions, typeOptions],
   );
 
   const state = useUrlTableState({
@@ -77,9 +91,6 @@ function EquipmentList() {
   });
 
   const status = typeof query.status === "string" ? query.status : undefined;
-  const categoryName = categoryOptions.find(
-    (option) => option.value === query.categoryId,
-  )?.label;
 
   return (
     <EntityListLayout
@@ -89,7 +100,11 @@ function EquipmentList() {
         <div className="flex items-center gap-2">
           <ReportExportMenu
             reportType={ReportType.EQUIPMENT_LIST}
-            filter={{ status: status?.toLowerCase(), category: categoryName }}
+            filter={{
+              status: status?.toLowerCase(),
+              categoryId: query.categoryId,
+              typeId: query.typeId,
+            }}
             title="Equipos"
           />
           <Button asChild>
