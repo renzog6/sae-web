@@ -22,15 +22,19 @@ import { loginSchema, type LoginFormData } from "@/lib/validations/auth";
 const DEFAULT_REDIRECT = "/dashboard";
 
 /**
- * Sólo acepta destinos del mismo origen (evita redirecciones abiertas).
- * NextAuth manda `callbackUrl` absoluta; se reduce a ruta + query + hash.
+ * Evita redirecciones abiertas: de `callbackUrl` sólo se usa la ruta, nunca el
+ * origen. NextAuth la manda absoluta con el host de NEXTAUTH_URL, que puede no
+ * coincidir con el que abrió el navegador (IP de la LAN, otro puerto).
  */
 function safeRedirect(callbackUrl: string | undefined): string {
   if (!callbackUrl) return DEFAULT_REDIRECT;
   try {
     const url = new URL(callbackUrl, window.location.origin);
-    if (url.origin !== window.location.origin) return DEFAULT_REDIRECT;
+    if (url.protocol !== "http:" && url.protocol !== "https:")
+      return DEFAULT_REDIRECT;
     const path = `${url.pathname}${url.search}${url.hash}`;
+    // "//host" o "/\host" el navegador los toma como otro sitio
+    if (!path.startsWith("/") || /^\/[/\\]/.test(path)) return DEFAULT_REDIRECT;
     return path === "/" || path.startsWith("/login") ? DEFAULT_REDIRECT : path;
   } catch {
     return DEFAULT_REDIRECT;
