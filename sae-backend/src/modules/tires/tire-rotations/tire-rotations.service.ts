@@ -166,7 +166,7 @@ export class TireRotationsService {
               (isInterEquipment
                 ? ` (equipment ${sourceEquipmentId} -> ${targetEquipmentId})`
                 : ""),
-          metadata: JSON.stringify({
+          metadata: {
             fromPosition: source.positionKey,
             toPosition: target.positionKey,
             fromPositionConfigId: source.id,
@@ -180,7 +180,7 @@ export class TireRotationsService {
             deltaKm,
             ...(fromSpare ? { fromSpare: true, kmAdded: 0 } : {}),
             rotationDate: rotationDate.toISOString(),
-          }),
+          },
         },
       });
 

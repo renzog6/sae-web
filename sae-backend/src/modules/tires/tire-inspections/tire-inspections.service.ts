@@ -44,11 +44,11 @@ export class TireInspectionsService {
           eventDate: inspectionDate,
           userId: userId ?? null,
           description: createDto.observation ?? "Inspección técnica realizada",
-          metadata: JSON.stringify({
+          metadata: {
             pressure: createDto.pressure,
             treadDepth: createDto.treadDepth,
             inspectionDate: inspectionDate.toISOString(),
-          }),
+          },
         },
       });
 

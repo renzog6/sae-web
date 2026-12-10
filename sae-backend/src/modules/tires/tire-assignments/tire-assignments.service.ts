@@ -142,12 +142,12 @@ export class TireAssignmentsService {
           description:
             dto.note ??
             `Mounted on equipment ${positionConfig.axle.equipment.name} pos ${positionConfig.positionKey}`,
-          metadata: JSON.stringify({
+          metadata: {
             kmAtStart: dto.kmAtStart ?? null,
             mountDate: mountDate.toISOString(),
             positionConfigId: dto.positionConfigId,
             ...(warnings.length ? { warnings } : {}),
-          }),
+          },
         },
       });
 
@@ -233,7 +233,7 @@ export class TireAssignmentsService {
           description:
             dto.note ??
             `Unmounted from equipment ${assignment.positionConfig.axle.equipment.name}`,
-          metadata: JSON.stringify({
+          metadata: {
             kmAtStart,
             kmAtEnd,
             deltaKm,
@@ -241,7 +241,7 @@ export class TireAssignmentsService {
             unmountDate: unmountDate.toISOString(),
             newStatus,
             positionConfigId: assignment.positionConfigId,
-          }),
+          },
         },
       });
 

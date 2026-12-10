@@ -114,13 +114,13 @@ export class EmployeeAccountsService {
           severity: SeverityLevel.INFO,
           eventDate: new Date(),
           employeeId,
-          metadata: JSON.stringify({
+          metadata: {
             salaryId: salary.id,
             amount: amount.toFixed(2),
             effectiveFrom: dto.effectiveFrom,
             previousAmount: previous?.amount.toFixed(2) ?? null,
             userId,
-          }),
+          },
         },
       });
       return { data: salary };
@@ -155,12 +155,12 @@ export class EmployeeAccountsService {
           severity: SeverityLevel.WARNING,
           eventDate: new Date(),
           employeeId,
-          metadata: JSON.stringify({
+          metadata: {
             deletedSalaryId: salary.id,
             amount: salary.amount.toFixed(2),
             effectiveFrom: salary.effectiveFrom.toISOString().slice(0, 10),
             userId,
-          }),
+          },
         },
       });
       return { data: { id: salary.id } };

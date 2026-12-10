@@ -45,12 +45,12 @@ export class EquipmentMaintenanceService extends BaseService<EquipmentMaintenanc
       severity: "INFO",
       eventDate: maintenance.startDate,
       equipmentId: maintenance.equipmentId,
-      metadata: JSON.stringify({
+      metadata: {
         maintenanceId: maintenance.id,
         cost: maintenance.cost,
         technician: maintenance.technician,
         warranty: maintenance.warranty,
-      }),
+      },
     });
 
     return { data: maintenance };

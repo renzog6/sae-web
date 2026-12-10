@@ -5,6 +5,7 @@ import {
   IsEnum,
   IsDate,
   IsNumber,
+  IsObject,
 } from "class-validator";
 import { HistoryType, SeverityLevel } from "../../../../generated/prisma/client";
 import { Type } from "class-transformer";
@@ -84,10 +85,12 @@ export class CreateHistoryLogDto {
   personId?: number;
 
   @ApiPropertyOptional({
-    description: "Additional metadata as JSON string",
-    example: '{"key": "value"}',
+    description: "Additional metadata (JSON object)",
+    type: Object,
+    additionalProperties: true,
+    example: { key: "value" },
   })
   @IsOptional()
-  @IsString()
-  metadata?: string;
+  @IsObject()
+  metadata?: Record<string, unknown>;
 }

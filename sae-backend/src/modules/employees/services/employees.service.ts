@@ -177,12 +177,12 @@ export class EmployeesService extends BaseService<any> {
       severity: SeverityLevel.SUCCESS,
       eventDate: employee.hireDate,
       employeeId: employee.id,
-      metadata: JSON.stringify({
+      metadata: {
         hireDate: employee.hireDate.toISOString(),
         employeeCode: employee.employeeCode,
         category: employee.category?.name,
         position: employee.position?.name,
-      }),
+      },
     });
 
     return { data: employee };

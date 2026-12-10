@@ -88,14 +88,14 @@ export class EmployeeVacationsService extends BaseService<EmployeeVacation> {
       severity: SeverityLevel.INFO,
       eventDate: settlementDate,
       employeeId: vacation.employeeId,
-      metadata: JSON.stringify({
+      metadata: {
         vacationId: vacation.id,
         days: vacation.days,
         year: vacation.year,
         startDate: vacation.startDate.toISOString(),
         endDate: vacation.endDate.toISOString(),
         type: vacation.type,
-      }),
+      },
     });
 
     return { data: vacation };

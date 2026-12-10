@@ -641,7 +641,7 @@ model HistoryLog {
   employeeTermination EmployeeTermination? @relation(fields: [employeeTerminationId], references: [id], onDelete: SetNull)
 
   // Metadata adicional
-  metadata String? // Datos específicos del evento en JSON (stored as string)
+  metadata Json? // Datos específicos del evento
 
   @@index([employeeId])
   @@index([companyId])
@@ -1620,16 +1620,16 @@ model PaymentOrder {
   createdAt           DateTime            @default(now()) @db.DateTime(3)
   updatedAt           DateTime            @updatedAt @db.DateTime(3)
 
-  payrollLine     PayrollRunLine?      @relation(fields: [payrollLineId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  payrollLine     PayrollRunLine?       @relation(fields: [payrollLineId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   accountEntry    EmployeeAccountEntry?
-  cashBox         CashBox?             @relation(fields: [cashBoxId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  company         Company              @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  payeeCompany    Company?             @relation("PaymentOrderPayeeCompany", fields: [payeeCompanyId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  payeeEmployee   Employee?            @relation("PaymentOrderPayeeEmployee", fields: [payeeEmployeeId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  expenseCategory CashExpenseCategory? @relation(fields: [expenseCategoryCode], references: [code], onDelete: SetNull, onUpdate: Cascade)
-  createdBy       User                 @relation("PaymentOrderCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  paidBy          User?                @relation("PaymentOrderPaidBy", fields: [paidById], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  reversedBy      User?                @relation("PaymentOrderReversedBy", fields: [reversedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  cashBox         CashBox?              @relation(fields: [cashBoxId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  company         Company               @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  payeeCompany    Company?              @relation("PaymentOrderPayeeCompany", fields: [payeeCompanyId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  payeeEmployee   Employee?             @relation("PaymentOrderPayeeEmployee", fields: [payeeEmployeeId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  expenseCategory CashExpenseCategory?  @relation(fields: [expenseCategoryCode], references: [code], onDelete: SetNull, onUpdate: Cascade)
+  createdBy       User                  @relation("PaymentOrderCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  paidBy          User?                 @relation("PaymentOrderPaidBy", fields: [paidById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  reversedBy      User?                 @relation("PaymentOrderReversedBy", fields: [reversedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
   movement        CashMovement?
   renditions      CashRendition[]
 
@@ -1723,7 +1723,7 @@ model TireEvent {
   eventDate   DateTime      @default(now())
   userId      Int?
   description String?       @db.Text
-  metadata    String?       @db.Text // JSON string con detalles extra
+  metadata    Json? // Detalles extra del evento
   createdAt   DateTime      @default(now())
 
   tire Tire @relation(fields: [tireId], references: [id])
@@ -1805,32 +1805,32 @@ enum EmployeePaymentMethod {
 /// errores se corrigen con una reversa (`reversalOfId`). Saldo = Σ(haber − debe),
 /// positivo cuando la empresa le debe al empleado.
 model EmployeeAccountEntry {
-  id            Int                     @id @default(autoincrement())
-  employeeId    Int                     @map("employee_id")
-  companyId     Int                     @map("company_id")
-  date          DateTime                @db.Date
-  category      EmployeeAccountCategory
-  paymentMethod EmployeePaymentMethod?  @map("payment_method")
-  detail        String?                 @db.VarChar(191)
-  debit         Decimal                 @default(0) @db.Decimal(15, 2)
-  credit        Decimal                 @default(0) @db.Decimal(15, 2)
-  periodYear    Int?                    @map("period_year")
-  periodMonth   Int?                    @map("period_month")
-  notes         String?                 @db.Text
-  reversalOfId  Int?                    @unique @map("reversal_of_id")
-  payrollLineId Int?                    @map("payroll_line_id")
+  id             Int                     @id @default(autoincrement())
+  employeeId     Int                     @map("employee_id")
+  companyId      Int                     @map("company_id")
+  date           DateTime                @db.Date
+  category       EmployeeAccountCategory
+  paymentMethod  EmployeePaymentMethod?  @map("payment_method")
+  detail         String?                 @db.VarChar(191)
+  debit          Decimal                 @default(0) @db.Decimal(15, 2)
+  credit         Decimal                 @default(0) @db.Decimal(15, 2)
+  periodYear     Int?                    @map("period_year")
+  periodMonth    Int?                    @map("period_month")
+  notes          String?                 @db.Text
+  reversalOfId   Int?                    @unique @map("reversal_of_id")
+  payrollLineId  Int?                    @map("payroll_line_id")
   /// Pago en efectivo hecho por Tesorería (orden SALARY o SALARY_ADVANCE).
-  paymentOrderId Int?                   @unique @map("payment_order_id")
-  createdById   Int                     @map("created_by_id")
-  createdAt     DateTime                @default(now()) @map("created_at") @db.DateTime(3)
+  paymentOrderId Int?                    @unique @map("payment_order_id")
+  createdById    Int                     @map("created_by_id")
+  createdAt      DateTime                @default(now()) @map("created_at") @db.DateTime(3)
 
-  employee    Employee              @relation(fields: [employeeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  company     Company               @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  createdBy   User                  @relation("EmployeeAccountEntryCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  reversalOf  EmployeeAccountEntry? @relation("EmployeeAccountEntryReversal", fields: [reversalOfId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  reversal    EmployeeAccountEntry? @relation("EmployeeAccountEntryReversal")
-  payrollLine PayrollRunLine?       @relation(fields: [payrollLineId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  paymentOrder PaymentOrder?        @relation(fields: [paymentOrderId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  employee     Employee              @relation(fields: [employeeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  company      Company               @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  createdBy    User                  @relation("EmployeeAccountEntryCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  reversalOf   EmployeeAccountEntry? @relation("EmployeeAccountEntryReversal", fields: [reversalOfId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  reversal     EmployeeAccountEntry? @relation("EmployeeAccountEntryReversal")
+  payrollLine  PayrollRunLine?       @relation(fields: [payrollLineId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  paymentOrder PaymentOrder?         @relation(fields: [paymentOrderId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([employeeId, date, id])
   @@index([payrollLineId])

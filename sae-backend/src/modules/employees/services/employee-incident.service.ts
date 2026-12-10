@@ -56,11 +56,11 @@ export class EmployeeIncidentService extends BaseService<EmployeeIncident> {
       severity: "WARNING",
       eventDate: incident.startDate || new Date(),
       employeeId: incident.employeeId,
-      metadata: JSON.stringify({
+      metadata: {
         incidentId: incident.id,
         hasDoctorNote: incident.doctorNote,
         isPaidLeave: incident.paidLeave,
-      }),
+      },
     });
 
     return { data: incident };
@@ -137,9 +137,9 @@ export class EmployeeIncidentService extends BaseService<EmployeeIncident> {
       severity: "INFO",
       eventDate: new Date(),
       employeeId: incident.employeeId,
-      metadata: JSON.stringify({
+      metadata: {
         updatedIncidentId: incident.id,
-      }),
+      },
     });
 
     return { data: incident };

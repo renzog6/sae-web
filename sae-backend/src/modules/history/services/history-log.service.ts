@@ -1,5 +1,6 @@
 // filepath: sae-backend/src/modules/history/services/history-log.service.ts
 import { Injectable } from "@nestjs/common";
+import { Prisma } from "../../../../generated/prisma/client";
 import { PrismaService } from "@prisma/prisma.service";
 import { BaseService } from "@common/services/base.service";
 import { CreateHistoryLogDto } from "@modules/history/dto/create-history-log.dto";
@@ -29,10 +30,7 @@ export class HistoryLogService extends BaseService<HistoryLog> {
     const log = await this.prisma.historyLog.create({
       data: {
         ...data,
-        metadata:
-          data.metadata && typeof data.metadata !== "string"
-            ? JSON.stringify(data.metadata)
-            : (data.metadata as string),
+        metadata: data.metadata as Prisma.InputJsonObject | undefined,
       },
     });
     return { data: log };

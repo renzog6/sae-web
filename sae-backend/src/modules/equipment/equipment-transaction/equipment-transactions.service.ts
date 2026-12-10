@@ -169,11 +169,11 @@ export class EquipmentTransactionsService extends BaseService<EquipmentTransacti
           type: "EQUIPMENT_MAINTENANCE",
           equipmentId: equipment.id,
           description: createEquipmentTransactionDto.observation,
-          metadata: JSON.stringify({
+          metadata: {
             amount: createEquipmentTransactionDto.amount,
             currency: createEquipmentTransactionDto.currency,
             exchangeRate: createEquipmentTransactionDto.exchangeRate,
-          }),
+          },
         },
       });
 

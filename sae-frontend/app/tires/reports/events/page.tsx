@@ -276,11 +276,7 @@ export default function TireReportsEventsPage() {
                                 Detalles técnicos
                               </summary>
                               <pre className="p-2 mt-1 overflow-x-auto text-xs rounded bg-gray-50">
-                                {JSON.stringify(
-                                  JSON.parse(event.metadata),
-                                  null,
-                                  2
-                                )}
+                                {JSON.stringify(event.metadata, null, 2)}
                               </pre>
                             </details>
                           </div>

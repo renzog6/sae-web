@@ -5,7 +5,7 @@ import { BaseService } from "@common/services/base.service";
 import { CreateTireEventDto } from "./dto/create-tire-event.dto";
 import { TireEventsQueryDto } from "./dto/tire-events-query.dto";
 import { BaseResponseDto } from "@common/dto";
-import { TireEventType } from "../../../../generated/prisma/client";
+import { Prisma, TireEventType } from "../../../../generated/prisma/client";
 
 @Injectable()
 export class TireEventsService extends BaseService<any> {
@@ -37,9 +37,7 @@ export class TireEventsService extends BaseService<any> {
         eventType: createTireEventDto.type,
         description: createTireEventDto.description,
         eventDate: createTireEventDto.date || new Date(),
-        metadata: createTireEventDto.data
-          ? JSON.stringify(createTireEventDto.data)
-          : null,
+        metadata: (createTireEventDto.data as Prisma.InputJsonObject) ?? Prisma.DbNull,
       },
     });
     return { data: event };

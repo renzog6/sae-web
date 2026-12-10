@@ -59,7 +59,7 @@ export interface HistoryLog {
   companyId?: number;
   equipmentId?: number;
   personId?: number;
-  metadata?: string;
+  metadata?: Record<string, unknown> | null;
   employeeTermination?: EmployeeTermination | null;
   employee?: {
     id: number;

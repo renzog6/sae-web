@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { TireEvent as PrismaTireEvent, TireEventType } from "../../../../generated/prisma/client";
+import { Prisma, TireEvent as PrismaTireEvent, TireEventType } from "../../../../generated/prisma/client";
 import { Tire } from "../entity/tire.entity";
 
 export class TireEvent implements Partial<PrismaTireEvent> {
@@ -23,6 +23,6 @@ export class TireEvent implements Partial<PrismaTireEvent> {
     @ApiProperty({ required: false })
     description?: string;
 
-    @ApiProperty({ required: false })
-    metadata?: string;
+    @ApiProperty({ required: false, nullable: true, type: Object, additionalProperties: true })
+    metadata?: Prisma.JsonValue;
 }

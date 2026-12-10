@@ -177,7 +177,7 @@ export interface TireEvent {
   eventDate: string;
   userId?: number | null;
   description?: string | null;
-  metadata?: string | null; // JSON string
+  metadata?: Record<string, unknown> | null;
   createdAt: string;
 
   // Relations

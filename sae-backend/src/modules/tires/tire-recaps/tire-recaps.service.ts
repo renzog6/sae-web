@@ -54,13 +54,13 @@ export class TireRecapsService {
           eventType: "RECAP",
           description: dto.notes ?? `Recapado N°${nextRecapNumber}`,
           userId: userId ?? null,
-          metadata: JSON.stringify({
+          metadata: {
             provider: dto.provider,
             cost: dto.cost,
             recapNumber: nextRecapNumber,
             kmAtRecap: dto.kmAtRecap,
             recapType: dto.recapType,
-          }),
+          },
         },
       });
 

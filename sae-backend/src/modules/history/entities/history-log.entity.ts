@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { HistoryLog as PrismaHistoryLog, HistoryType, SeverityLevel } from "../../../../generated/prisma/client";
+import { Prisma, HistoryLog as PrismaHistoryLog, HistoryType, SeverityLevel } from "../../../../generated/prisma/client";
 import { Employee } from "@modules/employees/entities/employee.entity";
 import { Company } from "@modules/companies/entities/company.entity";
 import { Equipment } from "@modules/equipment/entities/equipment.entity";
@@ -21,8 +21,8 @@ export class HistoryLog implements Partial<PrismaHistoryLog> {
     @ApiProperty()
     description: string;
 
-    @ApiProperty({ required: false })
-    metadata?: string;
+    @ApiProperty({ required: false, nullable: true, type: Object, additionalProperties: true })
+    metadata?: Prisma.JsonValue;
 
     @ApiProperty()
     eventDate: Date;
