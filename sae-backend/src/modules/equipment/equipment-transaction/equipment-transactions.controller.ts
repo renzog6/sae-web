@@ -86,6 +86,7 @@ export class EquipmentTransactionsController extends BaseController<EquipmentTra
     return this.equipmentTransactionsService.findByEquipment(equipmentId);
   }
   @Put(":id")
+  @Roles(Role.ADMIN)
   update(@Param("id", ParseIntPipe) id: number, @Body() dto: UpdateEquipmentTransactionDto) {
     return super.update(id, dto);
   }

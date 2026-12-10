@@ -256,10 +256,34 @@ export interface paths {
         get: operations["BusinessSubcategoriesController_findOne"];
         put: operations["BusinessSubcategoriesController_update"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete item (soft delete if applicable)
+         * @description Deletes an item by ID. If the model supports soft deletion, the item will be marked as deleted rather than permanently removed.
+         */
+        delete: operations["BusinessSubcategoriesController_remove"];
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/business-subcategories/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Restore soft-deleted item
+         * @description Restores a previously soft-deleted item, making it active again.
+         */
+        patch: operations["BusinessSubcategoriesController_restore"];
         trace?: never;
     };
     "/api/business-subcategories/{id}/force": {
@@ -316,10 +340,34 @@ export interface paths {
         get: operations["BusinessCategoriesController_findOne"];
         put: operations["BusinessCategoriesController_update"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete item (soft delete if applicable)
+         * @description Deletes an item by ID. If the model supports soft deletion, the item will be marked as deleted rather than permanently removed.
+         */
+        delete: operations["BusinessCategoriesController_remove"];
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/business-categories/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Restore soft-deleted item
+         * @description Restores a previously soft-deleted item, making it active again.
+         */
+        patch: operations["BusinessCategoriesController_restore"];
         trace?: never;
     };
     "/api/business-categories/{id}/force": {
@@ -2756,7 +2804,11 @@ export interface paths {
         get: operations["AddressesController_findOne"];
         put: operations["AddressesController_update"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete item (soft delete if applicable)
+         * @description Deletes an item by ID. If the model supports soft deletion, the item will be marked as deleted rather than permanently removed.
+         */
+        delete: operations["AddressesController_remove"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2876,7 +2928,11 @@ export interface paths {
         get: operations["CitiesController_findOne"];
         put: operations["CitiesController_update"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete item (soft delete if applicable)
+         * @description Deletes an item by ID. If the model supports soft deletion, the item will be marked as deleted rather than permanently removed.
+         */
+        delete: operations["CitiesController_remove"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3097,7 +3153,11 @@ export interface paths {
         get: operations["ProvincesController_findOne"];
         put: operations["ProvincesController_update"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete item (soft delete if applicable)
+         * @description Deletes an item by ID. If the model supports soft deletion, the item will be marked as deleted rather than permanently removed.
+         */
+        delete: operations["ProvincesController_remove"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7301,6 +7361,76 @@ export interface operations {
             };
         };
     };
+    BusinessSubcategoriesController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Unique identifier of the item to delete */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successfully deleted the item */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid ID provided for deletion */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Item not found with the specified ID */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    BusinessSubcategoriesController_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Unique identifier of the soft-deleted item to restore */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successfully restored the item */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid ID provided or item cannot be restored */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Soft-deleted item not found with the specified ID */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     BusinessSubcategoriesController_hardDelete: {
         parameters: {
             query?: never;
@@ -7450,6 +7580,76 @@ export interface operations {
         };
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    BusinessCategoriesController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Unique identifier of the item to delete */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successfully deleted the item */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid ID provided for deletion */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Item not found with the specified ID */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    BusinessCategoriesController_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Unique identifier of the soft-deleted item to restore */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successfully restored the item */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid ID provided or item cannot be restored */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Soft-deleted item not found with the specified ID */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12400,6 +12600,41 @@ export interface operations {
             };
         };
     };
+    AddressesController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Unique identifier of the item to delete */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successfully deleted the item */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid ID provided for deletion */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Item not found with the specified ID */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AddressesController_restore: {
         parameters: {
             query?: never;
@@ -12640,6 +12875,41 @@ export interface operations {
         };
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CitiesController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Unique identifier of the item to delete */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successfully deleted the item */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid ID provided for deletion */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Item not found with the specified ID */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13125,6 +13395,41 @@ export interface operations {
         };
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProvincesController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Unique identifier of the item to delete */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successfully deleted the item */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid ID provided for deletion */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Item not found with the specified ID */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

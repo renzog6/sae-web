@@ -60,11 +60,13 @@ export class CountriesController extends BaseController<Country> {
     return this.countriesService.findProvinces(+id);
   }
   @Post()
+  @Roles(Role.ADMIN)
   create(@Body() dto: CreateCountryDto) {
     return super.create(dto);
   }
 
   @Put(":id")
+  @Roles(Role.ADMIN)
   update(@Param("id", ParseIntPipe) id: number, @Body() dto: UpdateCountryDto) {
     return super.update(id, dto);
   }

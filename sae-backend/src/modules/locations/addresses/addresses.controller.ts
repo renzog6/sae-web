@@ -46,15 +46,11 @@ export class AddressesController extends BaseController<Address> {
     super(addressesService, Address, "Address");
   }
 
-  @Roles(Role.ADMIN)
-  override remove(id: number) {
-    return super.remove(id);
-  }
-
   // Custom methods start here
 
 
   @Post("person/:personId")
+  @Roles(Role.ADMIN)
   @ApiOperation({
     summary: "Create address for a person",
     description:
@@ -80,6 +76,7 @@ export class AddressesController extends BaseController<Address> {
   }
 
   @Post("company/:companyId")
+  @Roles(Role.ADMIN)
   @ApiOperation({
     summary: "Create address for a company",
     description:
@@ -154,11 +151,13 @@ export class AddressesController extends BaseController<Address> {
     return this.addressesService.findByPerson(+personId);
   }
   @Post()
+  @Roles(Role.ADMIN)
   create(@Body() dto: CreateAddressDto) {
     return super.create(dto);
   }
 
   @Put(":id")
+  @Roles(Role.ADMIN)
   update(@Param("id", ParseIntPipe) id: number, @Body() dto: UpdateAddressDto) {
     return super.update(id, dto);
   }

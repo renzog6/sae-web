@@ -28,11 +28,6 @@ export class ProvincesController extends BaseController<Province> {
     super(provincesService, Province, "Province");
   }
 
-  @Roles(Role.ADMIN)
-  override remove(id: number) {
-    return super.remove(id);
-  }
-
   // Custom methods start here
 
   @Get("code/:code")
@@ -67,11 +62,13 @@ export class ProvincesController extends BaseController<Province> {
     return this.provincesService.findByCountry(+countryId);
   }
   @Post()
+  @Roles(Role.ADMIN)
   create(@Body() dto: CreateProvinceDto) {
     return super.create(dto);
   }
 
   @Put(":id")
+  @Roles(Role.ADMIN)
   update(@Param("id", ParseIntPipe) id: number, @Body() dto: UpdateProvinceDto) {
     return super.update(id, dto);
   }

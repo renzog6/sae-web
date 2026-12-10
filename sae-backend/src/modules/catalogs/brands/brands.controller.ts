@@ -27,11 +27,13 @@ export class BrandsController extends BaseController<Brand> {
     return super.remove(id);
   }
   @Post()
+  @Roles(Role.ADMIN)
   create(@Body() dto: CreateBrandDto) {
     return super.create(dto);
   }
 
   @Put(":id")
+  @Roles(Role.ADMIN)
   update(@Param("id", ParseIntPipe) id: number, @Body() dto: UpdateBrandDto) {
     return super.update(id, dto);
   }
