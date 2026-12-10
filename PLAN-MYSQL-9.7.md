@@ -127,11 +127,19 @@ Se corre en el servidor (`192.168.88.80`), en la carpeta del repo, con
 `docker-compose.yml`. Los comandos son de bash. Ventana estimada: 15 minutos,
 con la aplicación detenida desde el paso 3.
 
+**Resultado (10/12/2026):** producción corre en MySQL 9.7.4 con los datos de
+8.0 importados (68 tablas, 23 migraciones) y la aplicación funciona. Hubo dos
+tropiezos, ya anotados en los pasos 6 y 7: la creación inicial se cortó una vez
+en el RAID, y el backend arrancó antes de la importación (se recreó la base y
+se importó). El backup nocturno de 8.0 venía fallando sin avisar
+(`backup_20261210000000.sql.gz` de 20 bytes), así que el volcado del paso 4 es
+la única copia buena previa a la migración.
+
 Con volcado y restauración no hace falta convertir usuarios: la instancia 9.7
 nace vacía y la imagen crea `MYSQL_USER` con `caching_sha2_password` a partir
 del `.env`. Sólo hay que recrear a mano otros usuarios, si los hubiera (paso 2).
 
-- [ ] **1. Código.** Commitear y pushear las fases 1 y 2, esperar el CI en verde
+- [x] **1. Código.** Commitear y pushear las fases 1 y 2, esperar el CI en verde
       con `mysql:9.7` y anotar el commit actual del servidor para volver atrás:
 
       ```sh
@@ -139,19 +147,19 @@ del `.env`. Sólo hay que recrear a mano otros usuarios, si los hubiera (paso 2)
       git pull
       ```
 
-- [ ] **2. Usuarios.** Ver si hay usuarios propios además de `root` y `MYSQL_USER`:
+- [x] **2. Usuarios.** Ver si hay usuarios propios además de `root` y `MYSQL_USER`:
 
       ```sh
       docker exec sae-mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "SELECT user, host, plugin FROM mysql.user"'
       ```
 
-- [ ] **3. Detener la aplicación** (MySQL sigue corriendo):
+- [x] **3. Detener la aplicación** (MySQL sigue corriendo):
 
       ```sh
       docker compose stop sae-frontend sae-backend sae-backup
       ```
 
-- [ ] **4. Volcado final de 8.0** y comprobar que terminó:
+- [x] **4. Volcado final de 8.0** y comprobar que terminó:
 
       ```sh
       DUMP=sae-data/backup-data/prod-final-mysql80_$(date +%Y%m%d%H%M).sql
@@ -160,13 +168,13 @@ del `.env`. Sólo hay que recrear a mano otros usuarios, si los hubiera (paso 2)
       grep -c '^CREATE TABLE' "$DUMP"   # 68
       ```
 
-- [ ] **5. Retirar el contenedor 8.0.** Sus datos quedan en `sae-data/mysql-data`:
+- [x] **5. Retirar el contenedor 8.0.** Sus datos quedan en `sae-data/mysql-data`:
 
       ```sh
       docker compose rm -sf sae-mysql
       ```
 
-- [ ] **6. Construir y levantar 9.7** (crea `sae-data/mysql-data-97`):
+- [x] **6. Construir y levantar 9.7** (crea `sae-data/mysql-data-97`):
 
       ```sh
       docker compose build sae-mysql sae-backup sae-backend
@@ -174,7 +182,17 @@ del `.env`. Sólo hay que recrear a mano otros usuarios, si los hubiera (paso 2)
       docker compose ps sae-mysql      # esperar "healthy"
       ```
 
-- [ ] **7. Importar** y verificar:
+      En el RAID del servidor la creación inicial tarda unos 5 minutos y el
+      contenedor figura «unhealthy» mientras tanto. Esperar a «MySQL init
+      process done» y a `ready for connections … port: 3306` en
+      `docker compose logs -f sae-mysql`. Si se corta a mitad (bucle con
+      «Cannot create redo log files»), apartar `sae-data/mysql-data-97` y
+      volver a levantar.
+
+- [x] **7. Importar** y verificar. **No levantar el backend antes de importar:**
+      con la base vacía, su entrypoint aplica `0_init` y deja la migración
+      marcada como fallida (P3018/P3009). Pasó en la migración del 10/12/2026;
+      se resuelve borrando y recreando la base (sin datos todavía) e importando.
 
       ```sh
       docker exec -i sae-mysql sh -c 'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' < "$DUMP"
@@ -184,7 +202,7 @@ del `.env`. Sólo hay que recrear a mano otros usuarios, si los hubiera (paso 2)
       Esperado: `9.7.x`, 68 tablas, 23 migraciones y `MYSQL_USER` con
       `caching_sha2_password`. Recrear acá los usuarios extra del paso 2.
 
-- [ ] **8. Levantar la aplicación.** El backend corre `prisma migrate deploy`
+- [x] **8. Levantar la aplicación.** El backend corre `prisma migrate deploy`
       al arrancar (no debería haber nada pendiente):
 
       ```sh
@@ -192,7 +210,7 @@ del `.env`. Sólo hay que recrear a mano otros usuarios, si los hubiera (paso 2)
       docker compose logs --tail 50 sae-backend
       ```
 
-- [ ] **9. Reinicio en frío.** Reiniciar MySQL y comprobar que la aplicación
+- [x] **9. Reinicio en frío.** Reiniciar MySQL y comprobar que la aplicación
       sigue respondiendo (prueba `allowPublicKeyRetrieval` en producción):
 
       ```sh
@@ -203,7 +221,7 @@ del `.env`. Sólo hay que recrear a mano otros usuarios, si los hubiera (paso 2)
 
       Después, iniciar sesión en la aplicación y abrir Tesorería y Equipos.
 
-- [ ] **10. Backup con la imagen nueva:**
+- [x] **10. Backup con la imagen nueva:**
 
       ```sh
       docker exec sae-backup /backup.sh
@@ -232,8 +250,8 @@ volcarlo antes con `mysqldump` desde `sae-mysql` e importarlo en 8.0.
   ensayo local, `migrate status` y `migrate diff` dieron sin diferencias.
 - ~~Que el driver `mariadb` funcione con `caching_sha2_password` sin TLS después
   de reiniciar el servidor.~~ Resuelto con `allowPublicKeyRetrieval` (fase 2).
-- La imagen de backup nueva (`mysql:9.7` + `cronie`) no se construyó todavía:
-  la primera prueba es el paso 10.
+- ~~La imagen de backup nueva (`mysql:9.7` + `cronie`) no se construyó todavía:
+  la primera prueba es el paso 10.~~ Probada en producción (paso 10).
 
 ## Fuentes
 

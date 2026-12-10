@@ -364,8 +364,12 @@ GitHub: el run 48316660708 (commit `a9c5cbe`) pasó los cuatro jobs.
    no se autentica tras reiniciar MySQL: se agregó `allowPublicKeyRetrieval`
    al adaptador. También se ensayó con el volcado de producción del 10/12/2026:
    importa completo en 9.7 y el esquema coincide con Prisma. La base local
-   quedó con esos datos. Falta la migración de producción (volcado y
-   restauración; 8.0 no actualiza en sitio a 9.x).
+   quedó con esos datos. Producción quedó migrada el 10/12/2026 (volcado y
+   restauración; 8.0 no actualiza en sitio a 9.x): corre en 9.7.4 con los
+   datos completos. Se comprobaron el reinicio en frío y el backup con la
+   imagen nueva; el backup nocturno anterior venía generando archivos vacíos
+   sin avisar. Conservar `sae-data/mysql-data`
+   (8.0) y el volcado final al menos 30 días.
    La instalación desde cero ya no importa `02-sae_web.sql` (archivado como
    `sae-data/mysql/archive/legacy-dump-2025-09.sql`), que causaba el P3005 de
    `prisma migrate deploy`; falta confirmarlo levantando los contenedores.
