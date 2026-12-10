@@ -2,15 +2,15 @@
 import { z } from "zod";
 import { Role } from "@/lib/types/shared/enums";
 
+// El login sólo exige que haya contraseña: la política de longitud se valida al
+// crearla, no al ingresar (no hay que filtrar reglas ni bloquear cuentas viejas).
 export const loginSchema = z.object({
   email: z
     .string()
-    .min(1, "El email es requerido")
-    .email("Formato de email inválido"),
-  password: z
-    .string()
-    .min(1, "La contraseña es requerida")
-    .min(6, "La contraseña debe tener al menos 6 caracteres"),
+    .trim()
+    .min(1, "Ingresá tu email")
+    .email("Revisá el formato del email"),
+  password: z.string().min(1, "Ingresá tu contraseña"),
 });
 
 export type LoginFormData = z.infer<typeof loginSchema>;
