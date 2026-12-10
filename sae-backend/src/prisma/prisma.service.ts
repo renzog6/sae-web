@@ -32,14 +32,11 @@ export class PrismaService
     super({
       adapter,
       log: [
-        { emit: "event", level: "query" },
         { emit: "stdout", level: "info" },
         { emit: "stdout", level: "warn" },
         { emit: "stdout", level: "error" },
       ],
     });
-
-    // Query logging is handled by Prisma's built-in logging configuration above
   }
 
   async onModuleInit() {
