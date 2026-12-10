@@ -25,6 +25,7 @@ import {
 } from "@/lib/constants";
 import { equipmentDisplayName } from "@/lib/utils/equipment-display";
 import { cn } from "@/lib/utils";
+import { useBreadcrumbLabel } from "@/components/layouts/breadcrumb-labels";
 
 const TABS = [
   { href: "", label: "Detalle", icon: Info },
@@ -50,6 +51,8 @@ export function EquipmentShell({ children }: { children: ReactNode }) {
     isLoading,
     isError,
   } = useGetById(validId ? equipmentId : 0);
+  // Antes de los return tempranos: los hooks van siempre en el mismo orden.
+  useBreadcrumbLabel(base, equipment ? equipmentDisplayName(equipment) : undefined);
 
   if (validId && isLoading) return <EquipmentLayoutSkeleton />;
 

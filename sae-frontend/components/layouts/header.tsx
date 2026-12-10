@@ -24,6 +24,7 @@ import {
 import { Menu, Bell, User, Settings, LogOut } from "lucide-react";
 
 import { GlobalSearch } from "@/components/ui/global-search";
+import { useBreadcrumbLabels } from "@/components/layouts/breadcrumb-labels";
 import { useDashboardSummary } from "@/lib/hooks/useDashboard";
 
 interface HeaderProps {
@@ -35,6 +36,7 @@ export function Header({ onMenuClick }: HeaderProps) {
   const router = useRouter();
 
   const pathname = usePathname();
+  const dynamicLabels = useBreadcrumbLabels();
 
   const LABEL_MAP: Record<string, string> = {
     dashboard: "Dashboard",
@@ -69,6 +71,7 @@ export function Header({ onMenuClick }: HeaderProps) {
   const crumbs = segments.map((seg, idx) => {
     const href = "/" + segments.slice(0, idx + 1).join("/");
     const label =
+      dynamicLabels[href] ||
       LABEL_MAP[seg] ||
       seg.replace(/-/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
     const isLast = idx === segments.length - 1;

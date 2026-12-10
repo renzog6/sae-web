@@ -6,6 +6,7 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { AppSidebar } from "@/components/layouts/app-sidebar";
 import { Header } from "@/components/layouts/header";
+import { BreadcrumbLabelsProvider } from "@/components/layouts/breadcrumb-labels";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const COLLAPSED_KEY = "sae.sidebar.collapsed";
@@ -52,12 +53,14 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         onMobileClose={closeMobile}
       />
 
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <Header onMenuClick={onMenuClick} />
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6">
-          {ready ? children : <ContentSkeleton />}
-        </main>
-      </div>
+      <BreadcrumbLabelsProvider>
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          <Header onMenuClick={onMenuClick} />
+          <main className="flex-1 overflow-y-auto p-4 sm:p-6">
+            {ready ? children : <ContentSkeleton />}
+          </main>
+        </div>
+      </BreadcrumbLabelsProvider>
     </div>
   );
 }

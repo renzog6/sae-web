@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 10 de diciembre de 2026 (roles en las escrituras del CRUD genérico y de documentos; detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
+**Última actualización:** 10 de diciembre de 2026 (login rehecho; detalle de equipo con encabezado, pestañas e historial; antes: roles en las escrituras del CRUD genérico y de documentos; detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -281,6 +281,43 @@ de desarrollo `3305`.
   - Contrato: aparecen `DELETE /:id` en esos cinco recursos y `PATCH
     /:id/restore` en rubros y subrubros. Tipos del frontend regenerados.
 
+- Login rehecho (10/12/2026):
+  - `/login` es una página de servidor (título propio, `noindex`, errores de
+    NextAuth por `?error=`) con el formulario en `login-form.tsx`.
+  - Vuelve al `callbackUrl` usando sólo su ruta, nunca su origen: NextAuth la
+    arma con el host de `NEXTAUTH_URL`, que puede no coincidir con el del
+    navegador. Rechaza `//host`, `/\host` y esquemas que no sean http(s).
+  - El login sólo exige contraseña no vacía (el largo mínimo se valida al
+    crearla). Mensaje genérico ante credenciales incorrectas y otro si no
+    responde el servidor; accesibilidad (errores anunciados, botón de mostrar
+    contraseña etiquetado, aviso de Bloq Mayús, `autocomplete`).
+  - Sin imagen de fondo (se borró `public/images/login-bg.jpg`) ni enlaces
+    muertos; usa los colores del tema.
+
+- Detalle de equipo, `/equipments/:id` (10/12/2026):
+  - Encabezado común con nombre, estado, tipo · marca · modelo · año y la
+    patente, y pestañas Detalle, Ejes, Neumáticos e Historial. "Editar" es un
+    botón sólo para ADMIN. `layout.tsx` es de servidor y pone el nombre del
+    equipo en el título del navegador (`generateMetadata`); la parte
+    interactiva está en `equipment-shell.tsx`.
+  - Detalle: agrega marca, empresa, resumen de ejes, ruedas, auxilios y
+    plantilla, y fechas de alta y modificación.
+  - Editar: el formulario cargaba siempre la empresa 1 (el detalle no traía
+    `company`) y, al guardar, movía el equipo de empresa; además guardaba dos
+    veces. Corregido.
+  - Neumáticos: diagrama de chasis con lo montado y tabla de todas las
+    posiciones, con aviso si la medida no coincide con la del eje.
+  - Historial (antes vacío): montajes y desmontajes, compras y ventas y alta
+    del equipo, con filtros.
+  - El breadcrumb muestra el nombre del equipo en lugar del id
+    (`useBreadcrumbLabel` en `components/layouts/breadcrumb-labels.tsx`,
+    reutilizable por otras páginas).
+  - Nuevo y Editar: el selector de modelo muestra "Marca - Modelo", ordenado
+    y con búsqueda por marca o modelo.
+  - Backend: el detalle incluye `company` y `axleTemplate`; nuevo
+    `GET /tires/assignments/equipment/:equipmentId` con todos los montajes del
+    equipo (abiertos y cerrados). Contrato y tipos regenerados.
+
 ## Verificaciones realizadas
 
 ### Backend
@@ -389,6 +426,16 @@ de desarrollo `3305`.
   `treasury-ui.tsx`. Verificado en el navegador con datos de prueba de
   tesorería y un borrador de liquidación, borrados después.
 
+- Login, probado con Edge headless sin sesión: escritorio y celular,
+  validación de campos, mostrar contraseña, credenciales incorrectas (mensaje
+  y contraseña borrada) y `callbackUrl` externo; el filtro de redirección se
+  probó con URLs externas, `//host`, `javascript:` y `/login`. No se probó un
+  ingreso exitoso.
+- Detalle de equipo, probado en el navegador con CN01 y CA02: las cuatro
+  pestañas, Editar con la empresa real, título y breadcrumb al navegar. No se
+  guardó en Editar ni se vio el Historial con montajes o compras (la base no
+  tiene).
+
 ### CI
 
 El workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) ejecuta:
@@ -492,6 +539,8 @@ GitHub: el run 48316660708 (commit `a9c5cbe`) pasó los cuatro jobs.
    de retirar el proveedor que generaba un error de React en desarrollo.
 7. `InspectionTypeController` (`inspection-types`) no está registrado en ningún
    módulo: sus rutas no existen. Montarlo o eliminarlo.
+8. Combustible de los equipos: los 264 equipos tienen `fuelType` `NONE`
+   ("Sin combustible" en el detalle); falta cargar el dato real.
 
 ### Para más adelante (de planes ya cerrados)
 
@@ -535,6 +584,11 @@ de V1). Quedaron afuera de su alcance:
 
 ### Repositorio raíz
 
+- `0624746` - detalle de equipo: encabezado, pestañas, historial y montajes
+  por equipo (backend y frontend).
+- `145fb42` - login: vuelta al `callbackUrl` aunque `NEXTAUTH_URL` tenga otro
+  origen.
+- `33f6cb0` - login rehecho con formulario accesible y redirección segura.
 - `4660cc6` - documentación de la implementación de bajas de empleados.
 - `8b0a107` - actualización de los subrepositorios backend y frontend.
 

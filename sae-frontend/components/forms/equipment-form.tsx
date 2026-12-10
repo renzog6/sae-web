@@ -118,7 +118,17 @@ export function EquipmentForm({
   const models = ((modelsRaw as any)?.data || modelsRaw || []) as Array<{
     id: number;
     name: string;
+    brand?: { name: string } | null;
   }>;
+  // "Marca - Modelo", ordenado por marca y luego por modelo
+  const modelOptions = models
+    .map((model) => ({
+      value: model.id.toString(),
+      label: model.brand?.name
+        ? `${model.brand.name} - ${model.name}`
+        : model.name,
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label, "es"));
 
   const { useCreate, useUpdate } = useEquipments();
   const { mutate: createEquipment, isPending } = useCreate();
@@ -331,21 +341,13 @@ export function EquipmentForm({
                 <FormLabel>Modelo</FormLabel>
                 <FormControl>
                   <Combobox
-                    options={(models || [])
-                      .filter((model: any) =>
-                        model.name.toLowerCase().includes(""),
-                      )
-                      .sort((a: any, b: any) => a.name.localeCompare(b.name))
-                      .map((model: any) => ({
-                        value: model.id.toString(),
-                        label: model.name,
-                      }))}
+                    options={modelOptions}
                     value={field.value?.toString() || ""}
                     onValueChange={(value) =>
                       field.onChange(value ? Number(value) : undefined)
                     }
                     placeholder="Selecciona modelo"
-                    searchPlaceholder="Buscar modelo..."
+                    searchPlaceholder="Buscar marca o modelo..."
                     disabled={isPending || !selectedTypeId}
                     caseSensitive={false}
                   />
