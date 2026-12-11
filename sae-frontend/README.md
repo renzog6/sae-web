@@ -70,6 +70,11 @@ SAE Frontend is a Next.js 16 App Router application using TypeScript 5.x, Tailwi
   every employee balance at a date, exports it to Excel and imports opening
   balances from the legacy spreadsheet with a reviewable preview. «Importar
   netos (PDF)» fills each line net from the accountant payroll summary PDF.
+- **❓ Help**: `/help` lists step-by-step guides by module, with search. Guides
+  are Markdown files in `content/help/` (frontmatter: `title`, `description`,
+  `module`, `order`), rendered with `react-markdown` and generated as static
+  pages at build time. The header **?** button opens the guide for the current
+  screen (`lib/help/modules.ts`).
 - **🏠 Dashboard and navigation**: the home dashboard shows live figures from
   `/dashboard/summary` and pending tasks; the sidebar is grouped by area, stays
   fixed on desktop and collapses to icons.

@@ -126,6 +126,28 @@ después, `cd sae-frontend && npm run openapi:types` (genera
 - `EquipmentAxle.tireSizeId` es la medida que usa el eje. El montaje filtra el
   stock por esa medida y avisa, sin bloquear, si se monta otra.
 
+## Flujo con subagentes (Claude Code)
+
+Los subagentes están en `.claude/agents/`. El agente principal orquesta:
+entiende el pedido, decide el alcance, consulta al usuario y cierra la entrega.
+Un subagente no puede lanzar otros, así que la coordinación es siempre del
+principal.
+
+- Cambio chico (un archivo, unas pocas líneas, texto o estilos): hacerlo
+  directo, sin subagentes.
+- Cambio mediano o grande (una fase de un `PLAN-*.md`, un endpoint, una
+  pantalla, una migración):
+  1. `implementer` con un pedido cerrado: qué hacer, en qué archivos, qué
+     quedó decidido y qué no tocar.
+  2. `tester` con los archivos cambiados y qué probar (compila, lint, build,
+     API y navegador).
+  3. `reviewer` sobre el diff.
+  4. Si tester o reviewer encuentran fallos, volver a `implementer` con los
+     hallazgos textuales. Máximo 2 vueltas; después, consultar al usuario.
+- Si un subagente devuelve una pregunta, la decide el usuario.
+- No dar el trabajo por terminado sin el "LISTO" del reviewer y el "VERDE"
+  del tester. Después, actualizar `ESTADO-ACTUAL.md` y el plan.
+
 ## Documentación del proyecto
 
 - `ESTADO-ACTUAL.md`: estado, verificaciones, pendientes y commits recientes.
@@ -134,6 +156,10 @@ después, `cd sae-frontend && npm run openapi:types` (genera
   notas de implementación por fase.
 - `README.md` de la raíz y de cada aplicación: actualizar al cambiar funciones
   visibles o la API.
+- Guías de usuario en `sae-frontend/content/help/*.md` (sección Ayuda): al
+  cambiar una pantalla que tiene guía, actualizar su texto en el mismo commit.
+  Una guía nueva se registra en `sae-frontend/lib/help/modules.ts` para el
+  botón **?** contextual.
 - `AGENTS.md` (este archivo) es la fuente única de reglas para agentes;
   `CLAUDE.md` sólo lo importa. `sae-frontend/AGENTS.md` lo regenera `next dev`:
   no agregarle reglas propias.

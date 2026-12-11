@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 11 de diciembre de 2026 (catálogo de equipos con versiones y sin año en el modelo; antes: login rehecho; detalle de equipo con encabezado, pestañas e historial; antes: roles en las escrituras del CRUD genérico y de documentos; detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
+**Última actualización:** 11 de diciembre de 2026 (sección de Ayuda con guías de uso; antes: catálogo de equipos con versiones y sin año en el modelo; antes: login rehecho; detalle de equipo con encabezado, pestañas e historial; antes: roles en las escrituras del CRUD genérico y de documentos; detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -86,6 +86,14 @@ de desarrollo `3305`.
 
 ## Trabajo completado
 
+- Sección de **Ayuda** (`/help`): guías de uso en Markdown en
+  `sae-frontend/content/help/`, versionadas con el código y generadas como
+  páginas estáticas al compilar. Índice por módulo con buscador (sin tildes),
+  ítem «Ayuda» en el menú y botón **?** en el encabezado que abre la guía de
+  la pantalla actual (`lib/help/modules.ts`, `helpSlugFor`) o el índice.
+  Primeras nueve guías: primeros pasos, alta y ficha de empleado, vacaciones,
+  catálogo y alta de equipos, ejes, alta de neumáticos y montaje/rotación. Se
+  agregaron `react-markdown` y `remark-gfm`. Sin cambios de backend.
 - Imágenes de Docker más livianas: el frontend usa el servidor standalone de
   Next (28 MB en lugar de copiar 717 MB de `node_modules`) y el backend lleva
   sólo dependencias de producción (`prisma` pasó a `dependencies`, porque
@@ -400,6 +408,10 @@ de desarrollo `3305`.
 
 ### Frontend
 
+- Ayuda, probada en navegador: índice, buscador, guías con tablas y listas
+  anidadas, breadcrumb con el título, 404 para guías inexistentes y botón **?**
+  contextual (ejes del equipo, vacaciones del empleado, índice en tesorería).
+  `npm run build` genera las nueve guías como páginas estáticas.
 - `npm run typecheck`: correcto.
 - `npm run lint`: correcto, con advertencias preexistentes no bloqueantes.
 - `npm run build`: correcto.

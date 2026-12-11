@@ -21,11 +21,12 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
-import { Menu, Bell, User, Settings, LogOut } from "lucide-react";
+import { Menu, Bell, User, Settings, LogOut, CircleHelp } from "lucide-react";
 
 import { GlobalSearch } from "@/components/ui/global-search";
 import { useBreadcrumbLabels } from "@/components/layouts/breadcrumb-labels";
 import { useDashboardSummary } from "@/lib/hooks/useDashboard";
+import { helpSlugFor } from "@/lib/help/modules";
 
 interface HeaderProps {
   onMenuClick: () => void;
@@ -59,6 +60,7 @@ export function Header({ onMenuClick }: HeaderProps) {
     documents: "Documentos",
     "axle-configurator": "Ejes",
     "axle-templates": "Plantillas de ejes",
+    help: "Ayuda",
   };
 
   const segments = (pathname || "/")
@@ -151,6 +153,8 @@ export function Header({ onMenuClick }: HeaderProps) {
           <GlobalSearch />
         </div>
 
+        <HelpButton pathname={pathname || "/"} />
+
         <PendingBell isAdmin={session?.user?.role === "ADMIN"} />
 
         <DropdownMenu>
@@ -191,6 +195,26 @@ export function Header({ onMenuClick }: HeaderProps) {
         </DropdownMenu>
       </div>
     </header>
+  );
+}
+
+/** Abre la guía de la pantalla actual, o el índice de ayuda si no hay una */
+function HelpButton({ pathname }: { pathname: string }) {
+  if (pathname === "/help" || pathname.startsWith("/help/")) return null;
+  const slug = helpSlugFor(pathname);
+  const href = slug ? `/help/${slug}` : "/help";
+  return (
+    <Button
+      asChild
+      variant="ghost"
+      size="icon"
+      className="text-laurel-600"
+      title={slug ? "Ayuda de esta pantalla" : "Ayuda"}
+    >
+      <Link href={href} aria-label={slug ? "Ayuda de esta pantalla" : "Ayuda"}>
+        <CircleHelp className="w-5 h-5" />
+      </Link>
+    </Button>
   );
 }
 

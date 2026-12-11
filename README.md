@@ -117,6 +117,19 @@ el backend con el origen exacto del frontend, incluyendo esquema y puerto, por
 ejemplo `http://192.168.88.91:3003`. En producción usá las URLs públicas reales
 con HTTPS y reconstruí el frontend después de cambiar `NEXT_PUBLIC_API_URL`.
 
+## Ayuda
+
+La sección **Ayuda** (`/help`, en el menú lateral) reúne guías paso a paso:
+cargar un empleado o un equipo, vacaciones, ejes, neumáticos. El botón **?** del
+encabezado abre la guía de la pantalla actual.
+
+Las guías son archivos Markdown en `sae-frontend/content/help/`, con un
+encabezado `title`, `description`, `module` y `order`. Para agregar una, creá
+el `.md` y sumá sus pantallas en `sae-frontend/lib/help/modules.ts` para el
+botón contextual. Las capturas van en `sae-frontend/public/help/`. Las páginas
+se generan al compilar: los cambios llegan a producción con el próximo
+despliegue.
+
 ## Repositorio
 
 Es un monorepo: backend (`sae-backend/`) y frontend (`sae-frontend/`) viven en

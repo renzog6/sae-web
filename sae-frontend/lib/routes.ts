@@ -80,4 +80,9 @@ export const routes = {
   payroll: {
     root: "/payroll",
   },
+
+  help: {
+    root: "/help",
+    guide: (slug: string) => `/help/${slug}`,
+  },
 } as const;
