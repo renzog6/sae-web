@@ -47,6 +47,7 @@ model User {
   reversedPaymentOrders         PaymentOrder[]         @relation("PaymentOrderReversedBy")
   createdCashTransfers          CashTransfer[]         @relation("CashTransferCreatedBy")
   uploadedCashDocuments         CashDocument[]         @relation("CashDocumentUploadedBy")
+  uploadedServerFiles           ServerFile[]           @relation("ServerFileUploadedBy")
   createdEmployeeSalaries       EmployeeSalary[]       @relation("EmployeeSalaryCreatedBy")
   createdEmployeeAccountEntries EmployeeAccountEntry[] @relation("EmployeeAccountEntryCreatedBy")
   createdPayrollRuns            PayrollRun[]           @relation("PayrollRunCreatedBy")
@@ -485,27 +486,54 @@ model Family {
   @@map("family_relationships")
 }
 
+/// Archivo subido al servidor. El contenido vive en disco (o en un bucket),
+/// debajo de STORAGE_ROOT; la base guarda sólo la clave relativa.
 /// Soft delete enabled: added isActive + deletedAt
 model ServerFile {
-  id          Int       @id @default(autoincrement())
-  filename    String // Nombre original del archivo
-  mimetype    String // Tipo MIME (ej: application/pdf, image/png)
-  size        Int // Tamaño en bytes
-  path        String // Ruta donde se guarda el archivo (o URL en S3/MinIO)
-  description String? // Descripción opcional
-  isActive    Boolean   @default(true)
-  deletedAt   DateTime?
-  uploadedAt  DateTime  @default(now())
+  id           Int                @id @default(autoincrement())
+  filename     String // Nombre original del archivo
+  mimetype     String // Tipo MIME (ej: application/pdf, image/png)
+  size         Int // Tamaño en bytes
+  /// Clave relativa a STORAGE_ROOT (ej: equipments/412/<uuid>.pdf). Nunca una ruta absoluta.
+  storageKey   String             @db.VarChar(500)
+  sha256       String?            @db.Char(64)
+  category     ServerFileCategory @default(OTHER)
+  description  String? // Descripción opcional
+  /// Fecha del documento (factura, póliza, título).
+  documentDate DateTime?          @db.Date
+  /// Vencimiento (seguro, VTV/RTO).
+  expiresAt    DateTime?          @db.Date
+  isActive     Boolean            @default(true)
+  deletedAt    DateTime?
+  uploadedAt   DateTime           @default(now())
+  uploadedById Int?
 
-  // Relaciones opcionales
-  employeeId Int?
-  companyId  Int?
+  // Relaciones opcionales: un archivo pertenece a una sola entidad.
+  employeeId  Int?
+  companyId   Int?
+  equipmentId Int?
 
-  employee Employee? @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  company  Company?  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee   Employee?  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  company    Company?   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  equipment  Equipment? @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
+  uploadedBy User?      @relation("ServerFileUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
 
   @@index([deletedAt])
+  @@index([equipmentId])
+  @@index([uploadedById])
+  @@index([category])
   @@map("server_files")
+}
+
+enum ServerFileCategory {
+  TITLE // Título del automotor
+  PURCHASE_INVOICE // Factura de compra
+  PHOTO
+  INSURANCE // Póliza / certificado de seguro
+  TECHNICAL_INSPECTION // VTV / RTO
+  MANUAL
+  CONTRACT
+  OTHER
 }
 
 model DocumentAuditLog {
@@ -518,11 +546,13 @@ model DocumentAuditLog {
   description  String?
   employeeId   Int?
   companyId    Int?
+  equipmentId  Int?
   eventDate    DateTime            @default(now())
 
   @@index([serverFileId])
   @@index([employeeId])
   @@index([companyId])
+  @@index([equipmentId])
   @@index([eventDate])
   @@map("document_audit_logs")
 }
@@ -792,6 +822,7 @@ model Equipment {
   historyLog            HistoryLog[]
   EquipmentAxle         EquipmentAxle[]
   equipmentTransactions EquipmentTransaction[]
+  files                 ServerFile[]
 
   @@index([companyId])
   @@index([categoryId])

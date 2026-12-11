@@ -1,27 +1,32 @@
 // filepath: sae-backend/src/server-files/factory/storage.factory.ts
-import { Injectable, BadRequestException } from '@nestjs/common';
-import { StorageStrategy } from '../strategies/storage-strategy.interface';
-import { ServerFileType } from '../dto/server-file-type.enum';
-import { EmployeeFileStrategy } from '../strategies/employee/employee-file.strategy';
-import { CompanyFileStrategy } from '../strategies/company/company-file.strategy';
+import { BadRequestException, Injectable } from "@nestjs/common";
+import { ServerFileType } from "../dto/server-file-type.enum";
+import { CompanyFileStrategy } from "../strategies/company/company-file.strategy";
+import { EmployeeFileStrategy } from "../strategies/employee/employee-file.strategy";
+import { EquipmentFileStrategy } from "../strategies/equipment/equipment-file.strategy";
+import { StorageStrategy } from "../strategies/storage-strategy.interface";
 
 @Injectable()
 export class StorageFactory {
-    private strategies: Map<ServerFileType, StorageStrategy> = new Map();
+  private readonly strategies: Map<ServerFileType, StorageStrategy>;
 
-    constructor(
-        private readonly employeeFileStrategy: EmployeeFileStrategy,
-        private readonly companyFileStrategy: CompanyFileStrategy,
-    ) {
-        this.strategies.set(ServerFileType.EMPLOYEE, this.employeeFileStrategy);
-        this.strategies.set(ServerFileType.COMPANY, this.companyFileStrategy);
-    }
+  constructor(
+    employeeFileStrategy: EmployeeFileStrategy,
+    companyFileStrategy: CompanyFileStrategy,
+    equipmentFileStrategy: EquipmentFileStrategy,
+  ) {
+    this.strategies = new Map<ServerFileType, StorageStrategy>(
+      [employeeFileStrategy, companyFileStrategy, equipmentFileStrategy].map(
+        (strategy) => [strategy.type, strategy],
+      ),
+    );
+  }
 
-    getStrategy(type: ServerFileType): StorageStrategy {
-        const strategy = this.strategies.get(type);
-        if (!strategy) {
-            throw new BadRequestException(`No storage strategy found for type: ${type}`);
-        }
-        return strategy;
+  getStrategy(type: ServerFileType): StorageStrategy {
+    const strategy = this.strategies.get(type);
+    if (!strategy) {
+      throw new BadRequestException(`Tipo de entidad no soportado: ${type}`);
     }
+    return strategy;
+  }
 }

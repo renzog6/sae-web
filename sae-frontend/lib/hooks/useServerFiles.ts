@@ -1,6 +1,7 @@
 import { createApiHooks } from "@/lib/hooks/createApiHooks";
 import { ServerFilesService } from "@/lib/api/server-files/server-files.service";
 import type { UploadServerFileData } from "@/lib/types/domain/server-file";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 const base = createApiHooks(ServerFilesService, "server-files");
@@ -30,6 +31,34 @@ const useAuditLog = (enabled = false) =>
     queryFn: () => ServerFilesService.getAuditLog(),
     enabled,
   });
+
+/**
+ * URL local (`blob:`) del contenido de un archivo, para `<img>` o `<iframe>`.
+ * La API pide el header Authorization, así que no se puede usar la URL directa.
+ * El blob queda en caché; la URL se libera al desmontar.
+ */
+export function useServerFileObjectUrl(id: number | null) {
+  const { data: blob, isLoading, error } = useQuery({
+    queryKey: ["server-files", "content", id],
+    queryFn: () => ServerFilesService.getContentBlob(id as number),
+    enabled: id != null,
+    staleTime: Infinity,
+    gcTime: 5 * 60_000,
+  });
+  const [url, setUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!blob) return;
+    const objectUrl = URL.createObjectURL(blob);
+    setUrl(objectUrl);
+    return () => {
+      URL.revokeObjectURL(objectUrl);
+      setUrl(null);
+    };
+  }, [blob]);
+
+  return { url: blob ? url : null, isLoading, error };
+}
 
 const serverFilesHooks = { ...base, useUpload, useDownload, usePreview, useAuditLog };
 

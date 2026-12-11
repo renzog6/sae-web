@@ -8,7 +8,7 @@ set -euo pipefail
 
 ENV_FILE=/etc/sae-backup.env
 umask 077
-export -p | grep -E ' (DB_[A-Z_]+|MYSQL_ROOT_PASSWORD|BACKUP_[A-Z_]+|MAIL_[A-Z_]+|TZ)=' > "$ENV_FILE"
+export -p | grep -E ' (DB_[A-Z_]+|MYSQL_ROOT_PASSWORD|BACKUP_[A-Z_]+|FILES_[A-Z_]+|MAIL_[A-Z_]+|TZ)=' > "$ENV_FILE"
 
 # Salida del backup al log del contenedor (stdout del proceso 1).
 cat > /etc/cron.d/sae-backup <<EOF

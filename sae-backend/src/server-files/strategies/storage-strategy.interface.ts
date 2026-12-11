@@ -1,26 +1,26 @@
 // filepath: sae-backend/src/server-files/strategies/storage-strategy.interface.ts
+import type { ServerFileType } from "../dto/server-file-type.enum";
+
+/** Reglas de cada tipo de entidad que puede tener archivos. */
 export interface StorageStrategy {
-    /**
-     * Returns the relative destination path for the file (e.g., "employees/lastname_firstname_dni")
-     * This path is relative to the base storage/uploads directory.
-     */
-    getDestinationPath(entityId: number): Promise<string>;
+  readonly type: ServerFileType;
 
-    /**
-     * Validates the file before processing (e.g., check mime type, size, etc.)
-     * Throws an exception if validation fails.
-     */
-    validateFile(file: Express.Multer.File): void;
+  /**
+   * Verifica que la entidad exista y devuelve la empresa dueña (`null` si no
+   * tiene). Lanza NotFoundException si no existe o está borrada.
+   */
+  getOwnerCompanyId(entityId: number): Promise<number | null>;
 
-    /**
-     * Hook called after the file has been successfully saved and the record created.
-     * Useful for updating related entities (e.g., setting profile picture URL).
-     */
-    onUploadComplete(fileId: number, entityId: number): Promise<void>;
+  /**
+   * Carpeta de la entidad, relativa a STORAGE_ROOT (ej: `equipments/412`).
+   * Se arma con el id, nunca con datos que cambian (nombre, patente, DNI).
+   */
+  getKeyPrefix(entityId: number): string;
 
-    /**
-     * Returns the Prisma relation object for creating the Document record.
-     * e.g. { employeeId: 123 } or { companyId: 456 }
-     */
-    getPrismaRelation(entityId: number): object;
+  /** Relación de Prisma del archivo, ej: `{ equipmentId: 412 }`. */
+  getPrismaRelation(entityId: number): {
+    employeeId?: number;
+    companyId?: number;
+    equipmentId?: number;
+  };
 }

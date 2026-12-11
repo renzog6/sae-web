@@ -2,5 +2,5 @@
 export enum ServerFileType {
   EMPLOYEE = "EMPLOYEE",
   COMPANY = "COMPANY",
-  // EQUIPMENT = 'EQUIPMENT', // Future use
+  EQUIPMENT = "EQUIPMENT",
 }

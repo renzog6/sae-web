@@ -86,6 +86,20 @@ de desarrollo `3305`.
 
 ## Trabajo completado
 
+- Archivos de equipos (`PLAN-EQUIPOS-ARCHIVOS.md`, fases 1 y 2): el backend
+  acepta archivos de equipos (`entityType: EQUIPMENT`) con tipo de documento,
+  fecha, vencimiento, autor y sha256. El almacenamiento tiene una raíz
+  configurable (`STORAGE_ROOT`) y la base guarda claves relativas
+  (`storageKey`, migración `20261211160000_server_files_storage_key_and_equipment`
+  con backfill desde `path`). Se verifica el contenido por *magic bytes*, se
+  rechazan duplicados, se controla la empresa también al subir y no quedan
+  archivos sueltos si falla el alta. Nuevo `GET /server-files/:id/content` y
+  `npm run storage:check`. Fase 3: pestaña Documentos del equipo y
+  componente compartido `EntityDocuments` (también en empleados), con tipos,
+  vencimientos, galería de fotos y visor de imágenes y PDF. Fase 4: el
+  servicio `sae-backup` suma snapshots diarios de los archivos subidos
+  (`backup-files.sh`, hardlinks, 30 días) después del dump; restauración en
+  el README. `docker-compose.backend.yml` ahora monta el storage del backend.
 - Catálogo de equipos (`PLAN-CATALOGO-EQUIPOS.md`): marca → modelo → versión
   opcional (`EquipmentVersion`); el año queda sólo en cada equipo. Se
   unificaron los modelos de la base de desarrollo (166 → 119, 27 versiones,
@@ -519,6 +533,12 @@ GitHub: el run 48316660708 (commit `a9c5cbe`) pasó los cuatro jobs.
    `sae-data/mysql/archive/legacy-dump-2025-09.sql`), que causaba el P3005 de
    `prisma migrate deploy`; falta confirmarlo levantando los contenedores.
 
+4. Desplegar el backup de archivos en producción (reconstruir `sae-backup`)
+   y elegir dónde va la copia fuera del servidor de `sae-data/backup-data/`
+   (`PLAN-EQUIPOS-ARCHIVOS.md`, fase 4). En desarrollo, `storage:check`
+   encontró el registro 1 sin archivo y tres archivos sin registro (uno es
+   un `.sh`).
+
 ### Prioridad media
 
 1. Ampliar tests unitarios e integración para tesorería y otros dominios; esta fase
@@ -601,6 +621,7 @@ de V1). Quedaron afuera de su alcance:
 - `PLAN-TABLAS.md`: estandarización de las tablas del frontend.
 - `PLAN-CATALOGO-EQUIPOS.md` y `PLAN-CATALOGO-EQUIPOS-PROPUESTA.md`: catálogo
   marca → modelo → versión y unificación de modelos.
+- `PLAN-EQUIPOS-ARCHIVOS.md`: archivos de equipos y almacenamiento.
 - `integrations/hermes/sae-api/README.md`: instalación de la skill de Hermes.
 - `CLAUDE.md`: guía operativa para agentes de IA (Claude Code).
 

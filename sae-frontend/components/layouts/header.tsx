@@ -56,6 +56,7 @@ export function Header({ onMenuClick }: HeaderProps) {
     new: "Nuevo",
     edit: "Editar",
     history: "Historial",
+    documents: "Documentos",
     "axle-configurator": "Ejes",
     "axle-templates": "Plantillas de ejes",
   };

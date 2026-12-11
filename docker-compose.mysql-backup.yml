@@ -54,6 +54,9 @@ services:
       - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
       - DB_NAME=${MYSQL_DATABASE}
       - BACKUP_RETENTION_DAYS=7
+      # Snapshots de los archivos subidos (backup-files.sh)
+      - FILES_SOURCE=/data/storage/uploads
+      - FILES_RETENTION_DAYS=30
       - MAIL_SENDER=${MAIL_SENDER}
       - MAIL_RECEIVER=${MAIL_RECEIVER}
       - MAIL_PASSWORD=${MAIL_PASSWORD}
@@ -62,6 +65,9 @@ services:
       - TZ=America/Argentina/Buenos_Aires
     volumes:
       - ./sae-data/backup-data:/var/backups
+      # Almacenamiento del backend (mismo directorio que monta sae-backend en
+      # /app/storage), sólo lectura.
+      - ./sae-data/backend-data:/data/storage:ro
     networks:
       - sae-network
     logging:

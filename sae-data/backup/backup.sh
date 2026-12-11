@@ -62,6 +62,15 @@ if [ -f "$BACKUP_FILE" ]; then
     
     # Contar archivos de backup restantes
     BACKUP_COUNT=$(find "$BACKUP_DIR" -name "backup_*.sql.gz" | wc -l)
+
+    # Archivos subidos (no están en el dump). Va después del dump: así todo
+    # registro del dump tiene su archivo en el snapshot.
+    log_message "Iniciando backup de archivos"
+    FILES_OUTPUT=$(FILES_BACKUP_DIR="${FILES_BACKUP_DIR:-$BACKUP_DIR/files}" /backup-files.sh 2>&1)
+    FILES_STATUS=$?
+    echo "$FILES_OUTPUT" | sed '$d' | tee -a "$LOG_FILE"
+    FILES_SUMMARY=$(echo "$FILES_OUTPUT" | tail -n 1)
+    log_message "$FILES_SUMMARY"
     
     # Configuración de correo electrónico desde variables de entorno
     MAIL_SENDER=${MAIL_SENDER}
@@ -74,7 +83,8 @@ if [ -f "$BACKUP_FILE" ]; then
     TIMESTAMP=$(date +"%Y-%m-%d %H:%M:%S")
     HOSTNAME=$(hostname)
     SUBJECT="Backup SAE-Web - $TIMESTAMP"
-    BODY="Backup de la base de datos SAE-Web\n\nFecha: $TIMESTAMP\nServidor: $HOSTNAME\nBase de datos: $DB_NAME\nTamaño: $BACKUP_SIZE\nArchivo: $BACKUP_FILE\nTotal backups: $BACKUP_COUNT"
+    [ "$FILES_STATUS" -ne 0 ] && SUBJECT="ERROR archivos - $SUBJECT"
+    BODY="Backup de la base de datos SAE-Web\n\nFecha: $TIMESTAMP\nServidor: $HOSTNAME\nBase de datos: $DB_NAME\nTamaño: $BACKUP_SIZE\nArchivo: $BACKUP_FILE\nTotal backups: $BACKUP_COUNT\n\n$FILES_SUMMARY"
     
     log_message "Enviando notificación por correo a $MAIL_RECEIVER"
     
@@ -112,6 +122,10 @@ if [ -f "$BACKUP_FILE" ]; then
     # Eliminar archivo temporal
     rm -f "$TEMP_MAIL"
     
+    if [ "$FILES_STATUS" -ne 0 ]; then
+        log_message "ERROR: la base se respaldó, pero los archivos no"
+        exit 1
+    fi
     log_message "Proceso de backup completado exitosamente"
 else
     log_message "ERROR: No se pudo crear el archivo de backup"

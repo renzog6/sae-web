@@ -50,6 +50,9 @@ SAE Frontend is a Next.js 16 App Router application using TypeScript 5.x, Tailwi
 
 - **👥 Users**: Full CRUD with roles and permissions (USER, ADMIN)
 - **🏢 Companies**: Complete management with business categories and subcategories
+- **📎 Documents**: shared `EntityDocuments` component (employees and
+  equipment) with document types, dates, expiry badges, photo gallery, inline
+  image/PDF preview and ADMIN-only soft delete.
 - **👷 Employees**: HR with categories, positions, vacations, and documents.
   Administrators can register a termination from the employee profile with a
   reason and effective date, preserving the employee file and showing the event

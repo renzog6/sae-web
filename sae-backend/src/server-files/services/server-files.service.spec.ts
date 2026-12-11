@@ -1,5 +1,7 @@
 import { ForbiddenException, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "@prisma/prisma.service";
+import { StorageFactory } from "../factory/storage.factory";
+import { StorageDriver } from "../storage/storage-driver";
 import { ServerFilesService } from "./server-files.service";
 
 describe("ServerFilesService soft delete", () => {
@@ -8,10 +10,11 @@ describe("ServerFilesService soft delete", () => {
     filename: "legajo.pdf",
     mimetype: "application/pdf",
     size: 123,
-    path: "storage/uploads/employee/5/legajo.pdf",
+    storageKey: "employees/5/legajo.pdf",
     description: null,
     employeeId: 5,
     companyId: null,
+    equipmentId: null,
     isActive: true,
     deletedAt: null,
   };
@@ -32,6 +35,7 @@ describe("ServerFilesService soft delete", () => {
 
     prisma = {
       serverFile: {
+        findUnique: jest.fn().mockResolvedValue(document),
         findUniqueOrThrow: jest.fn().mockResolvedValue(document),
       },
       documentAuditLog: {
@@ -43,7 +47,11 @@ describe("ServerFilesService soft delete", () => {
       $transaction: jest.fn((callback) => callback(tx)),
       tx,
     };
-    service = new ServerFilesService(prisma as PrismaService);
+    service = new ServerFilesService(
+      prisma as PrismaService,
+      {} as StorageFactory,
+      {} as StorageDriver,
+    );
   });
 
   it("soft-deletes the record and creates an employee document audit event without actor data", async () => {
@@ -92,7 +100,7 @@ describe("ServerFilesService soft delete", () => {
   });
 
   it("does not allow downloading a soft-deleted file", async () => {
-    prisma.serverFile.findUniqueOrThrow.mockResolvedValue({
+    prisma.serverFile.findUnique.mockResolvedValue({
       ...document,
       isActive: false,
       deletedAt: new Date(),

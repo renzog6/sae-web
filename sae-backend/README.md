@@ -386,9 +386,10 @@ src/
 │   ├── validators.config.ts            # ⚙️ Configuración
 │   └── dto/                            # 📝 DTOs de validación
 └── 📁 storage/                         #  Archivos organizados por entidad
-    ├── uploads/                        # 📁 Archivos subidos
-    │   ├── employees/                  # 👷 Documentos de empleados
-    │   ├── companies/                  # 🏢 Documentos de empresas
+    ├── uploads/                        # 📁 STORAGE_ROOT (configurable)
+    │   ├── employees/<id>/             # 👷 Documentos de empleados
+    │   ├── companies/<id>/             # 🏢 Documentos de empresas
+    │   ├── equipments/<id>/            # 🚜 Documentos de equipos
     │   └── temp/                       # ⏳ Subidas temporales
 ```
 
@@ -1279,9 +1280,10 @@ stateDiagram-v2
 - `GET /server-files` - Listar archivos (con filtros)
 - `GET /server-files/audit` - Consultar auditoría de archivos
 - `GET /server-files/:id/download` - Descargar archivo
+- `GET /server-files/:id/content` - Ver archivo en línea (imágenes y PDF)
 - `DELETE /server-files/:id` - Marcar archivo como eliminado (soft delete)
 
-**Entidades soportadas:** EMPLOYEE, COMPANY
+**Entidades soportadas:** EMPLOYEE, COMPANY, EQUIPMENT
 
 ### 🏷️ Catálogos (`/catalogs`)
 
@@ -1360,12 +1362,14 @@ evento general; el motivo y las observaciones son información de RR. HH.
 
 ## 📄 Sistema de Gestión Documental Avanzada
 
-Los archivos se manejan mediante `StorageStrategy` y `StorageFactory` en `src/server-files/`. Las entidades soportadas son `EMPLOYEE` y `COMPANY`. Para agregar otra, se debe implementar y registrar una estrategia, actualizar el enum y registrar el provider.
+Los archivos se manejan en `src/server-files/`. Cada entidad (`EMPLOYEE`, `COMPANY`, `EQUIPMENT`) tiene una `StorageStrategy` que verifica que exista, devuelve su empresa y su carpeta. El contenido se guarda con un `StorageDriver` (hoy `LocalStorageDriver`, en disco); la base sólo guarda la clave.
 
-- Subida: `POST /server-files/upload` como `multipart/form-data` con `file`, `entityType`, `entityId` (entero positivo) y `description` opcional.
-- Validación: máximo 10 MiB; extensiones y MIME permitidos se mantienen en `src/server-files/constants/allowed-file-types.ts` (imágenes, PDF, Word, Excel, TXT y CSV).
-- Almacenamiento: `storage/uploads/` bajo el directorio de trabajo del backend; las subidas temporales van en `storage/uploads/temp/`. Los archivos finales se organizan por entidad y se registra su ruta relativa en la base de datos.
-- Rutas disponibles: `GET /server-files`, `GET /server-files/audit`, `POST /server-files/upload`, `GET /server-files/:id/download` y `DELETE /server-files/:id`.
+- Subida: `POST /server-files/upload` como `multipart/form-data` con `file`, `entityType`, `entityId` y, opcionales, `category` (`TITLE`, `PURCHASE_INVOICE`, `PHOTO`, `INSURANCE`, `TECHNICAL_INSPECTION`, `MANUAL`, `CONTRACT`, `OTHER`; default `OTHER`), `description`, `documentDate` y `expiresAt` (`YYYY-MM-DD`). Responde `{ data }` con el autor (`uploadedById`, `uploadedByName`) y el `sha256`.
+- Validación: máximo 10 MiB; extensiones permitidas en `src/server-files/utils/file-signature.ts` (imágenes, PDF, Word, Excel, TXT y CSV). El contenido se verifica con *magic bytes* y el MIME se toma de la extensión, no del navegador. El mismo archivo (sha256) no se puede subir dos veces a la misma entidad (409). Un usuario no ADMIN sólo sube a entidades de su empresa.
+- Almacenamiento: raíz única `STORAGE_ROOT` (default `storage/uploads/` bajo el directorio de trabajo; en Docker, el volumen `/app/storage`). Cada archivo se guarda como `<entidad>/<id>/<uuid>.<ext>` y nunca se sobrescribe. La base guarda `storageKey`, relativa a la raíz: mover el almacenamiento es copiar la carpeta y cambiar la variable. Las subidas temporales van en `<STORAGE_ROOT>/temp/`. Los archivos anteriores conservan su carpeta por nombre.
+- Backup: el contenido no está en el dump de MySQL. Respaldar también la carpeta de almacenamiento, después del dump.
+- Control: `npm run storage:check` compara base y disco (registros sin archivo, archivos sin registro, temporales viejos). `-- --hash` verifica el sha256 y `-- --clean-temp` borra temporales de más de un día. Sale con código 1 si falta algún archivo.
+- Listado: `GET /server-files` filtra por `employeeId`, `companyId`, `equipmentId` y `category`. `GET /:id/download` descarga; `GET /:id/content` muestra en línea imágenes y PDF (el resto se descarga).
 - `DELETE` aplica soft delete: marca el registro como eliminado y conserva el archivo físico. Las descargas verifican el acceso del usuario al archivo.
 
 ## 🗄️ Base de Datos y Prisma ORM

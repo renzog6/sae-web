@@ -1,21 +1,29 @@
 // filepath: sae-backend/src/server-files/services/server-files.service.ts
 import {
-  ForbiddenException,
   BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Inject,
   Injectable,
-  InternalServerErrorException,
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaService } from "@prisma/prisma.service";
-import { StorageStrategy } from "../strategies/storage-strategy.interface";
-import { join, basename, relative } from "path";
+import { randomUUID } from "crypto";
+import { unlink } from "fs/promises";
+import { extname } from "path";
+import type { Readable } from "stream";
 import {
-  existsSync,
-  mkdirSync,
-  renameSync,
-  copyFileSync,
-  unlinkSync,
-} from "fs";
+  Prisma,
+  ServerFileCategory,
+} from "../../../generated/prisma/client";
+import { UploadFileDto } from "../dto/upload-file.dto";
+import { StorageFactory } from "../factory/storage.factory";
+import { STORAGE_DRIVER, StorageDriver } from "../storage/storage-driver";
+import {
+  decodeUploadedFilename,
+  detectAllowedMimeType,
+  sha256OfFile,
+} from "../utils/file-signature";
 
 /** Usuario autenticado tal como lo deja la JwtStrategy en `req.user`. */
 export interface AuthenticatedUser {
@@ -24,107 +32,133 @@ export interface AuthenticatedUser {
   companyId?: number;
 }
 
+export interface ServerFileFilter {
+  employeeId?: number;
+  companyId?: number;
+  equipmentId?: number;
+  category?: ServerFileCategory;
+}
+
+/** La clave de almacenamiento no sale de la API. */
+const PUBLIC_FILE_ARGS = {
+  omit: { storageKey: true },
+  include: { uploadedBy: { select: { name: true } } },
+} as const;
+
+type FileWithUploader = Prisma.ServerFileGetPayload<typeof PUBLIC_FILE_ARGS>;
+
+const toPublic = ({ uploadedBy, ...file }: FileWithUploader) => ({
+  ...file,
+  uploadedByName: uploadedBy?.name ?? null,
+});
+
+/** `YYYY-MM-DD` → Date a medianoche UTC (columna DATE). */
+const toDateOnly = (value?: string) =>
+  value ? new Date(`${value.slice(0, 10)}T00:00:00.000Z`) : undefined;
+
 @Injectable()
 export class ServerFilesService {
-  private readonly BASE_UPLOAD_DIR = join(process.cwd(), "storage", "uploads");
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storageFactory: StorageFactory,
+    @Inject(STORAGE_DRIVER) private readonly storage: StorageDriver,
+  ) {}
 
-  constructor(private readonly prisma: PrismaService) {}
+  private assertCompanyAccess(
+    ownerCompanyId: number | null,
+    user: AuthenticatedUser,
+  ) {
+    if (user.role === "ADMIN") return;
+    if (ownerCompanyId == null || ownerCompanyId !== user.companyId) {
+      throw new ForbiddenException("No tenés acceso a este archivo");
+    }
+  }
 
+  /**
+   * Sube un archivo: verifica la entidad y el acceso, el contenido real
+   * (magic bytes) y duplicados; lo mueve a `<entidad>/<id>/<uuid>.<ext>` y crea
+   * el registro. Si algo falla, no quedan archivos sueltos.
+   */
   async upload(
     file: Express.Multer.File,
-    entityId: number,
-    strategy: StorageStrategy,
-    description?: string,
+    dto: UploadFileDto,
+    user: AuthenticatedUser,
   ) {
     if (!file) {
       throw new BadRequestException("El archivo es obligatorio");
     }
 
-    let moved = false;
+    let storedKey: string | null = null;
     try {
-      // 1. Validate
-      strategy.validateFile(file);
-
-      // 2. Determine destination
-      const relativeDestPath = await strategy.getDestinationPath(entityId);
-      const fullDestDir = join(this.BASE_UPLOAD_DIR, relativeDestPath);
-
-      // Ensure directory exists
-      if (!existsSync(fullDestDir)) {
-        mkdirSync(fullDestDir, { recursive: true });
+      const strategy = this.storageFactory.getStrategy(dto.entityType);
+      const ownerCompanyId = await strategy.getOwnerCompanyId(dto.entityId);
+      if (user.role !== "ADMIN" && ownerCompanyId !== user.companyId) {
+        throw new ForbiddenException(
+          "No podés subir archivos a una entidad de otra empresa",
+        );
       }
 
-      // 3. Move file
-      const filename = basename(file.path);
-      const fullDestPath = join(fullDestDir, filename);
-
-      try {
-        // Try rename first (fastest)
-        renameSync(file.path, fullDestPath);
-        moved = true;
-      } catch (error) {
-        // Fallback to copy + delete (cross-device)
-        try {
-          copyFileSync(file.path, fullDestPath);
-          unlinkSync(file.path);
-          moved = true;
-        } catch (e) {
-          throw new InternalServerErrorException(
-            "Failed to move uploaded file",
-          );
-        }
+      const filename = decodeUploadedFilename(file.originalname || "");
+      const extension = extname(filename).toLowerCase();
+      const mimetype = await detectAllowedMimeType(file.path, extension);
+      if (!mimetype) {
+        throw new BadRequestException(
+          `El contenido de '${filename}' no corresponde a un archivo ${extension || "permitido"}`,
+        );
       }
 
-      // 4. Calculate relative path for DB (storage/uploads/...)
-      const dbPath = relative(process.cwd(), fullDestPath);
+      const relation = strategy.getPrismaRelation(dto.entityId);
+      const sha256 = await sha256OfFile(file.path);
+      const duplicate = await this.prisma.serverFile.findFirst({
+        where: { ...relation, sha256, isActive: true, deletedAt: null },
+        select: { filename: true },
+      });
+      if (duplicate) {
+        throw new ConflictException(
+          `Este archivo ya está cargado como '${duplicate.filename}'`,
+        );
+      }
 
-      // 5. Create DB Record
-      const prismaRelation = strategy.getPrismaRelation(entityId);
+      const key = `${strategy.getKeyPrefix(dto.entityId)}/${randomUUID()}${extension}`;
+      await this.storage.putFromLocalFile(file.path, key);
+      storedKey = key;
 
-      const document = await this.prisma.serverFile.create({
+      const created = await this.prisma.serverFile.create({
         data: {
-          filename: file.originalname,
-          mimetype: file.mimetype,
+          filename,
+          mimetype,
           size: file.size,
-          path: dbPath,
-          description,
-          ...prismaRelation,
+          storageKey: key,
+          sha256,
+          category: dto.category ?? ServerFileCategory.OTHER,
+          description: dto.description?.trim() || null,
+          documentDate: toDateOnly(dto.documentDate),
+          expiresAt: toDateOnly(dto.expiresAt),
+          uploadedById: user.id,
+          ...relation,
         },
+        ...PUBLIC_FILE_ARGS,
       });
 
-      // 6. Post-upload hook
-      await strategy.onUploadComplete(document.id, entityId);
-
-      return { data: document };
+      return { data: toPublic(created) };
     } catch (err) {
-      // Clean up temp file if error occurred before moving
-      if (!moved && file?.path && existsSync(file.path)) {
-        try {
-          unlinkSync(file.path);
-        } catch {
-          // Preserve the original upload error when cleanup also fails.
-        }
+      if (storedKey) {
+        await this.storage.remove(storedKey).catch(() => undefined);
+      } else if (file?.path) {
+        await unlink(file.path).catch(() => undefined);
       }
       throw err;
     }
   }
 
-  async findOne(id: number) {
-    const document = await this.prisma.serverFile.findUniqueOrThrow({
-      where: { id },
-    });
-    return { data: document };
-  }
-
   /**
-   * Empresa dueña de un archivo:
-   *  - archivos de empresa: `companyId` directo
-   *  - archivos de empleado: la empresa del empleado
-   *  - sin relación: `null` (archivo huérfano)
+   * Empresa dueña de un archivo: la propia, la del empleado o la del equipo.
+   * `null` si no tiene (archivo huérfano o equipo sin empresa): sólo ADMIN.
    */
   private async resolveOwnerCompanyId(doc: {
     companyId: number | null;
     employeeId: number | null;
+    equipmentId: number | null;
   }): Promise<number | null> {
     if (doc.companyId != null) return doc.companyId;
     if (doc.employeeId != null) {
@@ -134,34 +168,61 @@ export class ServerFilesService {
       });
       return employee?.companyId ?? null;
     }
+    if (doc.equipmentId != null) {
+      const equipment = await this.prisma.equipment.findUnique({
+        where: { id: doc.equipmentId },
+        select: { companyId: true },
+      });
+      return equipment?.companyId ?? null;
+    }
     return null;
   }
 
-  /**
-   * Devuelve el archivo sólo si el usuario puede verlo.
-   *
-   * Cierra el IDOR de `/server-files/:id/download`: antes, con un token válido
-   * alcanzaba con enumerar IDs secuenciales para bajar cualquier legajo.
-   * ADMIN accede a todo; el resto, sólo a archivos de su propia empresa.
-   */
-  async findOneForUser(id: number, user: AuthenticatedUser) {
-    const { data: doc } = await this.findOne(id);
-    if (!doc.isActive || doc.deletedAt != null) {
-      throw new NotFoundException("File not found");
+  /** Registro completo (con clave) de un archivo activo al que el usuario accede. */
+  private async findActiveForUser(id: number, user: AuthenticatedUser) {
+    const doc = await this.prisma.serverFile.findUnique({ where: { id } });
+    if (!doc || !doc.isActive || doc.deletedAt != null) {
+      throw new NotFoundException("Archivo no encontrado");
     }
-
-    if (user.role === "ADMIN") return { data: doc };
-
-    const ownerCompanyId = await this.resolveOwnerCompanyId(doc);
-    if (ownerCompanyId == null || ownerCompanyId !== user.companyId) {
-      throw new ForbiddenException("No tenés acceso a este archivo");
+    // ADMIN accede a todo; el resto, sólo a archivos de su empresa. Evita el
+    // IDOR de enumerar ids secuenciales.
+    if (user.role !== "ADMIN") {
+      this.assertCompanyAccess(await this.resolveOwnerCompanyId(doc), user);
     }
-
-    return { data: doc };
+    return doc;
   }
 
+  async findOneForUser(id: number, user: AuthenticatedUser) {
+    await this.findActiveForUser(id, user);
+    const doc = await this.prisma.serverFile.findUniqueOrThrow({
+      where: { id },
+      ...PUBLIC_FILE_ARGS,
+    });
+    return { data: toPublic(doc) };
+  }
+
+  /** Contenido del archivo para descargarlo o previsualizarlo. */
+  async openForUser(
+    id: number,
+    user: AuthenticatedUser,
+  ): Promise<{ filename: string; mimetype: string; size: number; stream: Readable }> {
+    const doc = await this.findActiveForUser(id, user);
+    if (!(await this.storage.exists(doc.storageKey))) {
+      throw new NotFoundException(
+        "El archivo no está en el almacenamiento. Revisá el backup.",
+      );
+    }
+    return {
+      filename: doc.filename,
+      mimetype: doc.mimetype,
+      size: doc.size,
+      stream: this.storage.createReadStream(doc.storageKey),
+    };
+  }
+
+  /** Borrado lógico: el archivo físico se conserva. */
   async softDeleteForUser(id: number, user: AuthenticatedUser) {
-    const { data: doc } = await this.findOneForUser(id, user);
+    const doc = await this.findActiveForUser(id, user);
     return this.prisma.$transaction(async (tx) => {
       const deletedAt = new Date();
       const updateResult = await tx.serverFile.updateMany({
@@ -170,7 +231,7 @@ export class ServerFilesService {
       });
 
       if (updateResult.count === 0) {
-        throw new NotFoundException("File not found or already deleted");
+        throw new NotFoundException("Archivo no encontrado o ya borrado");
       }
 
       await tx.documentAuditLog.create({
@@ -184,6 +245,7 @@ export class ServerFilesService {
           eventDate: deletedAt,
           employeeId: doc.employeeId,
           companyId: doc.companyId,
+          equipmentId: doc.equipmentId,
         },
       });
 
@@ -203,58 +265,38 @@ export class ServerFilesService {
     });
   }
 
-  async findAll(filter?: { employeeId?: number; companyId?: number }) {
-    const where: any = {
-      isActive: true,
-      deletedAt: null,
-    };
-
-    if (filter?.employeeId) {
-      where.employeeId = filter.employeeId;
-    }
-
-    if (filter?.companyId) {
-      where.companyId = filter.companyId;
-    }
-
-    const documents = await this.prisma.serverFile.findMany({
-      where,
-      orderBy: { uploadedAt: "desc" },
-    });
-
-    return { data: documents };
-  }
-
   /**
-   * Listado acotado al alcance del usuario. Evita que el listado filtre
-   * metadata de archivos de otras empresas (mismo problema que el download).
+   * Listado acotado al alcance del usuario: ADMIN ve todo; el resto, archivos
+   * de su empresa, de sus empleados o de sus equipos.
    */
   async findAllForUser(
-    filter: { employeeId?: number; companyId?: number } | undefined,
+    filter: ServerFileFilter | undefined,
     user: AuthenticatedUser,
   ) {
-    if (user.role === "ADMIN") return this.findAll(filter);
-
-    if (user.companyId == null) return { data: [] };
-
-    const where: any = {
+    const where: Prisma.ServerFileWhereInput = {
       isActive: true,
       deletedAt: null,
-      // archivo de la empresa, o de un empleado de esa empresa
-      OR: [
-        { companyId: user.companyId },
-        { employee: { companyId: user.companyId } },
-      ],
+      employeeId: filter?.employeeId,
+      companyId: filter?.companyId,
+      equipmentId: filter?.equipmentId,
+      category: filter?.category,
     };
 
-    if (filter?.employeeId) where.employeeId = filter.employeeId;
-    if (filter?.companyId) where.companyId = filter.companyId;
+    if (user.role !== "ADMIN") {
+      if (user.companyId == null) return { data: [] };
+      where.OR = [
+        { companyId: user.companyId },
+        { employee: { companyId: user.companyId } },
+        { equipment: { companyId: user.companyId } },
+      ];
+    }
 
     const documents = await this.prisma.serverFile.findMany({
       where,
       orderBy: { uploadedAt: "desc" },
+      ...PUBLIC_FILE_ARGS,
     });
 
-    return { data: documents };
+    return { data: documents.map(toPublic) };
   }
 }

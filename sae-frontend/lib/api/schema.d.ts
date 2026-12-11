@@ -3749,8 +3749,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get all server files
-         * @description Retrieves a list of all server files with optional filtering by employee or company.
+         * List files
+         * @description Active files visible to the user, optionally filtered by employee, company, equipment or category.
          */
         get: operations["ServerFilesController_findAll"];
         put?: never;
@@ -3792,7 +3792,7 @@ export interface paths {
         put?: never;
         /**
          * Upload a file
-         * @description Uploads a file and associates it with an employee or company entity.
+         * @description Uploads a file to an employee, company or equipment. The content must match the extension.
          */
         post: operations["ServerFilesController_uploadFile"];
         delete?: never;
@@ -3808,11 +3808,28 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Download a file
-         * @description Downloads a file by its ID.
-         */
+        /** Download a file (attachment) */
         get: operations["ServerFilesController_download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/server-files/{id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * View a file inline
+         * @description Same as download, but images and PDFs are served inline for preview. Other types are sent as attachments.
+         */
+        get: operations["ServerFilesController_content"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6260,22 +6277,70 @@ export interface components {
              */
             information?: string;
         };
-        UploadFileDto: {
+        /** @enum {string} */
+        ServerFileCategory: "TITLE" | "PURCHASE_INVOICE" | "PHOTO" | "INSURANCE" | "TECHNICAL_INSPECTION" | "MANUAL" | "CONTRACT" | "OTHER";
+        ServerFileDto: {
+            id: number;
+            filename: string;
+            mimetype: string;
+            /** @description Tamaño en bytes */
+            size: number;
+            sha256?: string | null;
+            category: components["schemas"]["ServerFileCategory"];
+            description?: string | null;
+            /** Format: date-time */
+            documentDate?: string | null;
+            /** Format: date-time */
+            expiresAt?: string | null;
+            isActive: boolean;
+            /** Format: date-time */
+            deletedAt?: string | null;
+            /** Format: date-time */
+            uploadedAt: string;
+            uploadedById?: number | null;
+            /** @description Nombre de quien lo subió */
+            uploadedByName?: string | null;
+            employeeId?: number | null;
+            companyId?: number | null;
+            equipmentId?: number | null;
+        };
+        ServerFileListResponseDto: {
+            data: components["schemas"]["ServerFileDto"][];
+        };
+        /**
+         * @description Tipo de entidad a la que pertenece el archivo
+         * @enum {string}
+         */
+        ServerFileType: "EMPLOYEE" | "COMPANY" | "EQUIPMENT";
+        UploadFileMultipartDto: {
+            /** @description Tipo de entidad a la que pertenece el archivo */
+            entityType: components["schemas"]["ServerFileType"];
             /**
-             * @description Type of entity to associate the file with
-             * @enum {string}
-             */
-            entityType: "EMPLOYEE" | "COMPANY";
-            /**
-             * @description ID of the entity to associate the file with
+             * @description Id de la entidad
              * @example 123
              */
             entityId: number;
-            /**
-             * @description Optional description for the file
-             * @example Employee contract document
-             */
+            /** @description Tipo de documento. Default: OTHER */
+            category?: components["schemas"]["ServerFileCategory"];
+            /** @example Factura de compra 0001-00012345 */
             description?: string;
+            /**
+             * Format: date
+             * @description Fecha del documento (factura, póliza, título)
+             * @example 2026-03-15
+             */
+            documentDate?: string;
+            /**
+             * Format: date
+             * @description Vencimiento (seguro, VTV/RTO)
+             * @example 2027-03-15
+             */
+            expiresAt?: string;
+            /** Format: binary */
+            file: string;
+        };
+        ServerFileResponseDto: {
+            data: components["schemas"]["ServerFileDto"];
         };
         CreateTireSizeDto: {
             /**
@@ -15029,9 +15094,9 @@ export interface operations {
     ServerFilesController_findAll: {
         parameters: {
             query?: {
-                /** @description Filter files by company ID */
+                category?: components["schemas"]["ServerFileCategory"];
+                equipmentId?: number;
                 companyId?: number;
-                /** @description Filter files by employee ID */
                 employeeId?: number;
             };
             header?: never;
@@ -15040,27 +15105,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successfully retrieved the list of files */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        data?: {
-                            id?: number;
-                            filename?: string;
-                            mimetype?: string;
-                            size?: number;
-                            path?: string;
-                            description?: string;
-                            employeeId?: number | null;
-                            companyId?: number | null;
-                            /** Format: date-time */
-                            uploadedAt?: string;
-                            isActive?: boolean;
-                        }[];
-                    };
+                    "application/json": components["schemas"]["ServerFileListResponseDto"];
                 };
             };
         };
@@ -15090,38 +15140,43 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        /** @description File upload request */
         requestBody: {
             content: {
-                "multipart/form-data": components["schemas"]["UploadFileDto"];
+                "multipart/form-data": components["schemas"]["UploadFileMultipartDto"];
             };
         };
         responses: {
-            /** @description File uploaded successfully */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        data?: {
-                            id?: number;
-                            filename?: string;
-                            mimetype?: string;
-                            size?: number;
-                            path?: string;
-                            description?: string;
-                            employeeId?: number | null;
-                            companyId?: number | null;
-                            /** Format: date-time */
-                            uploadedAt?: string;
-                            isActive?: boolean;
-                        };
-                    };
+                    "application/json": components["schemas"]["ServerFileResponseDto"];
                 };
             };
-            /** @description Invalid file data or unsupported file type */
+            /** @description Invalid data or file type */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Entity belongs to another company */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Entity not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Same file already uploaded to the entity */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15134,23 +15189,49 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Unique identifier of the file to download */
                 id: number;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description File downloaded successfully */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": string;
+                    "application/octet-stream": string;
                 };
             };
-            /** @description File not found with the specified ID */
+            /** @description File not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ServerFilesController_content: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description File not found */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -15164,7 +15245,6 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Unique identifier of the file to delete */
                 id: number;
             };
             cookie?: never;

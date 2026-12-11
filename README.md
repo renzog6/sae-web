@@ -71,6 +71,17 @@ fabricación, la patente, el chasis y el motor son datos de cada equipo. Al
 elegir el modelo de un equipo, el tipo y la categoría tienen que coincidir con
 los del modelo.
 
+## Documentos de equipos
+
+La pestaña Documentos del equipo (`/equipments/[id]/documents`) guarda el
+título, la factura de compra, fotos, seguro, VTV/RTO, manuales y otros
+archivos. Cada uno lleva tipo, descripción, fecha del documento y, para seguro
+y VTV, vencimiento (se marca "Por vencer" 30 días antes y "Vencido" después).
+Las fotos se ven como galería; imágenes y PDF se abren en un visor sin
+descargarlos. Quitar un documento es sólo para ADMIN y conserva el archivo
+físico. Los archivos se guardan en disco bajo `STORAGE_ROOT`, fuera de la base:
+hay que respaldar esa carpeta además del dump (ver `PLAN-EQUIPOS-ARCHIVOS.md`).
+
 ## Ejes y neumáticos
 
 Las configuraciones de ejes se administran como plantillas reutilizables en
@@ -170,3 +181,33 @@ ver `PLAN-MYSQL-9.7.md`). Los
 volúmenes `mysql-data`, `backend-data` y `backup-data` persisten los datos entre
 reinicios. Para detener los servicios sin borrar datos, ejecutá `docker compose down`
 (no agregues `-v`).
+
+### Backup y restauración
+
+`sae-backup` corre cada noche (`BACKUP_SCHEDULE`) y deja todo en
+`sae-data/backup-data/`:
+
+- `backup_<fecha>.sql.gz`: dump de MySQL (retención `BACKUP_RETENTION_DAYS`).
+- `files/<fecha>/`: snapshot de los archivos subidos (`sae-data/backend-data/uploads`,
+  sin `temp/`). Cada snapshot es una copia completa, pero lo que no cambió se
+  enlaza con hardlinks y ocupa lugar una sola vez. `files/LATEST` dice cuál es
+  el último. Retención: `FILES_RETENTION_DAYS` (30 días).
+
+Los archivos se copian después del dump: el snapshot de una noche tiene todos
+los archivos que referencia el dump de esa noche. El correo de aviso informa
+las dos partes y el asunto empieza con "ERROR archivos" si falló la copia.
+
+**Fuera del servidor:** un backup en el mismo disco no cubre una falla del
+disco. Copiá `sae-data/backup-data/` a otro equipo conservando los hardlinks,
+por ejemplo `rsync -aH --delete sae-data/backup-data/ destino:/backups/sae/`.
+
+**Restaurar:**
+
+1. Detené `sae-backend`.
+2. Restaurá el dump elegido en MySQL.
+3. Copiá el snapshot de la misma noche, o uno posterior, a
+   `sae-data/backend-data/uploads/`:
+   `cp -a sae-data/backup-data/files/<fecha>/. sae-data/backend-data/uploads/`.
+4. Levantá `sae-backend` y verificá con `npm run storage:check` (desde un
+   checkout del backend con `DATABASE_URL` y `STORAGE_ROOT` apuntando a lo
+   restaurado). No debe haber registros sin archivo.

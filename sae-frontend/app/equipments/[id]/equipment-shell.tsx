@@ -10,6 +10,7 @@ import {
   CircleDot,
   History,
   Info,
+  Paperclip,
   Pencil,
   Settings2,
   Truck,
@@ -31,6 +32,7 @@ const TABS = [
   { href: "", label: "Detalle", icon: Info },
   { href: "/axle-configurator", label: "Ejes", icon: Settings2 },
   { href: "/tires", label: "Neumáticos", icon: CircleDot },
+  { href: "/documents", label: "Documentos", icon: Paperclip },
   { href: "/history", label: "Historial", icon: History },
 ] as const;
 

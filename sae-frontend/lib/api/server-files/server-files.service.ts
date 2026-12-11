@@ -11,6 +11,7 @@ import type {
 
 import type {
     ServerFile,
+    ServerFileCategory,
     DocumentAuditLog,
     UploadServerFileData,
     CreateServerFileDto,
@@ -22,6 +23,8 @@ import { QueryBuilder } from "@/lib/api/queryBuilder";
 export interface ServerFileQueryParams extends BaseQueryParams {
     employeeId?: number;
     companyId?: number;
+    equipmentId?: number;
+    category?: ServerFileCategory;
 }
 
 class ServerFilesServiceClass extends BaseApiService<
@@ -39,12 +42,15 @@ class ServerFilesServiceClass extends BaseApiService<
     ): Promise<PaginatedResponse<ServerFile>> {
         return ApiErrorHandler.handleApiCall(
             async () => {
-                const { employeeId, companyId, ...baseFilter } = filter ?? {};
+                const { employeeId, companyId, equipmentId, category, ...baseFilter } =
+                    filter ?? {};
                 const baseUrl = QueryBuilder.buildUrl(this.basePath, baseFilter);
 
                 const specificParams = {
                     employeeId,
                     companyId,
+                    equipmentId,
+                    category,
                 };
 
                 const specificQuery = QueryBuilder.buildSpecific(specificParams);
@@ -71,6 +77,9 @@ class ServerFilesServiceClass extends BaseApiService<
                 formData.append("entityId", String(data.entityId));
 
                 if (data.description) formData.append("description", data.description);
+                if (data.category) formData.append("category", data.category);
+                if (data.documentDate) formData.append("documentDate", data.documentDate);
+                if (data.expiresAt) formData.append("expiresAt", data.expiresAt);
 
                 const res = await ApiClient.post<ApiResponse<ServerFile>>(
                     `${this.basePath}/upload`,
@@ -107,10 +116,22 @@ class ServerFilesServiceClass extends BaseApiService<
     }
 
     /**
+     * Contenido para mostrar dentro de la página (imágenes y PDF).
+     */
+    async getContentBlob(id: number): Promise<Blob> {
+        return ApiErrorHandler.handleApiCall(
+            () => ApiClient.getBlob(`${this.basePath}/${id}/content`),
+            this.constructor.name,
+            "getContentBlob",
+            { id }
+        );
+    }
+
+    /**
      * Preview in new tab
      */
     async preview(id: number): Promise<void> {
-        return this.openInNewTab(`${id}/download`);
+        return this.openInNewTab(`${id}/content`);
     }
 
     private async downloadFile(relativePath: string, filename: string) {

@@ -1,138 +1,129 @@
 // filepath: sae-backend/src/server-files/controllers/server-files.controller.ts
 import {
-  Controller,
-  Post,
-  Get,
-  Delete,
-  Param,
+  BadRequestException,
   Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseIntPipe,
+  Post,
+  Query,
+  Req,
+  Res,
+  StreamableFile,
   UploadedFile,
   UseInterceptors,
-  Res,
-  Req,
-  NotFoundException,
-  BadRequestException,
-  Query,
-  ParseIntPipe,
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiBody,
-  ApiConsumes,
-  ApiParam,
-  ApiQuery,
   ApiBadRequestResponse,
+  ApiBody,
+  ApiConflictResponse,
+  ApiConsumes,
+  ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
-  ApiForbiddenResponse,
+  ApiOperation,
+  ApiParam,
+  ApiProduces,
+  ApiQuery,
+  ApiTags,
 } from "@nestjs/swagger";
-import { diskStorage } from "multer";
-import { extname, join, isAbsolute } from "path";
 import { Response } from "express";
-import { existsSync, mkdirSync } from "fs";
-import { ServerFilesService } from "../services/server-files.service";
-import { AuthenticatedUser } from "../services/server-files.service";
-import { StorageFactory } from "../factory/storage.factory";
-import { UploadFileDto } from "../dto/upload-file.dto";
-import { Roles, Role } from "@common/decorators/roles.decorator";
+import { mkdirSync } from "fs";
+import { diskStorage } from "multer";
+import { extname } from "path";
+import { randomUUID } from "crypto";
+import { Role, Roles } from "@common/decorators/roles.decorator";
+import { ServerFileCategory } from "../../../generated/prisma/client";
 import {
-  ALLOWED_MIME_TYPES,
   ALLOWED_EXTENSIONS,
   MAX_FILE_SIZE_BYTES,
 } from "../constants/allowed-file-types";
+import {
+  ServerFileListResponseDto,
+  ServerFileResponseDto,
+} from "../dto/server-file.response.dto";
+import {
+  UploadFileDto,
+  UploadFileMultipartDto,
+} from "../dto/upload-file.dto";
+import {
+  AuthenticatedUser,
+  ServerFilesService,
+} from "../services/server-files.service";
+import { getTempUploadDir } from "../storage/storage-root";
+import { buildContentDisposition } from "../utils/content-disposition";
 
-const TEMP_UPLOAD_DIR = join(process.cwd(), "storage", "uploads", "temp");
+/** Tipos que el navegador puede mostrar sin riesgo dentro de la página. */
+const INLINE_MIME_TYPES = new Set([
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
 
-// Ensure temp directory exists
-if (!existsSync(TEMP_UPLOAD_DIR)) {
-  try {
-    mkdirSync(TEMP_UPLOAD_DIR, { recursive: true });
-  } catch {
-    // The upload operation reports a useful error if the directory is unavailable.
+const parseOptionalId = (value?: string | string[]) => {
+  const rawValue = Array.isArray(value) ? value[0] : value;
+  if (rawValue === undefined || rawValue === "") return undefined;
+
+  const parsedValue = Number(rawValue);
+  if (!Number.isInteger(parsedValue) || parsedValue <= 0) {
+    throw new BadRequestException(
+      "El identificador debe ser un entero positivo",
+    );
   }
-}
+  return parsedValue;
+};
+
+const parseOptionalCategory = (value?: string | string[]) => {
+  const rawValue = Array.isArray(value) ? value[0] : value;
+  if (rawValue === undefined || rawValue === "") return undefined;
+  if (!(Object.values(ServerFileCategory) as string[]).includes(rawValue)) {
+    throw new BadRequestException(`Categoría inválida: ${rawValue}`);
+  }
+  return rawValue as ServerFileCategory;
+};
 
 @ApiTags("server-files")
 @Controller("server-files")
 export class ServerFilesController {
-  constructor(
-    private readonly serverFilesService: ServerFilesService,
-    private readonly storageFactory: StorageFactory,
-  ) {}
+  constructor(private readonly serverFilesService: ServerFilesService) {}
 
   @Get()
   @ApiOperation({
-    summary: "Get all server files",
+    summary: "List files",
     description:
-      "Retrieves a list of all server files with optional filtering by employee or company.",
+      "Active files visible to the user, optionally filtered by employee, company, equipment or category.",
   })
+  @ApiQuery({ name: "employeeId", required: false, type: Number })
+  @ApiQuery({ name: "companyId", required: false, type: Number })
+  @ApiQuery({ name: "equipmentId", required: false, type: Number })
   @ApiQuery({
-    name: "employeeId",
+    name: "category",
     required: false,
-    type: "number",
-    description: "Filter files by employee ID",
+    enum: ServerFileCategory,
+    enumName: "ServerFileCategory",
   })
-  @ApiQuery({
-    name: "companyId",
-    required: false,
-    type: "number",
-    description: "Filter files by company ID",
-  })
-  @ApiOkResponse({
-    description: "Successfully retrieved the list of files",
-    schema: {
-      type: "object",
-      properties: {
-        data: {
-          type: "array",
-          items: {
-            type: "object",
-            properties: {
-              id: { type: "number" },
-              filename: { type: "string" },
-              mimetype: { type: "string" },
-              size: { type: "number" },
-              path: { type: "string" },
-              description: { type: "string" },
-              employeeId: { type: "number", nullable: true },
-              companyId: { type: "number", nullable: true },
-              uploadedAt: { type: "string", format: "date-time" },
-              isActive: { type: "boolean" },
-            },
-          },
-        },
-      },
-    },
-  })
+  @ApiOkResponse({ type: ServerFileListResponseDto })
   async findAll(
     @Req() req: { user: AuthenticatedUser },
     @Query("employeeId") employeeId?: string | string[],
     @Query("companyId") companyId?: string | string[],
+    @Query("equipmentId") equipmentId?: string | string[],
+    @Query("category") category?: string | string[],
   ) {
-    const parseOptionalId = (value?: string | string[]) => {
-      const rawValue = Array.isArray(value) ? value[0] : value;
-      if (rawValue === undefined || rawValue === "") return undefined;
-
-      const parsedValue = Number(rawValue);
-      if (!Number.isInteger(parsedValue) || parsedValue <= 0) {
-        throw new BadRequestException(
-          "El identificador debe ser un entero positivo",
-        );
-      }
-
-      return parsedValue;
-    };
-
-    const filter: any = {};
-    const parsedEmployeeId = parseOptionalId(employeeId);
-    const parsedCompanyId = parseOptionalId(companyId);
-    if (parsedEmployeeId !== undefined) filter.employeeId = parsedEmployeeId;
-    if (parsedCompanyId !== undefined) filter.companyId = parsedCompanyId;
-
-    return this.serverFilesService.findAllForUser(filter, req.user);
+    return this.serverFilesService.findAllForUser(
+      {
+        employeeId: parseOptionalId(employeeId),
+        companyId: parseOptionalId(companyId),
+        equipmentId: parseOptionalId(equipmentId),
+        category: parseOptionalCategory(category),
+      },
+      req.user,
+    );
   }
 
   @Get("audit")
@@ -152,64 +143,37 @@ export class ServerFilesController {
   @ApiOperation({
     summary: "Upload a file",
     description:
-      "Uploads a file and associates it with an employee or company entity.",
+      "Uploads a file to an employee, company or equipment. The content must match the extension.",
   })
-  @ApiBody({
-    description: "File upload request",
-    type: UploadFileDto,
-  })
-  @ApiOkResponse({
-    description: "File uploaded successfully",
-    schema: {
-      type: "object",
-      properties: {
-        data: {
-          type: "object",
-          properties: {
-            id: { type: "number" },
-            filename: { type: "string" },
-            mimetype: { type: "string" },
-            size: { type: "number" },
-            path: { type: "string" },
-            description: { type: "string" },
-            employeeId: { type: "number", nullable: true },
-            companyId: { type: "number", nullable: true },
-            uploadedAt: { type: "string", format: "date-time" },
-            isActive: { type: "boolean" },
-          },
-        },
-      },
-    },
-  })
-  @ApiBadRequestResponse({
-    description: "Invalid file data or unsupported file type",
-  })
+  @ApiBody({ type: UploadFileMultipartDto })
+  @ApiOkResponse({ type: ServerFileResponseDto })
+  @ApiBadRequestResponse({ description: "Invalid data or file type" })
+  @ApiForbiddenResponse({ description: "Entity belongs to another company" })
+  @ApiNotFoundResponse({ description: "Entity not found" })
+  @ApiConflictResponse({ description: "Same file already uploaded to the entity" })
   @UseInterceptors(
     FileInterceptor("file", {
       storage: diskStorage({
-        destination: TEMP_UPLOAD_DIR,
-        filename: (req, file, cb) => {
-          const uniqueSuffix =
-            Date.now() + "-" + Math.round(Math.random() * 1e9);
-          cb(null, uniqueSuffix + extname(file.originalname).toLowerCase());
+        destination: (_req, _file, cb) => {
+          const dir = getTempUploadDir();
+          try {
+            mkdirSync(dir, { recursive: true });
+            cb(null, dir);
+          } catch (err) {
+            cb(err as Error, dir);
+          }
+        },
+        filename: (_req, file, cb) => {
+          cb(null, randomUUID() + extname(file.originalname).toLowerCase());
         },
       }),
-      limits: {
-        fileSize: MAX_FILE_SIZE_BYTES,
-      },
-      fileFilter: (req, file, cb) => {
+      limits: { fileSize: MAX_FILE_SIZE_BYTES },
+      fileFilter: (_req, file, cb) => {
         const ext = extname(file.originalname || "").toLowerCase();
-        const isMimeAllowed = (
-          ALLOWED_MIME_TYPES as readonly string[]
-        ).includes(file.mimetype);
-        const isExtAllowed = (ALLOWED_EXTENSIONS as readonly string[]).includes(
-          ext,
-        );
-
-        if (!isMimeAllowed || !isExtAllowed) {
+        if (!ALLOWED_EXTENSIONS.includes(ext)) {
           return cb(
             new BadRequestException(
-              `Tipo de archivo no permitido: '${file.originalname}' (${file.mimetype}). ` +
+              `Tipo de archivo no permitido: '${file.originalname}'. ` +
                 `Formatos permitidos: imágenes (JPG, PNG, WebP, GIF), PDFs y documentos de oficina (Word, Excel, CSV, TXT).`,
             ),
             false,
@@ -222,55 +186,63 @@ export class ServerFilesController {
   async uploadFile(
     @UploadedFile() file: Express.Multer.File,
     @Body() body: UploadFileDto,
+    @Req() req: { user: AuthenticatedUser },
   ) {
-    if (!file) {
-      throw new BadRequestException("El archivo es obligatorio");
-    }
-    const strategy = this.storageFactory.getStrategy(body.entityType);
-    return this.serverFilesService.upload(
-      file,
-      body.entityId,
-      strategy,
-      body.description,
-    );
+    return this.serverFilesService.upload(file, body, req.user);
   }
 
   @Get(":id/download")
-  @ApiOperation({
-    summary: "Download a file",
-    description: "Downloads a file by its ID.",
-  })
-  @ApiParam({
-    name: "id",
-    type: "number",
-    description: "Unique identifier of the file to download",
-  })
-  @ApiOkResponse({
-    description: "File downloaded successfully",
-    schema: {
-      type: "string",
-      format: "binary",
-    },
-  })
-  @ApiNotFoundResponse({
-    description: "File not found with the specified ID",
-  })
+  @ApiOperation({ summary: "Download a file (attachment)" })
+  @ApiParam({ name: "id", type: Number })
+  @ApiProduces("application/octet-stream")
+  @ApiOkResponse({ schema: { type: "string", format: "binary" } })
+  @ApiNotFoundResponse({ description: "File not found" })
   async download(
     @Param("id", ParseIntPipe) id: number,
     @Req() req: { user: AuthenticatedUser },
-    @Res() res: Response,
+    @Res({ passthrough: true }) res: Response,
   ) {
-    // findOneForUser valida que el archivo pertenezca a la empresa del usuario
-    const doc = await this.serverFilesService.findOneForUser(id, req.user);
-    const filePath = isAbsolute(doc.data.path)
-      ? doc.data.path
-      : join(process.cwd(), doc.data.path);
+    return this.streamFile(id, req.user, res, false);
+  }
 
-    if (!existsSync(filePath)) {
-      throw new NotFoundException("File not found");
-    }
+  @Get(":id/content")
+  @ApiOperation({
+    summary: "View a file inline",
+    description:
+      "Same as download, but images and PDFs are served inline for preview. Other types are sent as attachments.",
+  })
+  @ApiParam({ name: "id", type: Number })
+  @ApiProduces("application/octet-stream")
+  @ApiOkResponse({ schema: { type: "string", format: "binary" } })
+  @ApiNotFoundResponse({ description: "File not found" })
+  async content(
+    @Param("id", ParseIntPipe) id: number,
+    @Req() req: { user: AuthenticatedUser },
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.streamFile(id, req.user, res, true);
+  }
 
-    return res.download(filePath, doc.data.filename);
+  private async streamFile(
+    id: number,
+    user: AuthenticatedUser,
+    res: Response,
+    inline: boolean,
+  ) {
+    const file = await this.serverFilesService.openForUser(id, user);
+    const showInline = inline && INLINE_MIME_TYPES.has(file.mimetype);
+
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    // Sin caché: un archivo borrado o sin permiso no debe seguir visible.
+    res.setHeader("Cache-Control", "private, no-store");
+    return new StreamableFile(file.stream, {
+      type: file.mimetype,
+      length: file.size,
+      disposition: buildContentDisposition(
+        file.filename,
+        showInline ? "inline" : "attachment",
+      ),
+    });
   }
 
   @Delete(":id")
@@ -280,11 +252,7 @@ export class ServerFilesController {
     description:
       "Marks a file as deleted without removing it from physical storage.",
   })
-  @ApiParam({
-    name: "id",
-    type: "number",
-    description: "Unique identifier of the file to delete",
-  })
+  @ApiParam({ name: "id", type: Number })
   @ApiOkResponse({ description: "File marked as deleted" })
   @ApiNotFoundResponse({ description: "File not found or already deleted" })
   @ApiForbiddenResponse({

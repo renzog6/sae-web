@@ -12733,14 +12733,29 @@
     },
     "/api/server-files": {
       "get": {
-        "description": "Retrieves a list of all server files with optional filtering by employee or company.",
+        "description": "Active files visible to the user, optionally filtered by employee, company, equipment or category.",
         "operationId": "ServerFilesController_findAll",
         "parameters": [
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ServerFileCategory"
+            }
+          },
+          {
+            "name": "equipmentId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
           {
             "name": "companyId",
             "required": false,
             "in": "query",
-            "description": "Filter files by company ID",
             "schema": {
               "type": "number"
             }
@@ -12749,7 +12764,6 @@
             "name": "employeeId",
             "required": false,
             "in": "query",
-            "description": "Filter files by employee ID",
             "schema": {
               "type": "number"
             }
@@ -12757,60 +12771,17 @@
         ],
         "responses": {
           "200": {
-            "description": "Successfully retrieved the list of files",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "number"
-                          },
-                          "filename": {
-                            "type": "string"
-                          },
-                          "mimetype": {
-                            "type": "string"
-                          },
-                          "size": {
-                            "type": "number"
-                          },
-                          "path": {
-                            "type": "string"
-                          },
-                          "description": {
-                            "type": "string"
-                          },
-                          "employeeId": {
-                            "type": "number",
-                            "nullable": true
-                          },
-                          "companyId": {
-                            "type": "number",
-                            "nullable": true
-                          },
-                          "uploadedAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "isActive": {
-                            "type": "boolean"
-                          }
-                        }
-                      }
-                    }
-                  }
+                  "$ref": "#/components/schemas/ServerFileListResponseDto"
                 }
               }
             }
           }
         },
-        "summary": "Get all server files",
+        "summary": "List files",
         "tags": [
           "server-files"
         ]
@@ -12834,73 +12805,41 @@
     },
     "/api/server-files/upload": {
       "post": {
-        "description": "Uploads a file and associates it with an employee or company entity.",
+        "description": "Uploads a file to an employee, company or equipment. The content must match the extension.",
         "operationId": "ServerFilesController_uploadFile",
         "parameters": [],
         "requestBody": {
           "required": true,
-          "description": "File upload request",
           "content": {
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/UploadFileDto"
+                "$ref": "#/components/schemas/UploadFileMultipartDto"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "File uploaded successfully",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "number"
-                        },
-                        "filename": {
-                          "type": "string"
-                        },
-                        "mimetype": {
-                          "type": "string"
-                        },
-                        "size": {
-                          "type": "number"
-                        },
-                        "path": {
-                          "type": "string"
-                        },
-                        "description": {
-                          "type": "string"
-                        },
-                        "employeeId": {
-                          "type": "number",
-                          "nullable": true
-                        },
-                        "companyId": {
-                          "type": "number",
-                          "nullable": true
-                        },
-                        "uploadedAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "isActive": {
-                          "type": "boolean"
-                        }
-                      }
-                    }
-                  }
+                  "$ref": "#/components/schemas/ServerFileResponseDto"
                 }
               }
             }
           },
           "400": {
-            "description": "Invalid file data or unsupported file type"
+            "description": "Invalid data or file type"
+          },
+          "403": {
+            "description": "Entity belongs to another company"
+          },
+          "404": {
+            "description": "Entity not found"
+          },
+          "409": {
+            "description": "Same file already uploaded to the entity"
           }
         },
         "summary": "Upload a file",
@@ -12911,14 +12850,12 @@
     },
     "/api/server-files/{id}/download": {
       "get": {
-        "description": "Downloads a file by its ID.",
         "operationId": "ServerFilesController_download",
         "parameters": [
           {
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "Unique identifier of the file to download",
             "schema": {
               "type": "number"
             }
@@ -12926,9 +12863,9 @@
         ],
         "responses": {
           "200": {
-            "description": "File downloaded successfully",
+            "description": "",
             "content": {
-              "application/json": {
+              "application/octet-stream": {
                 "schema": {
                   "type": "string",
                   "format": "binary"
@@ -12937,10 +12874,46 @@
             }
           },
           "404": {
-            "description": "File not found with the specified ID"
+            "description": "File not found"
           }
         },
-        "summary": "Download a file",
+        "summary": "Download a file (attachment)",
+        "tags": [
+          "server-files"
+        ]
+      }
+    },
+    "/api/server-files/{id}/content": {
+      "get": {
+        "description": "Same as download, but images and PDFs are served inline for preview. Other types are sent as attachments.",
+        "operationId": "ServerFilesController_content",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "File not found"
+          }
+        },
+        "summary": "View a file inline",
         "tags": [
           "server-files"
         ]
@@ -12955,7 +12928,6 @@
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "Unique identifier of the file to delete",
             "schema": {
               "type": "number"
             }
@@ -18394,41 +18366,187 @@
           }
         }
       },
-      "UploadFileDto": {
+      "ServerFileCategory": {
+        "type": "string",
+        "enum": [
+          "TITLE",
+          "PURCHASE_INVOICE",
+          "PHOTO",
+          "INSURANCE",
+          "TECHNICAL_INSPECTION",
+          "MANUAL",
+          "CONTRACT",
+          "OTHER"
+        ]
+      },
+      "ServerFileDto": {
         "type": "object",
         "properties": {
-          "entityType": {
-            "type": "string",
-            "enum": [
-              "EMPLOYEE",
-              "COMPANY"
-            ],
-            "description": "Type of entity to associate the file with",
-            "examples": {
-              "employee": {
-                "value": "EMPLOYEE",
-                "description": "Associate file with an employee"
-              },
-              "company": {
-                "value": "COMPANY",
-                "description": "Associate file with a company"
-              }
-            }
+          "id": {
+            "type": "number"
           },
-          "entityId": {
+          "filename": {
+            "type": "string"
+          },
+          "mimetype": {
+            "type": "string"
+          },
+          "size": {
             "type": "number",
-            "description": "ID of the entity to associate the file with",
-            "example": 123
+            "description": "Tamaño en bytes"
+          },
+          "sha256": {
+            "type": "string",
+            "nullable": true
+          },
+          "category": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ServerFileCategory"
+              }
+            ]
           },
           "description": {
             "type": "string",
-            "description": "Optional description for the file",
-            "example": "Employee contract document"
+            "nullable": true
+          },
+          "documentDate": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "deletedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "uploadedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "uploadedById": {
+            "type": "number",
+            "nullable": true
+          },
+          "uploadedByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Nombre de quien lo subió"
+          },
+          "employeeId": {
+            "type": "number",
+            "nullable": true
+          },
+          "companyId": {
+            "type": "number",
+            "nullable": true
+          },
+          "equipmentId": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "mimetype",
+          "size",
+          "category",
+          "isActive",
+          "uploadedAt"
+        ]
+      },
+      "ServerFileListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServerFileDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ServerFileType": {
+        "type": "string",
+        "enum": [
+          "EMPLOYEE",
+          "COMPANY",
+          "EQUIPMENT"
+        ],
+        "description": "Tipo de entidad a la que pertenece el archivo"
+      },
+      "UploadFileMultipartDto": {
+        "type": "object",
+        "properties": {
+          "entityType": {
+            "description": "Tipo de entidad a la que pertenece el archivo",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ServerFileType"
+              }
+            ]
+          },
+          "entityId": {
+            "type": "number",
+            "description": "Id de la entidad",
+            "example": 123
+          },
+          "category": {
+            "description": "Tipo de documento. Default: OTHER",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ServerFileCategory"
+              }
+            ]
+          },
+          "description": {
+            "type": "string",
+            "example": "Factura de compra 0001-00012345"
+          },
+          "documentDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-03-15",
+            "description": "Fecha del documento (factura, póliza, título)"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-03-15",
+            "description": "Vencimiento (seguro, VTV/RTO)"
+          },
+          "file": {
+            "type": "string",
+            "format": "binary"
           }
         },
         "required": [
           "entityType",
-          "entityId"
+          "entityId",
+          "file"
+        ]
+      },
+      "ServerFileResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ServerFileDto"
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "CreateTireSizeDto": {
