@@ -11,15 +11,12 @@ RUN apk add --no-cache \
 
 WORKDIR /app
 
-# Stage de dependencias de producción
-FROM base AS deps
-COPY package.json package-lock.json* ./
-RUN npm ci --omit=dev --ignore-scripts --loglevel=error
-
-# Stage de dependencias de desarrollo para build
+# Dependencias para compilar. `npm ci` respeta el lockfile; la caché de npm
+# (BuildKit) evita volver a descargar todo cuando cambia package.json.
 FROM base AS deps-dev
 COPY package.json package-lock.json* ./
-RUN npm install --include=dev --loglevel=error
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --loglevel=error
 
 # Stage de build
 FROM base AS builder
@@ -37,29 +34,31 @@ COPY --from=deps-dev /app/node_modules ./node_modules
 COPY . .
 RUN npm run build
 
-# Stage de producción
-FROM base AS runner
+# Stage de producción: servidor standalone de Next (output: "standalone").
+# Lleva sólo los módulos que la app usa, no node_modules entero.
+FROM node:26.15.0-alpine AS runner
 WORKDIR /app
 
 # Crear usuario y grupo no root
 RUN addgroup -g 1001 -S nodejs \
     && adduser -S -u 1001 -G nodejs nextjs
 
-# Copiar archivos necesarios con los permisos correctos
-COPY --from=builder --chown=nextjs:nodejs /app/.next ./.next
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules ./node_modules
-COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 
 # Variables de entorno
 USER nextjs
 ENV NODE_ENV=production
 ENV PORT=3003
+ENV HOSTNAME=0.0.0.0
 EXPOSE 3003
 
-# Healthcheck
+# Healthcheck: `/` redirige al login (3xx), así que vale cualquier respuesta
+# que no sea error del servidor. 127.0.0.1 porque `localhost` puede resolver
+# a ::1 y el servidor escucha en IPv4.
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
-    CMD node -e "require('http').get('http://localhost:3003', (r) => process.exit(r.statusCode === 200 ? 0 : 1))"
+    CMD node -e "require('http').get('http://127.0.0.1:3003', (r) => process.exit(r.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))"
 
 # Comando de inicio
-CMD ["npm", "start"]
+CMD ["node", "server.js"]

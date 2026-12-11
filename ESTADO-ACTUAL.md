@@ -86,6 +86,15 @@ de desarrollo `3305`.
 
 ## Trabajo completado
 
+- Imágenes de Docker más livianas: el frontend usa el servidor standalone de
+  Next (28 MB en lugar de copiar 717 MB de `node_modules`) y el backend lleva
+  sólo dependencias de producción (`prisma` pasó a `dependencies`, porque
+  `migrate deploy` corre al arrancar). `npm ci` con caché de BuildKit en los
+  dos. Se corrigió `next.config.ts`: un `module.exports` extra hacía que Next
+  ignorara todo menos `allowedDevOrigins` desde el 02/12. Se quitó el bloque
+  `headers()` (CORS `*` en `/api/*`), que nunca estuvo activo. Probado sin
+  Docker: backend con sólo dependencias de producción y servidor standalone;
+  falta el primer build en el servidor.
 - Archivos de equipos (`PLAN-EQUIPOS-ARCHIVOS.md`, fases 1 y 2): el backend
   acepta archivos de equipos (`entityType: EQUIPMENT`) con tipo de documento,
   fecha, vencimiento, autor y sha256. El almacenamiento tiene una raíz

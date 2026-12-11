@@ -166,6 +166,12 @@ Para agregar el frontend a ese conjunto:
 docker compose -f docker-compose.backend.yml -f docker-compose.frontend.yml up --build -d
 ```
 
+Para reconstruir sólo lo que cambió, nombrá los servicios:
+`docker compose up --build -d sae-backend sae-frontend`. Las imágenes usan la
+caché de npm de BuildKit: un cambio en `package.json` no vuelve a descargar
+todas las dependencias. El frontend corre el servidor standalone de Next
+(`node server.js`) y el backend lleva sólo dependencias de producción.
+
 Para base de datos y servicio de backup:
 
 ```sh

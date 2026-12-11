@@ -11,15 +11,21 @@ RUN apk add --no-cache \
 
 WORKDIR /app
 
-# Stage de dependencias de producción
+# Dependencias de producción: son las que lleva la imagen final. Con scripts
+# (los permite `allowScripts` de package.json): bcrypt trae su binario y
+# @prisma/engines descarga el motor que usa `prisma migrate deploy`.
+# La caché de npm (BuildKit) evita volver a descargar todo cuando cambia
+# package.json.
 FROM base AS deps
 COPY package.json package-lock.json* ./
-RUN npm ci --omit=dev --ignore-scripts --loglevel=error
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --omit=dev --loglevel=error
 
-# Stage de dependencias de desarrollo para build
+# Dependencias completas, sólo para compilar.
 FROM base AS deps-dev
 COPY package.json package-lock.json* ./
-RUN npm install --include=dev --loglevel=error
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --loglevel=error
 
 # Stage de build
 FROM base AS builder
@@ -28,8 +34,7 @@ COPY --from=deps-dev /app/node_modules ./node_modules
 COPY . .
 # Generar el cliente Prisma ANTES del build
 RUN DATABASE_URL="mysql://user:password@localhost:3306/database" npx prisma generate
-RUN npm run build && ls -la dist/
-RUN date > dummy
+RUN npm run build
 
 # Stage de producción con cliente Prisma generado
 FROM base AS runner
@@ -41,7 +46,8 @@ RUN addgroup -g 1001 -S nodejs \
 
 # Copiar archivos necesarios con los permisos correctos
 COPY --from=builder --chown=nestjs:nodejs /app/dist ./dist
-COPY --from=builder --chown=nestjs:nodejs /app/node_modules ./node_modules
+# Sólo dependencias de producción (sin Nest CLI, Jest, ESLint, TypeScript...).
+COPY --from=deps --chown=nestjs:nodejs /app/node_modules ./node_modules
 COPY --from=builder --chown=nestjs:nodejs /app/package.json ./package.json
 COPY --from=builder --chown=nestjs:nodejs /app/prisma ./prisma
 COPY --from=builder --chown=nestjs:nodejs /app/generated ./generated
