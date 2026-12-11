@@ -208,8 +208,8 @@ de desarrollo `3305`.
   - D: saldos iniciales desde la planilla histórica y Excel de saldos;
     importación de netos desde el PDF del estudio contable.
 - Herramientas para agentes:
-  - `CLAUDE.md` en la raíz con reglas, servidores, flujo de migraciones y
-    contrato API.
+  - `AGENTS.md` en la raíz como guía única para agentes (reglas, servidores,
+    flujo de migraciones y contrato API); `CLAUDE.md` sólo lo importa.
   - `sae-backend/scripts/db-query.ts`, para consultas de sólo lectura a la
     base de desarrollo.
   - Skill `sae-api` para el agente Hermes (`integrations/hermes/sae-api/`):
@@ -632,7 +632,9 @@ de V1). Quedaron afuera de su alcance:
   marca → modelo → versión y unificación de modelos.
 - `PLAN-EQUIPOS-ARCHIVOS.md`: archivos de equipos y almacenamiento.
 - `integrations/hermes/sae-api/README.md`: instalación de la skill de Hermes.
-- `CLAUDE.md`: guía operativa para agentes de IA (Claude Code).
+- `AGENTS.md`: guía operativa única para agentes de IA. `CLAUDE.md` la importa
+  con `@AGENTS.md`; `sae-frontend/AGENTS.md` sólo guarda el bloque que regenera
+  `next dev`.
 
 ## Commits recientes
 
