@@ -89,10 +89,26 @@ export class EquipmentService extends BaseService<Equipment> {
   async create(data: CreateEquipmentDto) {
     const catalog = await this.resolveCatalog(data, null);
     const equipment = await this.prisma.equipment.create({
-      data: { ...data, ...catalog },
+      data: { ...this.normalizeUniqueFields(data), ...catalog },
       include: this.equipmentIncludes,
     });
     return { data: equipment };
+  }
+
+  /**
+   * Patente, chasis y motor son únicos pero opcionales: vacíos se guardan como
+   * NULL (MySQL permite varios NULL, pero no dos cadenas vacías).
+   */
+  private normalizeUniqueFields<T extends Partial<CreateEquipmentDto>>(data: T): T {
+    const out = { ...data };
+    for (const key of ["licensePlate", "chassis", "engine"] as const) {
+      const value = out[key];
+      if (typeof value === "string") {
+        const trimmed = value.trim();
+        (out as Record<string, unknown>)[key] = trimmed === "" ? null : trimmed;
+      }
+    }
+    return out;
   }
 
   /**
@@ -239,7 +255,7 @@ export class EquipmentService extends BaseService<Equipment> {
 
     const updatedEquipment = await this.prisma.equipment.update({
       where: { id },
-      data: { ...data, ...catalog },
+      data: { ...this.normalizeUniqueFields(data), ...catalog },
       include: this.equipmentIncludes,
     });
     return { data: updatedEquipment };

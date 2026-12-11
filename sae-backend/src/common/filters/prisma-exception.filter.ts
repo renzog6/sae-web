@@ -25,9 +25,12 @@ export class AllExceptionsFilter extends BaseExceptionFilter {
         case "P2002":
           {
             status = HttpStatus.CONFLICT;
-            const field = exception.meta?.target?.[0];
-            message = `Ya existe un registro con este ${field}`;
-            errorDetails = { field, code: "DUPLICATE_ENTRY" };
+            const raw = duplicateField(exception.meta);
+            const field = raw ? (FIELD_LABELS[raw] ?? raw) : undefined;
+            message = field
+              ? `Ya existe un registro con ese valor de ${field}`
+              : "Ya existe un registro con esos datos";
+            errorDetails = { field: raw, code: "DUPLICATE_ENTRY" };
             break;
           }
 
@@ -88,4 +91,35 @@ export class AllExceptionsFilter extends BaseExceptionFilter {
       }) || console.error("Response no soportado:", response);
     }
   }
+}
+
+
+const FIELD_LABELS: Record<string, string> = {
+  licensePlate: "patente",
+  chassis: "chasis",
+  engine: "motor",
+  internalCode: "código interno",
+  code: "código",
+  name: "nombre",
+  email: "email",
+  cuit: "CUIT",
+};
+
+/**
+ * Campo de la restricción única que falló. Prisma 7 con adaptador no trae
+ * `meta.target`: la restricción viene en `meta.driverAdapterError`.
+ */
+function duplicateField(meta: Record<string, unknown> | undefined): string | undefined {
+  const target = meta?.target;
+  if (Array.isArray(target) && target.length) return String(target[0]);
+  if (typeof target === "string") return target;
+  const constraint = (
+    meta?.driverAdapterError as
+      | { cause?: { constraint?: { fields?: string[]; index?: string } } }
+      | undefined
+  )?.cause?.constraint;
+  if (constraint?.fields?.length) return constraint.fields[0];
+  // Índice "tabla_campo_key" → "campo".
+  const match = constraint?.index?.match(/^[^_]+_(.+)_key$/);
+  return match?.[1];
 }
