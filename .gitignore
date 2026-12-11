@@ -4,7 +4,8 @@ node_modules/
 .pnp.js
 
 #IA
-.claude
+.claude/worktrees
+.claude/launch.json
 
 # Testing
 /coverage
