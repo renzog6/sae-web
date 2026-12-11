@@ -88,26 +88,6 @@ npm run lint        # ESLint
 npm run typecheck  # TypeScript
 ```
 
-## Available Skills
-
-The project has AI skills installed in `.agents/skills/`. Use them as reference when working on related tasks:
-
-### Core Skills
-- **zod** - Validation schemas with Zod (lib/validations/)
-- **next-best-practices** - Next.js 16 best practices
-- **composition-patterns** - React composition patterns
-- **tailwind-v4-shadcn** - Tailwind CSS v4 + shadcn/ui setup
-- **tailwind-css-patterns** - Tailwind CSS patterns
-- **shadcn** - shadcn/ui components
-
-### Additional Skills
-- **react-hook-form** - React Hook Form patterns
-- **accessibility** - Web accessibility (WCAG)
-- **web-quality-skills/seo** - SEO best practices
-- **typescript-advanced-types** - Advanced TypeScript types
-
----
-
 ## Optional Advanced Suggestions
 
 ### Add Prettier

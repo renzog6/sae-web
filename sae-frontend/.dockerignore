@@ -14,7 +14,6 @@ tsconfig.tsbuildinfo
 !.env.example
 
 # Herramientas y documentación que no hacen falta en la imagen
-.agents
 .vscode
 .idea
 docs
