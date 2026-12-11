@@ -29,6 +29,19 @@ describe('server-files: control de acceso', () => {
 
   let currentSessionUser: typeof userCompany1UserRole = userCompany1UserRole;
 
+  const serverFile = {
+    id: 99,
+    filename: 'legajo.pdf',
+    mimetype: 'application/pdf',
+    size: 123,
+    storageKey: 'nonexistent/legajo.pdf',
+    companyId: 2,
+    employeeId: null,
+    equipmentId: null,
+    isActive: true,
+    deletedAt: null,
+  };
+
   const prismaMock = {
     user: {
       findUnique: jest.fn(async () => currentSessionUser),
@@ -37,19 +50,13 @@ describe('server-files: control de acceso', () => {
     employee: {
       findUnique: jest.fn(async () => ({ companyId: 2 })),
     },
+    equipment: {
+      findUnique: jest.fn(async () => ({ companyId: 2, deletedAt: null })),
+    },
     serverFile: {
-      // archivo de la empresa 2
-      findUniqueOrThrow: jest.fn(async () => ({
-        id: 99,
-        filename: 'legajo.pdf',
-        mimetype: 'application/pdf',
-        size: 123,
-        path: 'storage/uploads/nonexistent/legajo.pdf',
-        companyId: 2,
-        employeeId: null,
-        isActive: true,
-        deletedAt: null,
-      })),
+      // archivo de la empresa 2; la clave apunta a un archivo que no existe
+      findUnique: jest.fn(async () => serverFile),
+      findUniqueOrThrow: jest.fn(async () => serverFile),
       findMany: jest.fn(async () => []),
     },
   };
