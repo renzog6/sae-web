@@ -76,6 +76,10 @@ los mensajes de commit, en inglés con Conventional Commits.
 
 ## Dominio: equipos, ejes y neumáticos
 
+- Catálogo: categoría → tipo → `EquipmentModel` (marca + nombre únicos, sin
+  año) → `EquipmentVersion` opcional (nombre único por modelo). El año, la
+  patente y el chasis son de cada `Equipment`. `EquipmentService` valida que
+  la versión sea del modelo, el tipo el del modelo y la categoría la del tipo.
 - Equipo → `EquipmentAxle` (`order` único por equipo) → `TirePositionConfig`
   (`positionKey` único por eje, `positionNumber` 1..N en orden físico: izquierda
   exterior, izquierda interior, derecha interior, derecha exterior).

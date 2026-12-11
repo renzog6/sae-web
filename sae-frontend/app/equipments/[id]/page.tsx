@@ -104,12 +104,8 @@ export default function EquipmentDetailPage() {
         <Field label="Categoría">{equipment.category?.name}</Field>
         <Field label="Tipo">{equipment.type?.name}</Field>
         <Field label="Marca">{equipment.model?.brand?.name}</Field>
-        <Field label="Modelo">
-          {equipment.model &&
-            [equipment.model.name, equipment.model.year]
-              .filter(Boolean)
-              .join(" · ")}
-        </Field>
+        <Field label="Modelo">{equipment.model?.name}</Field>
+        <Field label="Versión">{equipment.version?.name}</Field>
       </Section>
 
       <Section title="Identificación">

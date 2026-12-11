@@ -7,6 +7,10 @@ import type { EquipmentModel } from "@/lib/types/domain/equipment";
 import { FormDialog } from "@/components/ui/form-dialog";
 import { useToast } from "@/components/ui/toaster";
 import { EquipmentModelForm } from "@/components/forms/equipment-model-form";
+import {
+  EquipmentVersionsEditor,
+  errorMessage,
+} from "@/components/equipment/equipment-versions-editor";
 import { EquipmentModelsService } from "@/lib/api/equipments";
 import {
   AlertDialog,
@@ -38,11 +42,11 @@ export function EquipmentModelDialog({
 
   const createMutation = useMutation({
     mutationFn: (data: any) => EquipmentModelsService.create(data),
-    onSuccess: () => {
+    onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ["equipmentModels"] });
       toast({
         title: "Modelo creado",
-        description: `"${(model as any)?.name || (model as any)?.name || "Modelo"}" creado correctamente.`,
+        description: `"${created?.name ?? "Modelo"}" creado. Editalo para agregarle versiones.`,
         variant: "success",
       });
       onOpenChange(false);
@@ -50,7 +54,7 @@ export function EquipmentModelDialog({
     onError: (e: any) => {
       toast({
         title: "Error al crear modelo",
-        description: e?.message || "Intenta nuevamente.",
+        description: errorMessage(e),
         variant: "error",
       });
     },
@@ -71,7 +75,7 @@ export function EquipmentModelDialog({
     onError: (e: any) => {
       toast({
         title: "Error al actualizar modelo",
-        description: e?.message || "Intenta nuevamente.",
+        description: errorMessage(e),
         variant: "error",
       });
     },
@@ -92,7 +96,7 @@ export function EquipmentModelDialog({
     onError: (e: any) => {
       toast({
         title: "Error al eliminar modelo",
-        description: e?.message || "Intenta nuevamente.",
+        description: errorMessage(e),
         variant: "error",
       });
     },
@@ -129,9 +133,9 @@ export function EquipmentModelDialog({
                 ? {
                     name: model.name,
                     code: model.code || "",
-                    year: model.year || undefined,
                     description: model.description || "",
                     typeId: model.typeId || undefined,
+                    brandId: model.brandId || undefined,
                   }
                 : undefined
             }
@@ -139,6 +143,12 @@ export function EquipmentModelDialog({
             onCancel={() => onOpenChange(false)}
             error={null}
           />
+
+          {mode === "edit" && model && (
+            <div className="pt-4 border-t">
+              <EquipmentVersionsEditor modelId={model.id} />
+            </div>
+          )}
 
           {mode === "edit" && model && (
             <div className="pt-2 border-t">

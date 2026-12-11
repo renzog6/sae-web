@@ -122,7 +122,6 @@ export type EquipmentModel = {
   id: number;
   name: string;
   code?: string | null;
-  year?: number | null;
   description?: string | null;
   typeId?: number | null;
   brandId?: number | null;
@@ -132,6 +131,22 @@ export type EquipmentModel = {
   // Relations
   type?: EquipmentType | null;
   brand?: Brand | null;
+  /** Versiones activas (incluidas en los listados de modelos) */
+  versions?: EquipmentVersion[];
+  _count?: { equipment: number };
+};
+
+/** Versión de un modelo: Hilux "4x4 DC", Scania G410 "A6X2". */
+export type EquipmentVersion = {
+  id: number;
+  modelId: number;
+  name: string;
+  code?: string | null;
+  description?: string | null;
+  isActive: boolean;
+  createdAt: string; // ISO
+  updatedAt: string; // ISO
+  _count?: { equipment: number };
 };
 
 // ===== Equipment (references to shared types left as unknown to avoid duplication) =====
@@ -168,6 +183,9 @@ export type Equipment = {
   modelId?: number | null;
   model?: EquipmentModel | null;
 
+  versionId?: number | null;
+  version?: EquipmentVersion | null;
+
   /** Plantilla de ejes que originó la configuración actual */
   axleTemplateId?: number | null;
   axleTemplate?: { id: number; name: string } | null;
@@ -196,13 +214,23 @@ export type UpdateEquipmentTypeDto = Partial<CreateEquipmentTypeDto>;
 export type CreateEquipmentModelDto = {
   name: string;
   code?: string;
-  year?: number;
   description?: string;
   typeId?: number;
   brandId?: number;
 };
 
 export type UpdateEquipmentModelDto = Partial<CreateEquipmentModelDto>;
+
+export type CreateEquipmentVersionDto = {
+  modelId: number;
+  name: string;
+  code?: string;
+  description?: string;
+};
+
+export type UpdateEquipmentVersionDto = Partial<
+  Omit<CreateEquipmentVersionDto, "modelId">
+>;
 
 export type CreateEquipmentDto = {
   internalCode?: string;
@@ -219,7 +247,8 @@ export type CreateEquipmentDto = {
   companyId?: number;
   categoryId?: number;
   typeId?: number;
-  modelId?: number;
+  modelId?: number | null;
+  versionId?: number | null;
 };
 
 export type UpdateEquipmentDto = Partial<CreateEquipmentDto>;

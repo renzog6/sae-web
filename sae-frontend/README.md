@@ -92,6 +92,12 @@ SAE Frontend is a Next.js 16 App Router application using TypeScript 5.x, Tailwi
   selected equipment is kept in `?equipmentId=`. Mounting warns, without blocking, when the two tires of a dual pair
   have different sizes; rotations close the current assignment and open a new one
   at the target position, in the same or another equipment.
+- **🗂️ Equipment Catalog**: equipment is classified as category → type →
+  brand → model → version. `/equipments/models` lists models with their
+  versions and equipment count; versions (e.g. Hilux "4x4 DC") are added,
+  renamed and removed from the model's edit dialog. The model has no year:
+  the manufacturing year belongs to each equipment. The equipment form picks
+  the version after the model, and the list has a filterable Versión column.
 - **🚛 Axle Templates**: `/equipments/axle-templates` manages reusable axle
   configurations (create, edit with live preview, duplicate, delete, restore;
   ADMIN only). `/equipments/[id]/axle-configurator` applies a template to an

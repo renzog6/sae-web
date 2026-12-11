@@ -36,6 +36,7 @@ export default function EquipmentEditPage() {
     categoryId: equipment.category?.id,
     typeId: equipment.type?.id,
     modelId: equipment.model?.id,
+    versionId: equipment.versionId ?? undefined,
   };
 
   return (

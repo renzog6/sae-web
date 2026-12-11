@@ -777,6 +777,10 @@ model Equipment {
   modelId Int?            @map("model_id")
   model   EquipmentModel? @relation(fields: [modelId], references: [id])
 
+  // Versión del modelo (opcional): debe pertenecer a modelId.
+  versionId Int?              @map("version_id")
+  version   EquipmentVersion? @relation(fields: [versionId], references: [id])
+
   // Plantilla de ejes que originó la configuración actual (trazabilidad; los
   // ejes del equipo pueden ajustarse luego sin perder la referencia).
   axleTemplateId Int?          @map("axle_template_id")
@@ -793,6 +797,7 @@ model Equipment {
   @@index([categoryId])
   @@index([typeId])
   @@index([modelId])
+  @@index([versionId])
   @@index([axleTemplateId])
   @@index([year])
   @@index([deletedAt])
@@ -898,8 +903,7 @@ model EquipmentType {
 model EquipmentModel {
   id          Int       @id @default(autoincrement())
   code        String?   @unique
-  name        String    @db.VarChar(25)
-  year        Int?
+  name        String    @db.VarChar(60)
   description String?
   typeId      Int?      @map("type_id")
   brandId     Int?      @map("brand_id")
@@ -909,13 +913,37 @@ model EquipmentModel {
   // Relaciones
   brand     Brand?               @relation(fields: [brandId], references: [id])
   type      EquipmentType?       @relation(fields: [typeId], references: [id])
+  versions  EquipmentVersion[]
   equipment Equipment[]
   parts     EquipmentModelPart[]
 
+  @@unique([brandId, name])
   @@index([typeId])
   @@index([brandId])
   @@index([deletedAt])
   @@map("equipment_models")
+}
+
+/// Versión de un modelo (ej. Hilux "4x4 DC", Scania G410 "A6X2").
+/// Soft delete enabled: added isActive + deletedAt
+model EquipmentVersion {
+  id          Int       @id @default(autoincrement())
+  modelId     Int       @map("model_id")
+  code        String?   @unique @db.VarChar(50)
+  name        String    @db.VarChar(60)
+  description String?
+  isActive    Boolean   @default(true)
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  model     EquipmentModel @relation(fields: [modelId], references: [id])
+  equipment Equipment[]
+
+  @@unique([modelId, name])
+  @@index([modelId])
+  @@index([deletedAt])
+  @@map("equipment_versions")
 }
 
 model EquipmentAxle {

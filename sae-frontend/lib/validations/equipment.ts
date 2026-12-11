@@ -51,14 +51,8 @@ export const createEquipmentModelFormInputSchema = z.object({
   name: z
     .string()
     .min(1, "El nombre es requerido")
-    .max(25, "Máximo 25 caracteres"),
+    .max(60, "Máximo 60 caracteres"),
   code: z.string().max(25, "Máximo 25 caracteres").optional(),
-  year: z
-    .number()
-    .int()
-    .min(1900, "Año inválido")
-    .max(new Date().getFullYear() + 1, "Año inválido")
-    .optional(),
   description: z.string().max(255, "Máximo 255 caracteres").optional(),
   typeId: z.number().int().positive("Tipo requerido").optional(),
   brandId: z.number().int().positive("Marca requerida").optional(),
@@ -68,14 +62,8 @@ export const equipmentModelFormSchema = z.object({
   name: z
     .string()
     .min(1, "El nombre es requerido")
-    .max(25, "Máximo 25 caracteres"),
+    .max(60, "Máximo 60 caracteres"),
   code: z.string().max(25, "Máximo 25 caracteres").optional(),
-  year: z
-    .number()
-    .int()
-    .min(1900, "Año inválido")
-    .max(new Date().getFullYear() + 1, "Año inválido")
-    .optional(),
   description: z.string().max(255, "Máximo 255 caracteres").optional(),
   typeId: z.number().int().positive("Tipo requerido").optional(),
   brandId: z.number().int().positive("Marca requerida").optional(),
@@ -109,7 +97,8 @@ export const createEquipmentFormInputSchema = z.object({
   companyId: z.number().int().positive("Empresa requerida").optional(),
   categoryId: z.number().int().positive("Categoría requerida").optional(),
   typeId: z.number().int().positive("Tipo requerido").optional(),
-  modelId: z.number().int().positive("Modelo requerido").optional(),
+  modelId: z.number().int().positive("Modelo requerido").nullable().optional(),
+  versionId: z.number().int().positive("Versión inválida").nullable().optional(),
 });
 
 export const equipmentFormSchema = z.object({
@@ -137,7 +126,8 @@ export const equipmentFormSchema = z.object({
   companyId: z.number().int().positive("Empresa requerida").optional(),
   categoryId: z.number().int().positive("Categoría requerida").optional(),
   typeId: z.number().int().positive("Tipo requerido").optional(),
-  modelId: z.number().int().positive("Modelo requerido").optional(),
+  modelId: z.number().int().positive("Modelo requerido").nullable().optional(),
+  versionId: z.number().int().positive("Versión inválida").nullable().optional(),
 });
 
 export const updateEquipmentFormData = equipmentFormSchema.partial();

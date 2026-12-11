@@ -82,6 +82,13 @@ export function getEquipmentColumns({
       meta: { filter: headerTextFilter() },
     },
     {
+      id: "version",
+      header: "Versión",
+      accessorFn: (row) => row.version?.name ?? "",
+      cell: ({ row }) => formatText(row.original.version?.name),
+      meta: { filter: headerTextFilter() },
+    },
+    {
       accessorKey: "chassis",
       header: "Chasis",
       cell: ({ row }) => formatText(row.original.chassis),

@@ -47,6 +47,7 @@ async function main() {
     equipmentModels: () => prisma.equipmentModel.findMany(),
     equipmentParts: () => prisma.equipmentPart.findMany(),
     equipmentTypes: () => prisma.equipmentType.findMany(),
+    equipmentVersions: () => prisma.equipmentVersion.findMany(),
     families: () => prisma.family.findMany(),
     historyLogs: () => prisma.historyLog.findMany(),
     inspectionTypes: () => prisma.inspectionType.findMany(),

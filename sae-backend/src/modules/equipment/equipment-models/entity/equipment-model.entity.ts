@@ -17,9 +17,6 @@ export class EquipmentModel implements Partial<PrismaEquipmentModel> {
     description?: string;
 
     @ApiProperty({ required: false })
-    year?: number;
-
-    @ApiProperty({ required: false })
     typeId?: number;
 
     type?: EquipmentType;

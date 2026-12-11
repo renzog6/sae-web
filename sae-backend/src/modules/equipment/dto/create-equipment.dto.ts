@@ -80,8 +80,16 @@ export class CreateEquipmentDto {
   @IsOptional()
   typeId?: number;
 
-  @ApiPropertyOptional({ description: "Equipment model ID" })
+  @ApiPropertyOptional({ description: "Equipment model ID", nullable: true })
   @IsNumber()
   @IsOptional()
-  modelId?: number;
+  modelId?: number | null;
+
+  @ApiPropertyOptional({
+    description: "Equipment version ID (must belong to modelId)",
+    nullable: true,
+  })
+  @IsNumber()
+  @IsOptional()
+  versionId?: number | null;
 }

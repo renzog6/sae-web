@@ -6,9 +6,14 @@ import {
   EquipmentCategoriesService,
   EquipmentTypesService,
   EquipmentModelsService,
+  EquipmentVersionsService,
   EquipmentAxlesService,
 } from "@/lib/api/equipments";
-import { CreateAxleWithPositionsDto } from "@/lib/types/domain/equipment";
+import type {
+  CreateAxleWithPositionsDto,
+  CreateEquipmentVersionDto,
+  UpdateEquipmentVersionDto,
+} from "@/lib/types/domain/equipment";
 
 //==== EQUIPMENT =====
 export const useEquipments = () => {
@@ -156,6 +161,50 @@ export const useEquipmentModels = () => {
         queryFn: () => EquipmentModelsService.getByType(typeId),
         enabled: !!typeId,
       }),
+  };
+};
+
+//==== EQUIPMENT VERSIONS =====
+export const useEquipmentVersions = () => {
+  const useInvalidate = () => {
+    const queryClient = useQueryClient();
+    return () => {
+      queryClient.invalidateQueries({ queryKey: ["equipmentVersions"] });
+      // Los listados de modelos incluyen sus versiones.
+      queryClient.invalidateQueries({ queryKey: ["equipmentModels"] });
+    };
+  };
+
+  return {
+    useGetByModel: (modelId?: number | null) =>
+      useQuery({
+        queryKey: ["equipmentVersions", "byModel", modelId],
+        queryFn: () => EquipmentVersionsService.getByModel(modelId!),
+        enabled: !!modelId,
+      }),
+    useCreate: () => {
+      const invalidate = useInvalidate();
+      return useMutation({
+        mutationFn: (dto: CreateEquipmentVersionDto) =>
+          EquipmentVersionsService.create(dto),
+        onSuccess: invalidate,
+      });
+    },
+    useUpdate: () => {
+      const invalidate = useInvalidate();
+      return useMutation({
+        mutationFn: ({ id, dto }: { id: number; dto: UpdateEquipmentVersionDto }) =>
+          EquipmentVersionsService.update(id, dto),
+        onSuccess: invalidate,
+      });
+    },
+    useDelete: () => {
+      const invalidate = useInvalidate();
+      return useMutation({
+        mutationFn: (id: number) => EquipmentVersionsService.delete(id),
+        onSuccess: invalidate,
+      });
+    },
   };
 };
 

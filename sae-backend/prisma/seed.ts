@@ -221,6 +221,13 @@ async function main() {
   );
 
   await safeCreateMany(
+    "Equipment Versions",
+    loadJson("equipmentVersions.json"),
+    (data) =>
+      prisma.equipmentVersion.createMany({ data, skipDuplicates: true })
+  );
+
+  await safeCreateMany(
     "Equipment",
     loadJson("equipment.json"),
     (data) => prisma.equipment.createMany({ data, skipDuplicates: true }),

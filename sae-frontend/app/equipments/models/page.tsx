@@ -97,7 +97,10 @@ export default function EquipmentModelsPage() {
               Nuevo modelo
             </Button>
           </div>
-          <CardDescription>Gestión de modelos de equipos</CardDescription>
+          <CardDescription>
+            Marca, modelo y versiones. El año de fabricación se carga en cada
+            equipo.
+          </CardDescription>
         </CardHeader>
 
         <CardContent>
@@ -111,7 +114,7 @@ export default function EquipmentModelsPage() {
             toolbar={
               <DataTableToolbar
                 table={table}
-                searchPlaceholder="Buscar por nombre o código..."
+                searchPlaceholder="Buscar por marca, modelo o versión..."
               />
             }
           />

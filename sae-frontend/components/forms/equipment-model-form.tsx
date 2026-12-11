@@ -60,7 +60,6 @@ export function EquipmentModelForm({
     defaultValues: {
       name: "",
       code: "",
-      year: undefined,
       description: "",
       typeId: undefined,
       brandId: undefined,
@@ -89,7 +88,7 @@ export function EquipmentModelForm({
               <FormLabel>Nombre *</FormLabel>
               <FormControl>
                 <Input
-                  placeholder="Ej: Modelo X-2000"
+                  placeholder="Ej: Hilux, G410, 8345R"
                   {...field}
                   disabled={isLoading}
                 />
@@ -109,30 +108,6 @@ export function EquipmentModelForm({
                 <Input
                   placeholder="Ej: MX2000"
                   {...field}
-                  disabled={isLoading}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="year"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Año</FormLabel>
-              <FormControl>
-                <Input
-                  type="number"
-                  placeholder="Ej: 2023"
-                  value={field.value || ""}
-                  onChange={(e) =>
-                    field.onChange(
-                      e.target.value ? Number(e.target.value) : undefined
-                    )
-                  }
                   disabled={isLoading}
                 />
               </FormControl>

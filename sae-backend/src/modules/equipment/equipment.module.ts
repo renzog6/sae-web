@@ -11,6 +11,7 @@ import { EquipmentMaintenanceModule } from "./equipment-maintenance/equipment-ma
 import { EquipmentModelsModule } from "./equipment-models/equipment-models.module";
 import { EquipmentTransactionModule } from "./equipment-transaction/equipment-transaction.module";
 import { EquipmentTypesModule } from "./equipment-types/equipment-types.module";
+import { EquipmentVersionsModule } from "./equipment-versions/equipment-versions.module";
 
 
 @Module({
@@ -24,6 +25,7 @@ import { EquipmentTypesModule } from "./equipment-types/equipment-types.module";
     EquipmentModelsModule,
     EquipmentTransactionModule,
     EquipmentTypesModule,
+    EquipmentVersionsModule,
   ],
   controllers: [EquipmentController],
   providers: [EquipmentService],
@@ -36,6 +38,7 @@ import { EquipmentTypesModule } from "./equipment-types/equipment-types.module";
     EquipmentModelsModule,
     EquipmentTransactionModule,
     EquipmentTypesModule,
+    EquipmentVersionsModule,
   ],
 })
 export class EquipmentModule { }

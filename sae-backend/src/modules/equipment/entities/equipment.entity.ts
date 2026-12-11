@@ -8,6 +8,7 @@ import { Company } from "@modules/companies/entities/company.entity";
 import { EquipmentCategory } from "../equipment-categories/entity/equipment-category.entity";
 import { EquipmentType } from "../equipment-types/entity/equipment-type.entity";
 import { EquipmentModel } from "../equipment-models/entity/equipment-model.entity";
+import { EquipmentVersion } from "../equipment-versions/entity/equipment-version.entity";
 import { EquipmentAxle } from "../equipment-axles/entity/equipment-axle.entity";
 import { EquipmentMaintenance } from "../equipment-maintenance/entity/equipment-maintenance.entity";
 import { EquipmentTransaction } from "../equipment-transaction/entity/equipment-transaction.entity";
@@ -70,6 +71,11 @@ export class Equipment implements Partial<PrismaEquipment> {
   modelId?: number;
 
   model?: EquipmentModel;
+
+  @ApiProperty({ required: false })
+  versionId?: number;
+
+  version?: EquipmentVersion;
 
   @ApiProperty()
   isActive: boolean;

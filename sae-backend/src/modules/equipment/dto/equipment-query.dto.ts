@@ -33,6 +33,13 @@ export class EquipmentQueryDto extends BaseQueryDto {
   @Min(1)
   modelId?: number;
 
+  @ApiPropertyOptional({ description: "Filter by version ID" })
+  @IsOptional()
+  @IsInt()
+  @Type(() => Number)
+  @Min(1)
+  versionId?: number;
+
   @ApiPropertyOptional({ description: "Filter by category ID" })
   @IsOptional()
   @IsInt()
@@ -66,6 +73,9 @@ export class EquipmentQueryDto extends BaseQueryDto {
 
   @TextFilter("Filter by model name")
   modelName?: string;
+
+  @TextFilter("Filter by version name")
+  versionName?: string;
 
   @TextFilter("Filter by brand name")
   brandName?: string;

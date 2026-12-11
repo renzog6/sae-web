@@ -31,6 +31,7 @@ const QUERY_MAPPING = {
     type: "typeId",
     brand: "brandName",
     model: "modelName",
+    version: "versionName",
     category: "categoryId",
   },
 };

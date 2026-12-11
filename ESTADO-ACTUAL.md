@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 10 de diciembre de 2026 (login rehecho; detalle de equipo con encabezado, pestañas e historial; antes: roles en las escrituras del CRUD genérico y de documentos; detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
+**Última actualización:** 11 de diciembre de 2026 (catálogo de equipos con versiones y sin año en el modelo; antes: login rehecho; detalle de equipo con encabezado, pestañas e historial; antes: roles en las escrituras del CRUD genérico y de documentos; detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -86,6 +86,17 @@ de desarrollo `3305`.
 
 ## Trabajo completado
 
+- Catálogo de equipos (`PLAN-CATALOGO-EQUIPOS.md`): marca → modelo → versión
+  opcional (`EquipmentVersion`); el año queda sólo en cada equipo. Se
+  unificaron los modelos de la base de desarrollo (166 → 119, 27 versiones,
+  varias tomadas de la descripción del equipo; 30 equipos ex "NN" sin
+  modelo). En producción lo hace la migración de datos
+  `20261211125000_unify_equipment_models` (por nombres, probada sobre una
+  copia; ver "Deploy a producción" en el plan). Marca + nombre de modelo y modelo + nombre
+  de versión son únicos. El backend valida versión, tipo y categoría del
+  equipo. `/equipments/models` muestra versiones y equipos y edita las
+  versiones; el formulario, el listado y el detalle de equipo muestran la
+  versión.
 - Migración a Next.js 16, React 19, NestJS 12, TypeScript 6 y Node 24.
 - Eliminación completa de GraphQL.
 - Guards globales y autenticación fail-closed.
@@ -370,6 +381,11 @@ de desarrollo `3305`.
 - `npm run lint`: correcto, con advertencias preexistentes no bloqueantes.
 - `npm run build`: correcto.
 - Listados probados contra el backend local con datos reales.
+- Catálogo de equipos, probado en navegador: búsqueda de modelos, versiones
+  (alta, renombre, duplicado 409), alta y edición de equipo con versión y
+  filtro por versión. Contra la API, con datos de prueba borrados al final:
+  409 por nombres repetidos y por modelo o versión en uso; 400 por versión
+  de otro modelo, versión sin modelo, tipo y categoría que no coinciden.
 - Ejes y neumáticos, probados en navegador contra el backend local:
   - Plantillas: crear, editar, duplicar, eliminar y restaurar.
   - Aplicación de plantillas a Camión, Camioneta, Acoplado, Semirremolque y
@@ -541,6 +557,12 @@ GitHub: el run 48316660708 (commit `a9c5cbe`) pasó los cuatro jobs.
    módulo: sus rutas no existen. Montarlo o eliminarlo.
 8. Combustible de los equipos: los 264 equipos tienen `fuelType` `NONE`
    ("Sin combustible" en el detalle); falta cargar el dato real.
+9. Catálogo de equipos: deploy a producción con respaldo previo (pasos en
+   `PLAN-CATALOGO-EQUIPOS.md`); asignar modelo a los 30 equipos ex "NN" (el
+   usuario lo hace en producción); confirmar BMW X1 xDrive25i con la cédula;
+   nombre completo de GROSS "Barranda Volcable 9.30" y nombre comercial de
+   los modelos con código (06819ACEMSR10 y similares); fase 6 opcional
+   (plantilla de ejes por versión).
 
 ### Para más adelante (de planes ya cerrados)
 
@@ -577,6 +599,8 @@ de V1). Quedaron afuera de su alcance:
 - `sae-frontend/docs/`: integración API, arquitectura, despliegue y troubleshooting.
 - `PLAN-TESORERIA-CAJAS.md`: alcance, reglas y progreso del módulo de tesorería.
 - `PLAN-TABLAS.md`: estandarización de las tablas del frontend.
+- `PLAN-CATALOGO-EQUIPOS.md` y `PLAN-CATALOGO-EQUIPOS-PROPUESTA.md`: catálogo
+  marca → modelo → versión y unificación de modelos.
 - `integrations/hermes/sae-api/README.md`: instalación de la skill de Hermes.
 - `CLAUDE.md`: guía operativa para agentes de IA (Claude Code).
 

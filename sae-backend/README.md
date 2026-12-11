@@ -445,7 +445,8 @@ src/
   transacciones de equipos.
 - Filtros de texto por columna (contiene, combinados con AND, además de `q`):
   - `/equipments`: `name`, `internalCode`, `licensePlate`, `chassis`, `engine`,
-    `typeName`, `modelName`, `brandName`.
+    `typeName`, `modelName`, `versionName`, `brandName`. También filtra por
+    `versionId`.
   - `/employees`: `employeeCode`, `fullName`, `cuil`.
   - `/companies`: `name`, `businessName`, `cuit`.
   - `/tires`: `serialNumber`, `brandName`, `modelName`.
@@ -747,11 +748,33 @@ pero no generan un recibo PDF independiente en esta fase.
 
 **Modelos** (`/equipment-models`)
 
+El modelo pertenece a una marca y a un tipo; no lleva año (es de cada equipo).
+Una marca no repite nombre de modelo (409). Las respuestas incluyen las
+versiones activas y `_count.equipment`.
+
 - `GET /equipment-models` - Listar modelos
-- `GET /equipment-models/type/:typeId` - Modelos de tipo
-- `POST /equipment-models` - Crear modelo
-- `PATCH /equipment-models/:id` - Actualizar modelo
-- `DELETE /equipment-models/:id` - Eliminar modelo
+- `GET /equipment-models/by-type/:typeId` - Modelos de tipo
+- `POST /equipment-models` - Crear modelo (ADMIN)
+- `PUT /equipment-models/:id` - Actualizar modelo (ADMIN)
+- `DELETE /equipment-models/:id` - Eliminar modelo (ADMIN; 409 si tiene equipos)
+
+**Versiones** (`/equipment-versions`)
+
+Variante opcional de un modelo (Hilux "4x4 DC", Scania G410 "A6X2"). Un modelo
+no repite nombre de versión (409).
+
+- `GET /equipment-versions?modelId=` - Listar versiones
+- `GET /equipment-versions/by-model/:modelId` - Versiones activas de un modelo
+- `POST /equipment-versions` - Crear versión (ADMIN)
+- `PUT /equipment-versions/:id` - Renombrar versión (ADMIN; el modelo no cambia)
+- `DELETE /equipment-versions/:id` - Eliminar versión (ADMIN; 409 si tiene equipos)
+
+**Equipos y clasificación**
+
+`POST` y `PUT /equipments` aceptan `modelId` y `versionId` (ambos admiten
+`null`). El backend completa tipo y categoría desde el modelo cuando faltan,
+deja sin versión a un equipo que cambia de modelo y responde 400 si la versión
+no es del modelo, el tipo no es el del modelo o la categoría no es la del tipo.
 
 **Plantillas de ejes** (`/axle-templates`)
 

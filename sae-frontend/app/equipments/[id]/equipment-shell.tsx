@@ -83,6 +83,7 @@ export function EquipmentShell({ children }: { children: ReactNode }) {
     equipment.type?.name,
     equipment.model?.brand?.name,
     equipment.model?.name,
+    equipment.version?.name,
     equipment.year,
   ]
     .filter(Boolean)

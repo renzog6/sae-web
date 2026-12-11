@@ -1611,6 +1611,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/equipment-versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List equipment versions (filter by modelId) */
+        get: operations["EquipmentVersionController_findAll"];
+        put?: never;
+        /** Create an equipment version */
+        post: operations["EquipmentVersionController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/equipment-versions/by-model/{modelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the active versions of an equipment model */
+        get: operations["EquipmentVersionController_findByModel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/equipment-versions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get item by ID
+         * @description Retrieves a specific item by its unique identifier.
+         */
+        get: operations["EquipmentVersionController_findOne"];
+        /** Update an equipment version */
+        put: operations["EquipmentVersionController_update"];
+        post?: never;
+        /**
+         * Delete item (soft delete if applicable)
+         * @description Deletes an item by ID. If the model supports soft deletion, the item will be marked as deleted rather than permanently removed.
+         */
+        delete: operations["EquipmentVersionController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/equipment-versions/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Restore soft-deleted item
+         * @description Restores a previously soft-deleted item, making it active again.
+         */
+        patch: operations["EquipmentVersionController_restore"];
+        trace?: never;
+    };
+    "/api/equipment-versions/{id}/force": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Permanently delete item
+         * @description Permanently deletes an item from the database. This action cannot be undone.
+         */
+        delete: operations["EquipmentVersionController_hardDelete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/employee-vacations": {
         parameters: {
             query?: never;
@@ -4913,7 +5013,9 @@ export interface components {
             /** @description Equipment type ID */
             typeId?: number;
             /** @description Equipment model ID */
-            modelId?: number;
+            modelId?: number | null;
+            /** @description Equipment version ID (must belong to modelId) */
+            versionId?: number | null;
         };
         UpdateEquipmentDto: {
             /** @description Internal equipment code */
@@ -4952,7 +5054,9 @@ export interface components {
             /** @description Equipment type ID */
             typeId?: number;
             /** @description Equipment model ID */
-            modelId?: number;
+            modelId?: number | null;
+            /** @description Equipment version ID (must belong to modelId) */
+            versionId?: number | null;
         };
         CreateEmployeeIncidentDto: {
             /**
@@ -5359,8 +5463,6 @@ export interface components {
             name: string;
             /** @description Model code */
             code?: string;
-            /** @description Model year */
-            year?: number;
             /** @description Model description */
             description?: string;
             /** @description Type ID */
@@ -5373,8 +5475,6 @@ export interface components {
             name?: string;
             /** @description Model code */
             code?: string;
-            /** @description Model year */
-            year?: number;
             /** @description Model description */
             description?: string;
             /** @description Type ID */
@@ -5449,6 +5549,24 @@ export interface components {
             description?: string;
             /** @description Category ID */
             categoryId?: number;
+        };
+        CreateEquipmentVersionDto: {
+            /** @description Equipment model ID the version belongs to */
+            modelId: number;
+            /** @description Version name (e.g. 4x4 DC, A6X2) */
+            name: string;
+            /** @description Version code */
+            code?: string;
+            /** @description Version description */
+            description?: string;
+        };
+        UpdateEquipmentVersionDto: {
+            /** @description Version name (e.g. 4x4 DC, A6X2) */
+            name?: string;
+            /** @description Version code */
+            code?: string;
+            /** @description Version description */
+            description?: string;
         };
         CreateEmployeeVacationDto: {
             /** @description Detalle adicional sobre la vacación */
@@ -7992,6 +8110,8 @@ export interface operations {
                 typeId?: number;
                 /** @description Filter by model ID */
                 modelId?: number;
+                /** @description Filter by version ID */
+                versionId?: number;
                 /** @description Filter by category ID */
                 categoryId?: number;
                 /** @description Filter by year */
@@ -8010,6 +8130,8 @@ export interface operations {
                 typeName?: string;
                 /** @description Filter by model name (contains) */
                 modelName?: string;
+                /** @description Filter by version name (contains) */
+                versionName?: string;
                 /** @description Filter by brand name (contains) */
                 brandName?: string;
             };
@@ -10442,6 +10564,244 @@ export interface operations {
         };
     };
     EquipmentTypeController_hardDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Unique identifier of the item to permanently delete */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successfully permanently deleted the item */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid ID provided for permanent deletion */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Item not found with the specified ID */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EquipmentVersionController_findAll: {
+        parameters: {
+            query?: {
+                /** @description Soft delete filter */
+                deleted?: "exclude" | "only" | "include";
+                /** @description Page number (1-based) */
+                page?: number;
+                /** @description Items per page. If set to 0, pagination is disabled */
+                limit?: number;
+                /** @description Search query */
+                q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
+                /** @description Filter by equipment model ID */
+                modelId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EquipmentVersionController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateEquipmentVersionDto"];
+            };
+        };
+        responses: {
+            /** @description Equipment version created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EquipmentVersionController_findByModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                modelId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EquipmentVersionController_findOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Unique identifier of the item */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successfully retrieved the item */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Invalid ID format provided */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Item not found with the specified ID */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EquipmentVersionController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateEquipmentVersionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EquipmentVersionController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Unique identifier of the item to delete */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successfully deleted the item */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid ID provided for deletion */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Item not found with the specified ID */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EquipmentVersionController_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Unique identifier of the soft-deleted item to restore */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successfully restored the item */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid ID provided or item cannot be restored */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Soft-deleted item not found with the specified ID */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EquipmentVersionController_hardDelete: {
         parameters: {
             query?: never;
             header?: never;

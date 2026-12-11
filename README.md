@@ -61,6 +61,16 @@ vista previa antes de guardar. «Importar netos (PDF)» lee el «Resumen de
 Sueldos» del estudio contable y completa el neto del recibo de cada empleado. Lo
 que quedó para más adelante está en [ESTADO-ACTUAL.md](./ESTADO-ACTUAL.md).
 
+## Catálogo de equipos
+
+Cada equipo se clasifica en categoría → tipo → marca → modelo → versión.
+El modelo (Hilux, G410, 8345R) pertenece a una marca y a un tipo, y no lleva
+año. La versión es opcional (Hilux "4x4 DC", Scania G410 "A6X2") y se administra
+desde el diálogo de edición del modelo en `/equipments/models`. El año de
+fabricación, la patente, el chasis y el motor son datos de cada equipo. Al
+elegir el modelo de un equipo, el tipo y la categoría tienen que coincidir con
+los del modelo.
+
 ## Ejes y neumáticos
 
 Las configuraciones de ejes se administran como plantillas reutilizables en

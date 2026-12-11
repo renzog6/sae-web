@@ -11,18 +11,13 @@ export class CreateEquipmentModelDto {
   @ApiProperty({ description: "Model name" })
   @IsString()
   @IsNotEmpty()
-  @MaxLength(25)
+  @MaxLength(60)
   name: string;
 
   @ApiPropertyOptional({ description: "Model code" })
   @IsString()
   @IsOptional()
   code?: string;
-
-  @ApiPropertyOptional({ description: "Model year" })
-  @IsNumber()
-  @IsOptional()
-  year?: number;
 
   @ApiPropertyOptional({ description: "Model description" })
   @IsString()

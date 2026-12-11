@@ -1918,6 +1918,15 @@
             }
           },
           {
+            "name": "versionId",
+            "required": false,
+            "in": "query",
+            "description": "Filter by version ID",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
             "name": "categoryId",
             "required": false,
             "in": "query",
@@ -1994,6 +2003,15 @@
             "required": false,
             "in": "query",
             "description": "Filter by model name (contains)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "versionName",
+            "required": false,
+            "in": "query",
+            "description": "Filter by version name (contains)",
             "schema": {
               "type": "string"
             }
@@ -5945,6 +5963,379 @@
         "summary": "Permanently delete item",
         "tags": [
           "equipment-types"
+        ]
+      }
+    },
+    "/api/equipment-versions": {
+      "get": {
+        "operationId": "EquipmentVersionController_findAll",
+        "parameters": [
+          {
+            "name": "deleted",
+            "required": false,
+            "in": "query",
+            "description": "Soft delete filter",
+            "schema": {
+              "default": "exclude",
+              "type": "string",
+              "enum": [
+                "exclude",
+                "only",
+                "include"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number (1-based)",
+            "schema": {
+              "minimum": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Items per page. If set to 0, pagination is disabled",
+            "schema": {
+              "minimum": 0,
+              "maximum": 9999,
+              "example": 10,
+              "type": "number"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Search query",
+            "schema": {
+              "example": "search term",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sortBy",
+            "required": false,
+            "in": "query",
+            "description": "Field to sort by. Each list accepts its own fields; an unknown field returns 400",
+            "schema": {
+              "example": "name",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sortOrder",
+            "required": false,
+            "in": "query",
+            "description": "Sort direction. Used only with sortBy",
+            "schema": {
+              "default": "asc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "modelId",
+            "required": false,
+            "in": "query",
+            "description": "Filter by equipment model ID",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List equipment versions (filter by modelId)",
+        "tags": [
+          "equipment-versions"
+        ]
+      },
+      "post": {
+        "operationId": "EquipmentVersionController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEquipmentVersionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Equipment version created"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create an equipment version",
+        "tags": [
+          "equipment-versions"
+        ]
+      }
+    },
+    "/api/equipment-versions/by-model/{modelId}": {
+      "get": {
+        "operationId": "EquipmentVersionController_findByModel",
+        "parameters": [
+          {
+            "name": "modelId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the active versions of an equipment model",
+        "tags": [
+          "equipment-versions"
+        ]
+      }
+    },
+    "/api/equipment-versions/{id}": {
+      "put": {
+        "operationId": "EquipmentVersionController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEquipmentVersionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update an equipment version",
+        "tags": [
+          "equipment-versions"
+        ]
+      },
+      "get": {
+        "description": "Retrieves a specific item by its unique identifier.",
+        "operationId": "EquipmentVersionController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Unique identifier of the item",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully retrieved the item",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid ID format provided"
+          },
+          "404": {
+            "description": "Item not found with the specified ID"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get item by ID",
+        "tags": [
+          "equipment-versions"
+        ]
+      },
+      "delete": {
+        "description": "Deletes an item by ID. If the model supports soft deletion, the item will be marked as deleted rather than permanently removed.",
+        "operationId": "EquipmentVersionController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Unique identifier of the item to delete",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully deleted the item"
+          },
+          "400": {
+            "description": "Invalid ID provided for deletion"
+          },
+          "404": {
+            "description": "Item not found with the specified ID"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete item (soft delete if applicable)",
+        "tags": [
+          "equipment-versions"
+        ]
+      }
+    },
+    "/api/equipment-versions/{id}/restore": {
+      "patch": {
+        "description": "Restores a previously soft-deleted item, making it active again.",
+        "operationId": "EquipmentVersionController_restore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Unique identifier of the soft-deleted item to restore",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully restored the item"
+          },
+          "400": {
+            "description": "Invalid ID provided or item cannot be restored"
+          },
+          "404": {
+            "description": "Soft-deleted item not found with the specified ID"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Restore soft-deleted item",
+        "tags": [
+          "equipment-versions"
+        ]
+      }
+    },
+    "/api/equipment-versions/{id}/force": {
+      "delete": {
+        "description": "Permanently deletes an item from the database. This action cannot be undone.",
+        "operationId": "EquipmentVersionController_hardDelete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Unique identifier of the item to permanently delete",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully permanently deleted the item"
+          },
+          "400": {
+            "description": "Invalid ID provided for permanent deletion"
+          },
+          "404": {
+            "description": "Item not found with the specified ID"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Permanently delete item",
+        "tags": [
+          "equipment-versions"
         ]
       }
     },
@@ -15802,7 +16193,13 @@
           },
           "modelId": {
             "type": "number",
-            "description": "Equipment model ID"
+            "description": "Equipment model ID",
+            "nullable": true
+          },
+          "versionId": {
+            "type": "number",
+            "description": "Equipment version ID (must belong to modelId)",
+            "nullable": true
           }
         }
       },
@@ -15884,7 +16281,13 @@
           },
           "modelId": {
             "type": "number",
-            "description": "Equipment model ID"
+            "description": "Equipment model ID",
+            "nullable": true
+          },
+          "versionId": {
+            "type": "number",
+            "description": "Equipment version ID (must belong to modelId)",
+            "nullable": true
           }
         }
       },
@@ -16612,10 +17015,6 @@
             "type": "string",
             "description": "Model code"
           },
-          "year": {
-            "type": "number",
-            "description": "Model year"
-          },
           "description": {
             "type": "string",
             "description": "Model description"
@@ -16643,10 +17042,6 @@
           "code": {
             "type": "string",
             "description": "Model code"
-          },
-          "year": {
-            "type": "number",
-            "description": "Model year"
           },
           "description": {
             "type": "string",
@@ -16796,6 +17191,48 @@
           "categoryId": {
             "type": "number",
             "description": "Category ID"
+          }
+        }
+      },
+      "CreateEquipmentVersionDto": {
+        "type": "object",
+        "properties": {
+          "modelId": {
+            "type": "number",
+            "description": "Equipment model ID the version belongs to"
+          },
+          "name": {
+            "type": "string",
+            "description": "Version name (e.g. 4x4 DC, A6X2)"
+          },
+          "code": {
+            "type": "string",
+            "description": "Version code"
+          },
+          "description": {
+            "type": "string",
+            "description": "Version description"
+          }
+        },
+        "required": [
+          "modelId",
+          "name"
+        ]
+      },
+      "UpdateEquipmentVersionDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Version name (e.g. 4x4 DC, A6X2)"
+          },
+          "code": {
+            "type": "string",
+            "description": "Version code"
+          },
+          "description": {
+            "type": "string",
+            "description": "Version description"
           }
         }
       },

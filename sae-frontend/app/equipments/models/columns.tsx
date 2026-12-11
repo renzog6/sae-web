@@ -46,10 +46,38 @@ export function getEquipmentModelColumns({
       cell: ({ row }) => <span className="font-medium">{row.original.name}</span>,
     },
     {
-      accessorKey: "year",
-      header: "Año",
+      id: "versions",
+      accessorFn: (model) =>
+        (model.versions ?? []).map((v) => v.name).join(", "),
+      header: "Versiones",
+      cell: ({ row }) => {
+        const versions = row.original.versions ?? [];
+        if (!versions.length)
+          return <span className="text-muted-foreground">—</span>;
+        return (
+          <div className="flex flex-wrap gap-1">
+            {versions.map((v) => (
+              <span
+                key={v.id}
+                className="rounded-md border px-1.5 py-0.5 text-xs"
+              >
+                {v.name}
+              </span>
+            ))}
+          </div>
+        );
+      },
+    },
+    {
+      id: "equipmentCount",
+      accessorFn: (model) => model._count?.equipment ?? 0,
+      header: "Equipos",
       meta: { align: "right" },
-      cell: ({ row }) => formatText(row.original.year),
+      cell: ({ row }) => (
+        <span className="tabular-nums">
+          {row.original._count?.equipment ?? 0}
+        </span>
+      ),
     },
     {
       accessorKey: "description",

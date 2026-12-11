@@ -32,6 +32,7 @@ import {
   useEquipmentCategories,
   useEquipmentTypes,
   useEquipmentModels,
+  useEquipmentVersions,
 } from "@/lib/hooks/useEquipments";
 import { useEquipments } from "@/lib/hooks/useEquipments";
 import { useCompanies } from "@/lib/hooks/useCompanies";
@@ -83,6 +84,7 @@ export function EquipmentForm({
       categoryId: undefined,
       typeId: undefined,
       modelId: undefined,
+      versionId: undefined,
       ...defaultValues,
     },
   });
@@ -101,11 +103,15 @@ export function EquipmentForm({
       if (defaultValues.modelId) {
         form.setValue("modelId", defaultValues.modelId);
       }
+      if (defaultValues.versionId) {
+        form.setValue("versionId", defaultValues.versionId);
+      }
     }
   }, [defaultValues, form]);
 
   const selectedCategoryId = form.watch("categoryId");
   const selectedTypeId = form.watch("typeId");
+  const selectedModelId = form.watch("modelId");
 
   const { useGetByCategory } = useEquipmentTypes();
   const { data: typesData } = useGetByCategory(selectedCategoryId || 0);
@@ -130,6 +136,13 @@ export function EquipmentForm({
     }))
     .sort((a, b) => a.label.localeCompare(b.label, "es"));
 
+  const { data: versions = [] } =
+    useEquipmentVersions().useGetByModel(selectedModelId);
+  const versionOptions = versions.map((version) => ({
+    value: version.id.toString(),
+    label: version.name,
+  }));
+
   const { useCreate, useUpdate } = useEquipments();
   const { mutate: createEquipment, isPending } = useCreate();
 
@@ -146,6 +159,9 @@ export function EquipmentForm({
   const handleSubmit = (data: EquipmentFormData) => {
     const submitData = {
       ...data,
+      // null (no undefined) para que al editar se puedan quitar modelo y versión.
+      modelId: data.modelId ?? null,
+      versionId: data.modelId ? (data.versionId ?? null) : null,
       status: data.status as EquipmentStatus,
       fuelType: data.fuelType as FuelType,
     };
@@ -263,7 +279,7 @@ export function EquipmentForm({
         </div>
 
         {/* Clasificación */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
           <FormField
             control={form.control}
             name="categoryId"
@@ -275,6 +291,7 @@ export function EquipmentForm({
                     field.onChange(Number(value));
                     form.setValue("typeId", undefined);
                     form.setValue("modelId", undefined);
+                    form.setValue("versionId", undefined);
                   }}
                   defaultValue={field.value?.toString()}
                   disabled={isPending}
@@ -321,6 +338,7 @@ export function EquipmentForm({
                     onValueChange={(value) => {
                       field.onChange(value ? Number(value) : undefined);
                       form.setValue("modelId", undefined);
+                      form.setValue("versionId", undefined);
                     }}
                     placeholder="Selecciona tipo"
                     searchPlaceholder="Buscar tipo..."
@@ -343,12 +361,43 @@ export function EquipmentForm({
                   <Combobox
                     options={modelOptions}
                     value={field.value?.toString() || ""}
-                    onValueChange={(value) =>
-                      field.onChange(value ? Number(value) : undefined)
-                    }
+                    onValueChange={(value) => {
+                      field.onChange(value ? Number(value) : undefined);
+                      form.setValue("versionId", undefined);
+                    }}
                     placeholder="Selecciona modelo"
                     searchPlaceholder="Buscar marca o modelo..."
                     disabled={isPending || !selectedTypeId}
+                    caseSensitive={false}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="versionId"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Versión</FormLabel>
+                <FormControl>
+                  <Combobox
+                    options={versionOptions}
+                    value={field.value?.toString() || ""}
+                    onValueChange={(value) =>
+                      field.onChange(value ? Number(value) : undefined)
+                    }
+                    placeholder={
+                      selectedModelId && versionOptions.length === 0
+                        ? "El modelo no tiene versiones"
+                        : "Selecciona versión"
+                    }
+                    searchPlaceholder="Buscar versión..."
+                    disabled={
+                      isPending || !selectedModelId || versionOptions.length === 0
+                    }
                     caseSensitive={false}
                   />
                 </FormControl>
