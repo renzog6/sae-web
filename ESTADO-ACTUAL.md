@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 11 de diciembre de 2026 (sección de Ayuda con guías de uso; antes: catálogo de equipos con versiones y sin año en el modelo; antes: login rehecho; detalle de equipo con encabezado, pestañas e historial; antes: roles en las escrituras del CRUD genérico y de documentos; detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
+**Última actualización:** 11 de diciembre de 2026 (importación de empresas del sistema anterior; antes: sección de Ayuda con guías de uso; antes: catálogo de equipos con versiones y sin año en el modelo; antes: login rehecho; detalle de equipo con encabezado, pestañas e historial; antes: roles en las escrituras del CRUD genérico y de documentos; detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -86,6 +86,12 @@ de desarrollo `3305`.
 
 ## Trabajo completado
 
+- **Importación de empresas** del sistema anterior (`PLAN-IMPORTACION-EMPRESAS.md`):
+  script `sae-backend/prisma/import-companies.ts` (dry-run por defecto,
+  `--apply`, `--report`), idempotente por CUIT, sin cambios de esquema. Código,
+  IVA y roles del sistema anterior quedan en `Company.information`. Los datos
+  (`prisma/seeds-data/companies-import.json`) no se versionan. Aplicado en
+  desarrollo: 1.767 empresas nuevas, 182 ciudades y Salta. Falta producción.
 - Sección de **Ayuda** (`/help`): guías de uso en Markdown en
   `sae-frontend/content/help/`, versionadas con el código y generadas como
   páginas estáticas al compilar. Índice por módulo con buscador (sin tildes),
@@ -643,6 +649,7 @@ de V1). Quedaron afuera de su alcance:
 - `PLAN-CATALOGO-EQUIPOS.md` y `PLAN-CATALOGO-EQUIPOS-PROPUESTA.md`: catálogo
   marca → modelo → versión y unificación de modelos.
 - `PLAN-EQUIPOS-ARCHIVOS.md`: archivos de equipos y almacenamiento.
+- `PLAN-IMPORTACION-EMPRESAS.md`: importación de empresas desde el sistema anterior.
 - `integrations/hermes/sae-api/README.md`: instalación de la skill de Hermes.
 - `AGENTS.md`: guía operativa única para agentes de IA. `CLAUDE.md` la importa
   con `@AGENTS.md`; `sae-frontend/AGENTS.md` sólo guarda el bloque que regenera
