@@ -2,6 +2,7 @@
 "use client";
 
 import React from "react";
+import { Check, ChevronsUpDown } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,20 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Combobox } from "@/components/ui/combobox-simple";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 import { EquipmentStatus, FuelType } from "@/lib/types/shared/enums";
 import {
   equipmentFormSchema,
@@ -59,11 +74,19 @@ export function EquipmentForm({
     ? categoriesQuery.data
     : categoriesQuery.data?.data || [];
 
-  const { data: companies = [] } = useCompanies();
-  const companiesList = ((companies as any)?.data || companies || []) as Array<{
+  // limit 0: todas las empresas. Con el default (10) las que quedaban fuera
+  // de la primera página no aparecían y el equipo editado perdía su empresa.
+  const companiesQuery = useCompanies({ take: 0 });
+  const companies = companiesQuery.data as unknown;
+  const companiesList = ((companies as { data?: unknown })?.data ||
+    companies ||
+    []) as Array<{
     id: number;
     name: string;
+    businessName?: string | null;
+    cuit?: string | null;
   }>;
+  const [openCompanies, setOpenCompanies] = React.useState(false);
 
   const form = useForm<EquipmentFormData>({
     resolver: zodResolver(equipmentFormSchema),
@@ -557,33 +580,85 @@ export function EquipmentForm({
           <FormField
             control={form.control}
             name="companyId"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Empresa</FormLabel>
-                <Select
-                  onValueChange={(value) => field.onChange(Number(value))}
-                  defaultValue={field.value?.toString()}
-                  disabled={isPending}
-                >
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Selecciona empresa" />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {companiesList.map((company) => (
-                      <SelectItem
-                        key={company.id}
-                        value={company.id.toString()}
-                      >
-                        {company.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
+            render={({ field }) => {
+              const selectedCompany = companiesList.find(
+                (c) => c.id === field.value
+              );
+              return (
+                <FormItem className="flex flex-col">
+                  <FormLabel>Empresa</FormLabel>
+                  <Popover open={openCompanies} onOpenChange={setOpenCompanies}>
+                    <PopoverTrigger asChild>
+                      <FormControl>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          role="combobox"
+                          aria-expanded={openCompanies}
+                          disabled={isPending}
+                          className={cn(
+                            "w-full justify-between font-normal",
+                            !field.value && "text-muted-foreground"
+                          )}
+                        >
+                          <span className="truncate">
+                            {selectedCompany?.name ??
+                              (companiesQuery.isPending
+                                ? "Cargando empresas…"
+                                : "Selecciona empresa")}
+                          </span>
+                          <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
+                        </Button>
+                      </FormControl>
+                    </PopoverTrigger>
+                    <PopoverContent
+                      className="w-(--radix-popover-trigger-width) min-w-80 p-0"
+                      align="start"
+                    >
+                      <Command>
+                        <CommandInput placeholder="Buscar por nombre o CUIT…" />
+                        <CommandList>
+                          <CommandEmpty>No se encontraron empresas.</CommandEmpty>
+                          <CommandGroup>
+                            {companiesList.map((company) => (
+                              <CommandItem
+                                key={company.id}
+                                value={`${company.id} ${company.name} ${company.businessName ?? ""} ${company.cuit ?? ""}`}
+                                onSelect={() => {
+                                  form.setValue("companyId", company.id, {
+                                    shouldValidate: true,
+                                    shouldDirty: true,
+                                  });
+                                  setOpenCompanies(false);
+                                }}
+                              >
+                                <Check
+                                  className={cn(
+                                    "size-4 shrink-0",
+                                    company.id === field.value
+                                      ? "opacity-100"
+                                      : "opacity-0"
+                                  )}
+                                />
+                                <span className="flex min-w-0 flex-col">
+                                  <span className="truncate">{company.name}</span>
+                                  {company.cuit && (
+                                    <span className="text-xs text-muted-foreground">
+                                      CUIT {company.cuit}
+                                    </span>
+                                  )}
+                                </span>
+                              </CommandItem>
+                            ))}
+                          </CommandGroup>
+                        </CommandList>
+                      </Command>
+                    </PopoverContent>
+                  </Popover>
+                  <FormMessage />
+                </FormItem>
+              );
+            }}
           />
         </div>
 
