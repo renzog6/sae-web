@@ -1,10 +1,23 @@
 // filepath: sae-frontend/lib/utils/equipment-transaction.ts
 
+import type {
+  EquipmentTransaction} from "@/lib/types";
 import {
-  EquipmentTransaction,
   EquipmentTransactionType,
   Currency,
+  EquipmentStatus,
 } from "@/lib/types";
+import type { Equipment } from "@/lib/types/domain/equipment";
+
+/** Mismas reglas que valida el backend al registrar la operación. */
+export function canTransact(
+  equipment: Pick<Equipment, "status" | "isActive">,
+  type: EquipmentTransactionType,
+): boolean {
+  return type === EquipmentTransactionType.PURCHASE
+    ? equipment.status !== EquipmentStatus.ACTIVE
+    : equipment.isActive && equipment.status !== EquipmentStatus.SOLD;
+}
 
 export const equipmentTransactionUtils = {
   formatType: (type: EquipmentTransactionType): string => {
@@ -39,6 +52,13 @@ export const equipmentTransactionUtils = {
     });
     return formatter.format(amount);
   },
+
+  /** Tipo de cambio con separador de miles y hasta 6 decimales. */
+  formatExchangeRate: (rate: number): string =>
+    new Intl.NumberFormat("es-AR", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 6,
+    }).format(rate),
 
   formatTransactionDate: (date: string): string => {
     const dateObj = new Date(date);

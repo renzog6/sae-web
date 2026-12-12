@@ -163,6 +163,7 @@ export type Equipment = {
   color?: string | null;
   fuelType?: FuelType | null;
   status: EquipmentStatus;
+  isActive: boolean;
   createdAt: string; // ISO
   updatedAt: string; // ISO
 

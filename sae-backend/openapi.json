@@ -5422,6 +5422,36 @@
       }
     },
     "/api/equipment-transactions/{id}": {
+      "get": {
+        "operationId": "EquipmentTransactionsController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get an equipment transaction with its invoices",
+        "tags": [
+          "equipment-transactions"
+        ]
+      },
       "put": {
         "operationId": "EquipmentTransactionsController_update",
         "parameters": [
@@ -5457,51 +5487,6 @@
             "bearer": []
           }
         ],
-        "tags": [
-          "equipment-transactions"
-        ]
-      },
-      "get": {
-        "description": "Retrieves a specific item by its unique identifier.",
-        "operationId": "EquipmentTransactionsController_findOne",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Unique identifier of the item",
-            "schema": {
-              "type": "number"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successfully retrieved the item",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid ID format provided"
-          },
-          "404": {
-            "description": "Item not found with the specified ID"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Get item by ID",
         "tags": [
           "equipment-transactions"
         ]
@@ -17117,21 +17102,9 @@
       "UpdateEquipmentTransactionDto": {
         "type": "object",
         "properties": {
-          "equipmentId": {
-            "type": "number",
-            "description": "Equipment ID"
-          },
           "companyId": {
             "type": "number",
             "description": "Company ID"
-          },
-          "type": {
-            "type": "string",
-            "description": "Transaction type",
-            "enum": [
-              "PURCHASE",
-              "SALE"
-            ]
           },
           "date": {
             "format": "date-time",
@@ -18406,6 +18379,7 @@
         "enum": [
           "TITLE",
           "PURCHASE_INVOICE",
+          "SALE_INVOICE",
           "PHOTO",
           "INSURANCE",
           "TECHNICAL_INSPECTION",

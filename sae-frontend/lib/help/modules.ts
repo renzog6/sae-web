@@ -28,6 +28,7 @@ const contextualHelp: { prefix: string; slug: string }[] = [
   { prefix: "/equipments/types", slug: "catalogo-de-equipos" },
   { prefix: "/equipments/models", slug: "catalogo-de-equipos" },
   { prefix: "/equipments/axle-templates", slug: "ejes-de-un-equipo" },
+  { prefix: "/equipments/transactions", slug: "compra-y-venta-de-equipos" },
   { prefix: "/tires", slug: "alta-de-neumaticos" },
   { prefix: "/tires/sizes", slug: "alta-de-neumaticos" },
   { prefix: "/tires/models", slug: "alta-de-neumaticos" },

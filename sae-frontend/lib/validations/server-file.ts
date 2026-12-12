@@ -12,6 +12,7 @@ export const uploadServerFileSchema = z
     category: z.enum([
       "TITLE",
       "PURCHASE_INVOICE",
+      "SALE_INVOICE",
       "PHOTO",
       "INSURANCE",
       "TECHNICAL_INSPECTION",

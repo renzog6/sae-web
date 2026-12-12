@@ -1,6 +1,7 @@
 // filepath: sae-backend/src/modules/equipment/equipment-transaction/equipment-transactions.service.ts
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
@@ -13,9 +14,82 @@ import {
 } from "@common/services/base.service";
 import { BaseResponseDto } from "@common/dto";
 import { CreateEquipmentTransactionDto } from "./dto/create-equipment-transaction.dto";
+import { UpdateEquipmentTransactionDto } from "./dto/update-equipment-transaction.dto";
 import { EquipmentTransactionQueryDto } from "./dto/equipment-transaction-query.dto";
-import { EquipmentTransactionType, Currency } from "../../../../generated/prisma/client";
+import {
+  EquipmentStatus,
+  EquipmentTransactionType,
+  Currency,
+} from "../../../../generated/prisma/client";
 import { EquipmentTransaction } from "./entity/equipment-transaction.entity";
+import type { AuthenticatedUser } from "../../../server-files/services/server-files.service";
+import type { Prisma } from "../../../../generated/prisma/client";
+
+/** Relaciones que acompañan a cada transacción: equipo con tipo y modelo, y empresa. */
+const TRANSACTION_INCLUDE = {
+  equipment: {
+    include: {
+      type: { select: { id: true, name: true } },
+      model: {
+        select: {
+          id: true,
+          name: true,
+          brand: { select: { id: true, name: true } },
+        },
+      },
+    },
+  },
+  company: true,
+} as const;
+
+/** Prisma devuelve los Decimal como objetos: los pasa a número. */
+function toPlainTransaction<T extends {
+  amount: unknown;
+  exchangeRate: unknown;
+  amountARS: unknown;
+}>(tx: T) {
+  return {
+    ...tx,
+    amount: Number(tx.amount),
+    exchangeRate: tx.exchangeRate == null ? null : Number(tx.exchangeRate),
+    amountARS: tx.amountARS == null ? null : Number(tx.amountARS),
+  };
+}
+
+/**
+ * Tipo de cambio e importe en pesos: en ARS el tipo de cambio es 1; en otra
+ * moneda es obligatorio. El importe en pesos se redondea a centavos, como la
+ * columna Decimal(15, 2).
+ */
+function resolveAmounts(amount: number, currency: string, exchangeRate?: number | null) {
+  const isARS = currency === "ARS";
+  if (!isARS && !exchangeRate) {
+    throw new BadRequestException(
+      "Indicá el tipo de cambio para una operación en moneda extranjera"
+    );
+  }
+  const rate = isARS ? 1 : exchangeRate!;
+  return { exchangeRate: rate, amountARS: Math.round(amount * rate * 100) / 100 };
+}
+
+/** `SELECT … FOR UPDATE` sobre el equipo, dentro de una transacción interactiva. */
+async function lockEquipment(
+  tx: Pick<PrismaService, "$queryRaw">,
+  equipmentId: number
+) {
+  await tx.$queryRaw`SELECT id FROM equipment WHERE id = ${equipmentId} FOR UPDATE`;
+}
+
+const TYPE_LABEL: Record<EquipmentTransactionType, string> = {
+  PURCHASE: "Compra",
+  SALE: "Venta",
+};
+
+/** Categoría de documento del equipo que respalda cada tipo de operación. */
+const INVOICE_CATEGORY = {
+  PURCHASE: "PURCHASE_INVOICE",
+  SALE: "SALE_INVOICE",
+} as const satisfies Record<EquipmentTransactionType, string>;
 
 @Injectable()
 export class EquipmentTransactionsService extends BaseService<EquipmentTransaction> {
@@ -47,7 +121,8 @@ export class EquipmentTransactionsService extends BaseService<EquipmentTransacti
   }
 
   override async findAll(
-    query: EquipmentTransactionQueryDto = new EquipmentTransactionQueryDto()
+    query: EquipmentTransactionQueryDto = new EquipmentTransactionQueryDto(),
+    user?: AuthenticatedUser
   ): Promise<BaseResponseDto<any>> {
     const { type } = query;
     const additionalWhere: any = {};
@@ -55,29 +130,24 @@ export class EquipmentTransactionsService extends BaseService<EquipmentTransacti
       additionalWhere.type = type;
     }
 
-    const result = await super.findAll(query, additionalWhere, {
-      equipment: true,
-      company: true,
-    });
-
-    // Transform result to fix NaN issue (Decimal to Number)
-    result.data = result.data.map((tx: any) => ({
-      ...tx,
-      amount: Number(tx.amount),
-      exchangeRate: tx.exchangeRate ? Number(tx.exchangeRate) : null,
-    }));
-
+    const result = await super.findAll(query, additionalWhere, TRANSACTION_INCLUDE);
+    result.data = await this.withInvoices(
+      result.data.map((tx: any) => toPlainTransaction(tx)),
+      user
+    );
     return result;
   }
 
   async create(createEquipmentTransactionDto: CreateEquipmentTransactionDto) {
     const transaction = await this.prisma.$transaction(async (tx) => {
+      // Bloquea el equipo: dos operaciones simultáneas sobre él se serializan.
+      await lockEquipment(tx, createEquipmentTransactionDto.equipmentId);
       const equipment = await tx.equipment.findUnique({
         where: { id: createEquipmentTransactionDto.equipmentId },
       });
 
       if (!equipment) {
-        throw new NotFoundException("Equipment not found");
+        throw new NotFoundException("Equipo no encontrado");
       }
 
       // Validaciones de negocio
@@ -85,39 +155,43 @@ export class EquipmentTransactionsService extends BaseService<EquipmentTransacti
         createEquipmentTransactionDto.type === "SALE" &&
         equipment.status === "SOLD"
       ) {
-        throw new BadRequestException("Equipment already sold");
+        throw new BadRequestException("El equipo ya fue vendido");
       }
 
       if (
         createEquipmentTransactionDto.type === "SALE" &&
         !equipment.isActive
       ) {
-        throw new BadRequestException("Equipment not active");
+        throw new BadRequestException("El equipo no está activo; no se puede vender");
       }
 
       if (
         createEquipmentTransactionDto.type === "PURCHASE" &&
         equipment.status === "ACTIVE"
       ) {
-        throw new BadRequestException("Equipment already active");
+        throw new BadRequestException("El equipo ya está activo; sólo se puede registrar la compra de un equipo que no está activo");
       }
 
       if (createEquipmentTransactionDto.type === "SALE") {
-        const previousSale = await tx.equipmentTransaction.findFirst({
-          where: {
-            equipmentId: equipment.id,
-            type: "SALE",
-          },
+        // Un equipo vendido y vuelto a comprar se puede vender otra vez:
+        // sólo se bloquea si la última operación ya fue una venta.
+        const lastTransaction = await tx.equipmentTransaction.findFirst({
+          where: { equipmentId: equipment.id },
+          // Orden de registro, no la fecha cargada: es el que define el estado.
+          orderBy: { id: "desc" },
+          select: { type: true },
         });
 
-        if (previousSale) {
-          throw new BadRequestException("Equipment already sold");
+        if (lastTransaction?.type === "SALE") {
+          throw new BadRequestException("El equipo ya fue vendido");
         }
       }
 
-      // Calcular amountARS
-      const exchangeRate = createEquipmentTransactionDto.exchangeRate || 1;
-      const amountARS = createEquipmentTransactionDto.amount * exchangeRate;
+      const { exchangeRate, amountARS } = resolveAmounts(
+        createEquipmentTransactionDto.amount,
+        createEquipmentTransactionDto.currency,
+        createEquipmentTransactionDto.exchangeRate
+      );
 
       // Crear transacción
       const transaction = await tx.equipmentTransaction.create({
@@ -128,14 +202,14 @@ export class EquipmentTransactionsService extends BaseService<EquipmentTransacti
           transactionDate: new Date(createEquipmentTransactionDto.date),
           amount: createEquipmentTransactionDto.amount,
           currency: createEquipmentTransactionDto.currency as Currency,
-          exchangeRate: createEquipmentTransactionDto.exchangeRate,
+          exchangeRate,
           amountARS: amountARS,
           observation: createEquipmentTransactionDto.observation,
+          // Para restituir el equipo si se borra la operación.
+          previousStatus: equipment.status,
+          previousIsActive: equipment.isActive,
         },
-        include: {
-          equipment: true,
-          company: true,
-        },
+        include: TRANSACTION_INCLUDE,
       });
 
       // Actualizar estado del equipo
@@ -164,15 +238,15 @@ export class EquipmentTransactionsService extends BaseService<EquipmentTransacti
         data: {
           title:
             createEquipmentTransactionDto.type === "SALE"
-              ? "Equipment Sold"
-              : "Equipment Purchased",
+              ? "Venta del equipo"
+              : "Compra del equipo",
           type: "EQUIPMENT_MAINTENANCE",
           equipmentId: equipment.id,
           description: createEquipmentTransactionDto.observation,
           metadata: {
             amount: createEquipmentTransactionDto.amount,
             currency: createEquipmentTransactionDto.currency,
-            exchangeRate: createEquipmentTransactionDto.exchangeRate,
+            exchangeRate,
           },
         },
       });
@@ -181,24 +255,233 @@ export class EquipmentTransactionsService extends BaseService<EquipmentTransacti
     });
 
     return {
-      data: {
-        ...transaction,
-        amount: Number(transaction.amount),
-        exchangeRate: transaction.exchangeRate
-          ? Number(transaction.exchangeRate)
-          : null,
-      } as unknown as EquipmentTransaction,
+      data: toPlainTransaction(transaction) as unknown as EquipmentTransaction,
     };
   }
 
-  async findByEquipment(equipmentId: number) {
-    return this.prisma.equipmentTransaction.findMany({
+  /**
+   * Una operación con su equipo, empresa y facturas. `canDelete` indica si es
+   * la última operación del equipo (la única que se puede borrar).
+   */
+  async findOneDetailed(id: number, user?: AuthenticatedUser) {
+    const transaction = await this.prisma.equipmentTransaction.findUnique({
+      where: { id },
+      include: TRANSACTION_INCLUDE,
+    });
+    if (!transaction) {
+      throw new NotFoundException("Transacción no encontrada");
+    }
+    const last = await this.prisma.equipmentTransaction.findFirst({
+      where: { equipmentId: transaction.equipmentId },
+      orderBy: { id: "desc" },
+      select: { id: true },
+    });
+    const [withInvoices] = await this.withInvoices(
+      [toPlainTransaction(transaction)],
+      user
+    );
+    return { data: { ...withInvoices, canDelete: last?.id === transaction.id } };
+  }
+
+  /**
+   * Corrige fecha, empresa, importe, moneda, tipo de cambio u observación.
+   * Recalcula el importe en pesos y deja constancia en el historial.
+   */
+  override async update(id: number | string, dto: UpdateEquipmentTransactionDto) {
+    const transactionId = Number(id);
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const current = await tx.equipmentTransaction.findUnique({
+        where: { id: transactionId },
+      });
+      if (!current) {
+        throw new NotFoundException("Transacción no encontrada");
+      }
+
+      const amount = dto.amount ?? Number(current.amount);
+      const currency = dto.currency ?? current.currency;
+      // Si cambia la moneda sin TC nuevo, el anterior no vale (salvo en ARS).
+      const exchangeRate =
+        dto.exchangeRate ??
+        (dto.currency && dto.currency !== current.currency
+          ? undefined
+          : Number(current.exchangeRate ?? 0) || undefined);
+      const amounts = resolveAmounts(amount, currency, exchangeRate);
+
+      const result = await tx.equipmentTransaction.update({
+        where: { id: transactionId },
+        data: {
+          companyId: dto.companyId,
+          transactionDate: dto.date ? new Date(dto.date) : undefined,
+          amount,
+          currency: currency as Currency,
+          exchangeRate: amounts.exchangeRate,
+          amountARS: amounts.amountARS,
+          observation: dto.observation,
+        },
+        include: TRANSACTION_INCLUDE,
+      });
+
+      await tx.historyLog.create({
+        data: {
+          title: `${TYPE_LABEL[current.type]} del equipo corregida`,
+          type: "EQUIPMENT_MAINTENANCE",
+          equipmentId: current.equipmentId,
+          description: dto.observation ?? current.observation,
+          metadata: {
+            transactionId,
+            amount,
+            currency,
+            exchangeRate: amounts.exchangeRate,
+          },
+        },
+      });
+
+      return result;
+    });
+
+    return {
+      data: toPlainTransaction(updated) as unknown as EquipmentTransaction,
+    };
+  }
+
+  /**
+   * Borra la última operación del equipo y le devuelve el estado que tenía
+   * antes de ella. Las anteriores no se borran: el estado del equipo
+   * depende de la secuencia.
+   */
+  override async remove(id: number | string) {
+    const transactionId = Number(id);
+    await this.prisma.$transaction(async (tx) => {
+      const transaction = await tx.equipmentTransaction.findUnique({
+        where: { id: transactionId },
+      });
+      if (!transaction) {
+        throw new NotFoundException("Transacción no encontrada");
+      }
+
+      await lockEquipment(tx, transaction.equipmentId);
+      const last = await tx.equipmentTransaction.findFirst({
+        where: { equipmentId: transaction.equipmentId },
+        orderBy: { id: "desc" },
+        select: { id: true },
+      });
+      if (last?.id !== transaction.id) {
+        throw new ConflictException(
+          "Sólo se puede borrar la última compra o venta del equipo"
+        );
+      }
+
+      // Estado a restituir: el guardado al registrarla; en operaciones
+      // anteriores a ese dato, el que deja la operación previa, o uno neutro.
+      const previous = await tx.equipmentTransaction.findFirst({
+        where: { equipmentId: transaction.equipmentId, id: { not: transaction.id } },
+        orderBy: { id: "desc" },
+        select: { type: true },
+      });
+      let status: EquipmentStatus;
+      let isActive: boolean;
+      if (transaction.previousStatus) {
+        status = transaction.previousStatus;
+        isActive = transaction.previousIsActive ?? status !== "SOLD";
+      } else if (previous) {
+        status = previous.type === "SALE" ? "SOLD" : "ACTIVE";
+        isActive = previous.type !== "SALE";
+      } else {
+        status = transaction.type === "SALE" ? "ACTIVE" : "INACTIVE";
+        isActive = true;
+      }
+
+      await tx.equipmentTransaction.delete({ where: { id: transaction.id } });
+      await tx.equipment.update({
+        where: { id: transaction.equipmentId },
+        data: { status, isActive },
+      });
+      await tx.historyLog.create({
+        data: {
+          title: `${TYPE_LABEL[transaction.type]} del equipo anulada`,
+          type: "EQUIPMENT_MAINTENANCE",
+          equipmentId: transaction.equipmentId,
+          description: transaction.observation,
+          metadata: {
+            transactionId: transaction.id,
+            amount: Number(transaction.amount),
+            currency: transaction.currency,
+            restoredStatus: status,
+          },
+        },
+      });
+    });
+
+    return { message: "Transacción borrada" };
+  }
+
+  async findByEquipment(equipmentId: number, user?: AuthenticatedUser) {
+    const transactions = await this.prisma.equipmentTransaction.findMany({
       where: { equipmentId },
-      include: {
-        equipment: true,
-        company: true,
-      },
+      include: TRANSACTION_INCLUDE,
       orderBy: { transactionDate: "desc" },
     });
+    return {
+      data: await this.withInvoices(
+        transactions.map((tx) => toPlainTransaction(tx)),
+        user
+      ),
+    };
+  }
+
+  /**
+   * Agrega a cada operación las facturas cargadas en los documentos del
+   * equipo: de compra para una compra y de venta para una venta. Mismo
+   * alcance que los documentos: ADMIN ve todas; el resto, las de los equipos
+   * de su empresa.
+   */
+  private async withInvoices<
+    T extends { equipmentId: number; type: EquipmentTransactionType },
+  >(transactions: T[], user?: AuthenticatedUser) {
+    const equipmentIds = [...new Set(transactions.map((t) => t.equipmentId))];
+    if (equipmentIds.length === 0) return [];
+
+    const where: Prisma.ServerFileWhereInput = {
+      equipmentId: { in: equipmentIds },
+      category: { in: Object.values(INVOICE_CATEGORY) },
+      isActive: true,
+      deletedAt: null,
+    };
+    const canSeeAll = user?.role === "ADMIN";
+    if (!canSeeAll) {
+      if (user?.companyId == null) {
+        return transactions.map((t) => ({ ...t, invoices: [] }));
+      }
+      where.equipment = { companyId: user.companyId };
+    }
+
+    const files = await this.prisma.serverFile.findMany({
+      where,
+      select: {
+        id: true,
+        filename: true,
+        mimetype: true,
+        documentDate: true,
+        equipmentId: true,
+        category: true,
+      },
+      orderBy: [{ documentDate: "desc" }, { uploadedAt: "desc" }],
+    });
+
+    return transactions.map((t) => ({
+      ...t,
+      invoices: files
+        .filter(
+          (f) =>
+            f.equipmentId === t.equipmentId &&
+            f.category === INVOICE_CATEGORY[t.type]
+        )
+        .map(({ id, filename, mimetype, documentDate }) => ({
+          id,
+          filename,
+          mimetype,
+          documentDate,
+        })),
+    }));
   }
 }

@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 12 de diciembre de 2026 (ficha de empresa rediseñada y rutas de contactos/direcciones por empresa; antes: importación de empresas del sistema anterior; antes: sección de Ayuda con guías de uso; antes: catálogo de equipos con versiones y sin año en el modelo; antes: login rehecho; detalle de equipo con encabezado, pestañas e historial; antes: roles en las escrituras del CRUD genérico y de documentos; detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
+**Última actualización:** 12 de diciembre de 2026 (compra y venta de equipos: alta, listado e historial; antes: ficha de empresa rediseñada y rutas de contactos/direcciones por empresa; antes: importación de empresas del sistema anterior; antes: sección de Ayuda con guías de uso; antes: catálogo de equipos con versiones y sin año en el modelo; antes: login rehecho; detalle de equipo con encabezado, pestañas e historial; antes: roles en las escrituras del CRUD genérico y de documentos; detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -86,6 +86,39 @@ de desarrollo `3305`.
 
 ## Trabajo completado
 
+- **Compra y venta de equipos** (`/equipments/transactions`):
+  - Alta en una sola pantalla: selector Compra/Venta, equipo y proveedor o
+    cliente lado a lado, y fila Fecha | Importe | Moneda | Tipo de cambio.
+    Importe con separador de miles es-AR (`components/forms/amount-input.tsx`).
+    El TC es obligatorio fuera de ARS y se muestra el equivalente en pesos.
+  - El selector sólo ofrece equipos operables (`canTransact`): compra si no
+    está activo; venta si está activo y no vendido. Antes listaba todos y la
+    segunda compra fallaba con «Equipment already active». Las empresas se
+    cargan todas (antes, 100 de 1770). La fecha se envía a mediodía local.
+  - Listado: equipo en dos líneas («Camioneta - Toyota» / «Hilux - 2017 -
+    patente»), empresa con enlace, importe con su equivalente en pesos y TC.
+    El alta es sólo para ADMIN.
+  - Ficha del equipo: **Historial › Compras y ventas** muestra importe, TC,
+    proveedor o cliente, y los botones Registrar compra / venta
+    (`?filter=transactions`, `/new?type=&equipmentId=`). No hay pestaña aparte.
+  - Backend: incluye tipo y modelo con marca; Decimals como número;
+    `GET /equipment-transactions/by-equipment/:id` devuelve `{ data }`. Mensajes
+    en español. La venta se bloquea sólo si la última operación fue una venta.
+    `amountARS` se redondea a centavos.
+  - Facturas: nueva categoría de documento `SALE_INVOICE` (migración
+    `20261212153000_add_sale_invoice_category`). Cada operación trae las
+    facturas del equipo de su tipo (`invoices`: compra → `PURCHASE_INVOICE`,
+    venta → `SALE_INVOICE`) y se descargan desde el listado (columna Factura)
+    y desde el historial (`components/equipment/transaction-invoices.tsx`).
+  - Edición y borrado (`/equipments/transactions/[id]/edit`, lápiz en el
+    listado, sólo ADMIN): se corrigen fecha, empresa, importe, moneda, TC y
+    observación; tipo y equipo quedan fijos. Borrar sólo la última operación
+    del equipo, que vuelve al estado previo (columnas `previousStatus` y
+    `previousIsActive`, migración
+    `20261212160000_equipment_transaction_previous_status`; en operaciones
+    anteriores sin ese dato se deduce de la previa). Ambas dejan constancia en
+    el historial.
+  - Guía nueva `content/help/compra-y-venta-de-equipos.md`.
 - **Ficha de empresa** (`/companies/[id]`) rediseñada como las de equipo y
   empleado: encabezado con nombre, CUIT, estado y rubro; nombre en el
   breadcrumb; formulario de datos y tarjetas de Rubro, Direcciones y Contactos
@@ -425,6 +458,14 @@ de desarrollo `3305`.
 
 ### Frontend
 
+- Compra y venta de equipos, probada en navegador contra el backend local:
+  listado, alta en ARS y USD (TC, equivalente, validación), filtrado de
+  equipos por operación, preselección por URL, historial filtrado, importe
+  (tecleo, edición en el medio, punto como coma, pegado en formato en-US),
+  descarga de una factura de prueba desde el listado (200) y su botón en el
+  historial. Edición (importe, recálculo, fecha) por la UI y borrado por API
+  (409 si no es la última; venta borrada → Activo; compra borrada → Retirado).
+  Datos, archivos e historial de prueba borrados.
 - Ayuda, probada en navegador: índice, buscador, guías con tablas y listas
   anidadas, breadcrumb con el título, 404 para guías inexistentes y botón **?**
   contextual (ejes del equipo, vacaciones del empleado, índice en tesorería).

@@ -1,14 +1,21 @@
 "use client";
 
+import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
+import { Pencil } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { DataTableOption } from "@/components/data-table";
-import { Badge } from "@/components/ui/badge";
+import { TransactionInvoices } from "@/components/equipment/transaction-invoices";
+import { TransactionTypeBadge } from "@/components/equipment/transaction-type-badge";
 import {
+  Currency,
   EquipmentTransactionType,
   type EquipmentTransaction,
 } from "@/lib/types/domain/equipment-transaction";
+import { equipmentLabelLines } from "@/lib/utils/equipment-display";
 import { equipmentTransactionUtils } from "@/lib/utils/equipment-transaction";
 import { formatText } from "@/lib/utils/format";
+import { routes } from "@/lib/routes";
 
 const TYPE_OPTIONS: DataTableOption[] = Object.values(
   EquipmentTransactionType,
@@ -18,24 +25,14 @@ const TYPE_OPTIONS: DataTableOption[] = Object.values(
 }));
 
 /** Columnas de transacciones de equipos (modo `server`). */
-export function getEquipmentTransactionColumns(): ColumnDef<EquipmentTransaction>[] {
-  return [
+export function getEquipmentTransactionColumns({
+  isAdmin = false,
+}: { isAdmin?: boolean } = {}): ColumnDef<EquipmentTransaction>[] {
+  const columns: ColumnDef<EquipmentTransaction>[] = [
     {
       accessorKey: "type",
       header: "Tipo",
-      cell: ({ row }) => {
-        const type = row.original.type;
-        return (
-          <div className="flex items-center gap-2">
-            <span aria-hidden className="text-lg">
-              {equipmentTransactionUtils.getTransactionIcon(type)}
-            </span>
-            <Badge variant={type === "PURCHASE" ? "default" : "secondary"}>
-              {equipmentTransactionUtils.formatType(type)}
-            </Badge>
-          </div>
-        );
-      },
+      cell: ({ row }) => <TransactionTypeBadge type={row.original.type} />,
       meta: {
         filter: { variant: "select", options: TYPE_OPTIONS, multiple: false },
       },
@@ -44,7 +41,7 @@ export function getEquipmentTransactionColumns(): ColumnDef<EquipmentTransaction
       accessorKey: "transactionDate",
       header: "Fecha",
       cell: ({ row }) => (
-        <span className="font-medium">
+        <span className="tabular-nums">
           {equipmentTransactionUtils.formatTransactionDate(
             row.original.transactionDate,
           )}
@@ -54,47 +51,98 @@ export function getEquipmentTransactionColumns(): ColumnDef<EquipmentTransaction
     {
       id: "equipment",
       header: "Equipo",
-      accessorFn: (row) => row.equipment?.name ?? "",
-      cell: ({ row }) => (
-        <div className="flex flex-col">
-          <span className="font-medium">{formatText(row.original.equipment?.name)}</span>
-          <span className="text-sm text-muted-foreground">
-            {formatText(row.original.equipment?.internalCode)}
-          </span>
-        </div>
-      ),
+      accessorFn: (row) => row.equipment?.internalCode ?? "",
+      cell: ({ row }) => {
+        const equipment = row.original.equipment;
+        if (!equipment) return <span className="text-muted-foreground">—</span>;
+        const { title, detail } = equipmentLabelLines(equipment);
+        return (
+          <Link
+            href={`/equipments/${equipment.id}/history?filter=transactions`}
+            className="group flex flex-col"
+          >
+            <span className="font-medium group-hover:underline">{title}</span>
+            {detail && (
+              <span className="text-sm text-muted-foreground">{detail}</span>
+            )}
+          </Link>
+        );
+      },
     },
     {
       id: "company",
       header: "Empresa",
       accessorFn: (row) => row.company?.name ?? "",
-      cell: ({ row }) => (
-        <div className="flex flex-col">
-          <span className="font-medium">{formatText(row.original.company?.name)}</span>
-          <span className="text-sm text-muted-foreground">
-            {formatText(row.original.company?.businessName)}
-          </span>
-        </div>
-      ),
+      cell: ({ row }) => {
+        const company = row.original.company;
+        if (!company) return <span className="text-muted-foreground">—</span>;
+        const showBusinessName =
+          !!company.businessName && company.businessName !== company.name;
+        return (
+          <Link href={`/companies/${company.id}`} className="group flex flex-col">
+            <span className="font-medium group-hover:underline">{company.name}</span>
+            {showBusinessName && (
+              <span className="text-sm text-muted-foreground">
+                {company.businessName}
+              </span>
+            )}
+          </Link>
+        );
+      },
     },
     {
       accessorKey: "amount",
-      header: "Monto",
-      cell: ({ row }) =>
-        equipmentTransactionUtils.formatAmount(
-          row.original.amount,
-          row.original.currency,
-        ),
+      header: "Importe",
+      cell: ({ row }) => {
+        const { amount, currency, exchangeRate, amountARS } = row.original;
+        const foreign = currency !== Currency.ARS;
+        return (
+          <div className="flex flex-col items-end tabular-nums">
+            <span className="font-medium">
+              {equipmentTransactionUtils.formatAmount(amount, currency)}
+            </span>
+            {foreign && amountARS != null && (
+              <span
+                className="text-xs text-muted-foreground"
+                title={
+                  exchangeRate
+                    ? `Tipo de cambio ${equipmentTransactionUtils.formatExchangeRate(exchangeRate)}`
+                    : undefined
+                }
+              >
+                {equipmentTransactionUtils.formatAmount(amountARS, Currency.ARS)}
+              </span>
+            )}
+          </div>
+        );
+      },
       meta: { align: "right" },
     },
     {
-      accessorKey: "currency",
-      header: "Moneda",
+      accessorKey: "exchangeRate",
+      header: "TC",
+      enableSorting: false,
+      cell: ({ row }) => {
+        const { currency, exchangeRate } = row.original;
+        const foreign = currency !== Currency.ARS && !!exchangeRate;
+        return (
+          <div className="text-right tabular-nums">
+            {foreign ? (
+              equipmentTransactionUtils.formatExchangeRate(exchangeRate)
+            ) : (
+              <span className="text-muted-foreground">—</span>
+            )}
+          </div>
+        );
+      },
+      meta: { align: "right" },
+    },
+    {
+      id: "invoices",
+      header: "Factura",
       enableSorting: false,
       cell: ({ row }) => (
-        <Badge variant="outline">
-          {equipmentTransactionUtils.formatCurrency(row.original.currency)}
-        </Badge>
+        <TransactionInvoices invoices={row.original.invoices} emptyText="—" />
       ),
     },
     {
@@ -102,10 +150,34 @@ export function getEquipmentTransactionColumns(): ColumnDef<EquipmentTransaction
       header: "Observación",
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-sm text-muted-foreground">
+        <span className="line-clamp-2 max-w-xs text-sm text-muted-foreground">
           {formatText(row.original.observation)}
         </span>
       ),
     },
   ];
+
+  if (isAdmin) {
+    columns.push({
+      id: "actions",
+      header: () => <span className="sr-only">Acciones</span>,
+      enableSorting: false,
+      enableHiding: false,
+      cell: ({ row }) => (
+        <div className="text-right">
+          <Button asChild variant="ghost" size="icon" className="size-8">
+            <Link
+              href={routes.equipments.transactions.edit(row.original.id)}
+              aria-label={`Editar ${row.original.type === "SALE" ? "venta" : "compra"}`}
+              title="Editar"
+            >
+              <Pencil className="size-4" />
+            </Link>
+          </Button>
+        </div>
+      ),
+    });
+  }
+
+  return columns;
 }

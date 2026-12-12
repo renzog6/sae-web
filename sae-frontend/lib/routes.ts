@@ -30,7 +30,11 @@ export const routes = {
     types: "/equipments/types",
     models: "/equipments/models",
     axleTemplates: "/equipments/axle-templates",
-    transactions: { root: "/equipments/transactions", new: "/equipments/transactions/new" },
+    transactions: {
+      root: "/equipments/transactions",
+      new: "/equipments/transactions/new",
+      edit: (id: number) => `/equipments/transactions/${id}/edit`,
+    },
     detail: (id: number | string) => `/equipments/${id}`,
   },
 

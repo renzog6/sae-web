@@ -3,29 +3,39 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
+import { useSession } from "next-auth/react";
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
   History,
   Plus,
+  ShoppingBag,
   ShoppingCart,
   Tag,
   type LucideIcon,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { TransactionInvoices } from "@/components/equipment/transaction-invoices";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEquipments } from "@/lib/hooks/useEquipments";
 import { useTireAssignments } from "@/lib/hooks/useTires";
 import { useEquipmentTransactionsByEquipment } from "@/lib/hooks/useEquipmentTransactions";
-import { equipmentTransactionUtils } from "@/lib/utils/equipment-transaction";
+import {
+  canTransact,
+  equipmentTransactionUtils,
+} from "@/lib/utils/equipment-transaction";
+import { routes } from "@/lib/routes";
 import { axleShortLabel, slotShortLabel } from "@/lib/utils/axle-layout";
 import { formatDate } from "@/lib/utils/date";
 import { formatKm } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
 import {
+  Currency,
   EquipmentTransactionType,
   type EquipmentTransaction,
+  type TransactionInvoice,
 } from "@/lib/types/domain/equipment-transaction";
 import type { TireAssignment } from "@/lib/types/domain/tire";
 
@@ -39,6 +49,8 @@ interface TimelineEntry {
   title: string;
   detail?: string;
   href?: string;
+  /** Facturas descargables (compras y ventas) */
+  invoices?: TransactionInvoice[];
 }
 
 const FILTERS: { value: Kind | "all"; label: string }[] = [
@@ -98,27 +110,50 @@ function tireEntries(assignments: TireAssignment[]): TimelineEntry[] {
   });
 }
 
-function transactionEntries(txs: EquipmentTransaction[]): TimelineEntry[] {
-  return txs.map((t) => ({
-    key: `tx-${t.id}`,
-    kind: "transactions",
-    date: t.transactionDate,
-    icon: t.type === EquipmentTransactionType.PURCHASE ? ShoppingCart : Tag,
-    title: equipmentTransactionUtils.formatType(t.type),
-    detail: [
-      equipmentTransactionUtils.formatAmount(Number(t.amount), t.currency),
-      t.company?.name,
-      t.observation,
-    ]
-      .filter(Boolean)
-      .join(" · "),
-  }));
+/** «US$ 25.000,00 (TC 1.050,00 = $ 26.250.000,00)» o el importe en pesos. */
+function transactionAmount(t: EquipmentTransaction): string {
+  const amount = equipmentTransactionUtils.formatAmount(Number(t.amount), t.currency);
+  if (t.currency === Currency.ARS || !t.exchangeRate || t.amountARS == null) {
+    return amount;
+  }
+  const rate = equipmentTransactionUtils.formatExchangeRate(Number(t.exchangeRate));
+  const ars = equipmentTransactionUtils.formatAmount(Number(t.amountARS), Currency.ARS);
+  return `${amount} (TC ${rate} = ${ars})`;
 }
+
+function transactionEntries(txs: EquipmentTransaction[]): TimelineEntry[] {
+  return txs.map((t) => {
+    const isPurchase = t.type === EquipmentTransactionType.PURCHASE;
+    const company = t.company?.name
+      ? `${isPurchase ? "Proveedor" : "Cliente"}: ${t.company.name}`
+      : undefined;
+    return {
+      key: `tx-${t.id}`,
+      kind: "transactions",
+      date: t.transactionDate,
+      icon: isPurchase ? ShoppingCart : Tag,
+      title: isPurchase ? "Compra del equipo" : "Venta del equipo",
+      detail: [transactionAmount(t), company, t.observation?.trim()]
+        .filter(Boolean)
+        .join(" · "),
+      invoices: t.invoices,
+    };
+  });
+}
+
+const isKind = (value: string | null): value is Kind | "all" =>
+  value === "all" || FILTERS.some((f) => f.value === value);
 
 export default function EquipmentHistoryPage() {
   const params = useParams<{ id: string }>();
   const equipmentId = Number(params?.id);
-  const [filter, setFilter] = useState<Kind | "all">("all");
+  // ?filter=transactions abre directamente «Compras y ventas».
+  const filterParam = useSearchParams().get("filter");
+  const [filter, setFilter] = useState<Kind | "all">(
+    isKind(filterParam) ? filterParam : "all"
+  );
+  const { data: session } = useSession();
+  const isAdmin = session?.user?.role === "ADMIN";
 
   const { useGetById } = useEquipments();
   const { data: equipment } = useGetById(equipmentId);
@@ -153,27 +188,53 @@ export default function EquipmentHistoryPage() {
   return (
     <Card>
       <CardContent className="space-y-6">
-        <div
-          role="group"
-          aria-label="Filtrar historial"
-          className="inline-flex rounded-lg border p-0.5"
-        >
-          {FILTERS.map((f) => (
-            <button
-              key={f.value}
-              type="button"
-              aria-pressed={filter === f.value}
-              onClick={() => setFilter(f.value)}
-              className={cn(
-                "rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                filter === f.value
-                  ? "bg-muted text-foreground"
-                  : "text-muted-foreground hover:text-foreground"
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div
+            role="group"
+            aria-label="Filtrar historial"
+            className="inline-flex w-fit rounded-lg border p-0.5"
+          >
+            {FILTERS.map((f) => (
+              <button
+                key={f.value}
+                type="button"
+                aria-pressed={filter === f.value}
+                onClick={() => setFilter(f.value)}
+                className={cn(
+                  "rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  filter === f.value
+                    ? "bg-muted text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+          {isAdmin && equipment && (
+            <div className="flex flex-wrap gap-2">
+              {canTransact(equipment, EquipmentTransactionType.PURCHASE) && (
+                <Button asChild size="sm" variant="outline">
+                  <Link
+                    href={`${routes.equipments.transactions.new}?type=${EquipmentTransactionType.PURCHASE}&equipmentId=${equipmentId}`}
+                  >
+                    <ShoppingCart aria-hidden />
+                    Registrar compra
+                  </Link>
+                </Button>
               )}
-            >
-              {f.label}
-            </button>
-          ))}
+              {canTransact(equipment, EquipmentTransactionType.SALE) && (
+                <Button asChild size="sm" variant="outline">
+                  <Link
+                    href={`${routes.equipments.transactions.new}?type=${EquipmentTransactionType.SALE}&equipmentId=${equipmentId}`}
+                  >
+                    <ShoppingBag aria-hidden />
+                    Registrar venta
+                  </Link>
+                </Button>
+              )}
+            </div>
+          )}
         </div>
 
         {isError && (
@@ -198,9 +259,13 @@ export default function EquipmentHistoryPage() {
         ) : visible.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-10 text-center">
             <History className="size-10 text-muted-foreground" aria-hidden />
-            <p className="font-medium">Sin movimientos</p>
+            <p className="font-medium">
+              {filter === "transactions" ? "Sin compras ni ventas" : "Sin movimientos"}
+            </p>
             <p className="text-sm text-muted-foreground">
-              Los montajes de neumáticos, compras y ventas aparecerán acá.
+              {filter === "transactions"
+                ? "La compra y la venta del equipo aparecerán acá."
+                : "Los montajes de neumáticos, compras y ventas aparecerán acá."}
             </p>
           </div>
         ) : (
@@ -240,6 +305,10 @@ export default function EquipmentHistoryPage() {
                       {entry.detail}
                     </p>
                   )}
+                  <TransactionInvoices
+                    invoices={entry.invoices}
+                    className="mt-1.5"
+                  />
                 </li>
               );
             })}

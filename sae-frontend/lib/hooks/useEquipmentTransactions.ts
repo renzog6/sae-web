@@ -2,9 +2,10 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { EquipmentTransactionsService } from "@/lib/api/equipments";
-import {
+import type {
   CreateEquipmentTransactionDto,
   EquipmentTransactionQueryDto,
+  UpdateEquipmentTransactionDto,
 } from "@/lib/types";
 
 const equipmentTransactionsService = new EquipmentTransactionsService();
@@ -32,6 +33,28 @@ export function useCreateEquipmentTransaction() {
       equipmentTransactionsService.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["equipment-transactions"] });
+      // Una compra o venta cambia el estado del equipo.
+      queryClient.invalidateQueries({ queryKey: ["equipments"] });
+    },
+  });
+}
+
+export function useEquipmentTransaction(id: number) {
+  return useQuery({
+    queryKey: ["equipment-transactions", "detail", id],
+    queryFn: () => equipmentTransactionsService.getById(id),
+    enabled: Number.isInteger(id) && id > 0,
+  });
+}
+
+export function useUpdateEquipmentTransaction() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number; data: UpdateEquipmentTransactionDto }) =>
+      equipmentTransactionsService.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["equipment-transactions"] });
     },
   });
 }
@@ -41,8 +64,12 @@ export function useDeleteEquipmentTransaction() {
 
   return useMutation({
     mutationFn: (id: number) => equipmentTransactionsService.delete(id),
-    onSuccess: () => {
+    onSuccess: (_data, id) => {
+      // El detalle ya no existe: se quita para que no se vuelva a pedir (404).
+      queryClient.removeQueries({ queryKey: ["equipment-transactions", "detail", id] });
       queryClient.invalidateQueries({ queryKey: ["equipment-transactions"] });
+      // Borrar la operación le devuelve al equipo su estado anterior.
+      queryClient.invalidateQueries({ queryKey: ["equipments"] });
     },
   });
 }

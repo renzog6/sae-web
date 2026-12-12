@@ -4,13 +4,24 @@ import type { UploadServerFileData } from "@/lib/types/domain/server-file";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-const base = createApiHooks(ServerFilesService, "server-files");
+/**
+ * Las compras y ventas muestran las facturas del equipo: subir o borrar un
+ * archivo también refresca las transacciones.
+ */
+const invalidateFileQueries = (qc: ReturnType<typeof useQueryClient>) => {
+  qc.invalidateQueries({ queryKey: ["server-files", "list"] });
+  qc.invalidateQueries({ queryKey: ["equipment-transactions"] });
+};
+
+const base = createApiHooks(ServerFilesService, "server-files", {
+  onDeleteSuccess: invalidateFileQueries,
+});
 
 const useUpload = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (data: UploadServerFileData) => ServerFilesService.upload(data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["server-files", "list"] }),
+    onSuccess: () => invalidateFileQueries(qc),
   });
 };
 

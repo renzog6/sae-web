@@ -9,7 +9,9 @@ import {
   UseGuards,
   ParseIntPipe,
   Query,
+  Req,
 } from "@nestjs/common";
+import type { AuthenticatedUser } from "../../../server-files/services/server-files.service";
 import {
   ApiTags,
   ApiOperation,
@@ -73,18 +75,32 @@ export class EquipmentTransactionsController extends BaseController<EquipmentTra
     status: 200,
     description: "List of equipment transactions",
   })
-  override async findAll(@Query() query: EquipmentTransactionQueryDto) {
-    return this.equipmentTransactionsService.findAll(query);
+  override async findAll(
+    @Query() query: EquipmentTransactionQueryDto,
+    @Req() req?: { user: AuthenticatedUser }
+  ) {
+    return this.equipmentTransactionsService.findAll(query, req?.user);
   }
 
   @Get("by-equipment/:equipmentId")
   @ApiOperation({ summary: "Get equipment transactions by equipment" })
   @ApiParam({ name: "equipmentId", type: "number" })
   async findByEquipment(
-    @Param("equipmentId", ParseIntPipe) equipmentId: number
+    @Param("equipmentId", ParseIntPipe) equipmentId: number,
+    @Req() req: { user: AuthenticatedUser }
   ) {
-    return this.equipmentTransactionsService.findByEquipment(equipmentId);
+    return this.equipmentTransactionsService.findByEquipment(equipmentId, req.user);
   }
+  @Get(":id")
+  @ApiOperation({ summary: "Get an equipment transaction with its invoices" })
+  @ApiParam({ name: "id", type: "number" })
+  override async findOne(
+    @Param("id", ParseIntPipe) id: number,
+    @Req() req?: { user: AuthenticatedUser }
+  ) {
+    return this.equipmentTransactionsService.findOneDetailed(id, req?.user);
+  }
+
   @Put(":id")
   @Roles(Role.ADMIN)
   update(@Param("id", ParseIntPipe) id: number, @Body() dto: UpdateEquipmentTransactionDto) {

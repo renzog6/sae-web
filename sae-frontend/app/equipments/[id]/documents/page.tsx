@@ -15,7 +15,7 @@ export default function EquipmentDocumentsPage() {
     <EntityDocuments
       entityType="EQUIPMENT"
       entityId={equipmentId}
-      description="Título, factura de compra, fotos, seguro, VTV y otros archivos del equipo."
+      description="Título, facturas de compra y venta, fotos, seguro, VTV y otros archivos del equipo."
       emptyText="Todavía no hay documentos del equipo."
       categories={EQUIPMENT_DOCUMENT_CATEGORIES}
       defaultCategory="OTHER"

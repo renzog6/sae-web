@@ -1469,10 +1469,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get item by ID
-         * @description Retrieves a specific item by its unique identifier.
-         */
+        /** Get an equipment transaction with its invoices */
         get: operations["EquipmentTransactionsController_findOne"];
         put: operations["EquipmentTransactionsController_update"];
         post?: never;
@@ -5544,15 +5541,8 @@ export interface components {
             observation?: string;
         };
         UpdateEquipmentTransactionDto: {
-            /** @description Equipment ID */
-            equipmentId?: number;
             /** @description Company ID */
             companyId?: number;
-            /**
-             * @description Transaction type
-             * @enum {string}
-             */
-            type?: "PURCHASE" | "SALE";
             /**
              * Format: date-time
              * @description Transaction date
@@ -6298,7 +6288,7 @@ export interface components {
             information?: string;
         };
         /** @enum {string} */
-        ServerFileCategory: "TITLE" | "PURCHASE_INVOICE" | "PHOTO" | "INSURANCE" | "TECHNICAL_INSPECTION" | "MANUAL" | "CONTRACT" | "OTHER";
+        ServerFileCategory: "TITLE" | "PURCHASE_INVOICE" | "SALE_INVOICE" | "PHOTO" | "INSURANCE" | "TECHNICAL_INSPECTION" | "MANUAL" | "CONTRACT" | "OTHER";
         ServerFileDto: {
             id: number;
             filename: string;
@@ -10298,31 +10288,13 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Unique identifier of the item */
                 id: number;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Successfully retrieved the item */
             200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            /** @description Invalid ID format provided */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Item not found with the specified ID */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };

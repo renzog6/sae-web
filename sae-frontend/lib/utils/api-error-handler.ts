@@ -81,3 +81,12 @@ export class ApiErrorHandler {
     });
   }
 }
+
+/**
+ * Mensaje del backend para mostrar en un aviso: ApiErrorHandler antepone
+ * «Servicio.método:» y deja el error original en `cause`.
+ */
+export function apiErrorMessage(error: unknown): string | undefined {
+  if (!(error instanceof Error)) return undefined;
+  return error.cause instanceof Error ? error.cause.message : error.message;
+}

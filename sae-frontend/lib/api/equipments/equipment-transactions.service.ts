@@ -1,26 +1,29 @@
 // filepath: sae-frontend/lib/api/equipments/equipment-transactions.service.ts
 
-import {
+import type {
   EquipmentTransaction,
   CreateEquipmentTransactionDto,
   EquipmentTransactionQueryDto,
   EquipmentTransactionSummary,
+  UpdateEquipmentTransactionDto,
 } from "@/lib/types";
 import { BaseApiService } from "../base-api.service";
-import { BaseQueryParams } from "@/lib/types/core/api";
+import type { BaseQueryParams } from "@/lib/types/core/api";
 import { QueryBuilder } from "../queryBuilder";
 import { ApiClient } from "../apiClient";
 
 export class EquipmentTransactionsService extends BaseApiService<
   EquipmentTransaction,
-  CreateEquipmentTransactionDto
+  CreateEquipmentTransactionDto,
+  UpdateEquipmentTransactionDto
 > {
   protected readonly basePath = "/equipment-transactions";
 
   async findByEquipment(equipmentId: number): Promise<EquipmentTransaction[]> {
-    return ApiClient.get<EquipmentTransaction[]>(
+    const res = await ApiClient.get<{ data: EquipmentTransaction[] }>(
       `${this.basePath}/by-equipment/${equipmentId}`
     );
+    return res.data;
   }
 
   async findAll(

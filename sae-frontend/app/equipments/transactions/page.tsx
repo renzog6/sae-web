@@ -3,6 +3,7 @@
 import { Suspense, useMemo } from "react";
 import Link from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,7 +25,9 @@ import { getEquipmentTransactionColumns } from "./columns";
 const service = new EquipmentTransactionsService();
 
 function TransactionList() {
-  const columns = useMemo(() => getEquipmentTransactionColumns(), []);
+  const { data: session } = useSession();
+  const isAdmin = session?.user?.role === "ADMIN";
+  const columns = useMemo(() => getEquipmentTransactionColumns({ isAdmin }), [isAdmin]);
 
   const state = useUrlTableState({
     initialSorting: [{ id: "transactionDate", desc: true }],
@@ -53,12 +56,14 @@ function TransactionList() {
       title="Transacciones de equipos"
       description="Gestión de compras y ventas de equipos"
       actions={
-        <Button asChild>
-          <Link href={routes.equipments.transactions.new}>
-            <Plus className="mr-2 h-4 w-4" />
-            Nueva transacción
-          </Link>
-        </Button>
+        isAdmin && (
+          <Button asChild>
+            <Link href={routes.equipments.transactions.new}>
+              <Plus className="mr-2 h-4 w-4" />
+              Nueva transacción
+            </Link>
+          </Button>
+        )
       }
     >
       <DataTable

@@ -10,6 +10,7 @@ export const ACCEPTED_FILE_EXTENSIONS =
 export const serverFileCategoryLabels: Record<ServerFileCategory, string> = {
   TITLE: "Título",
   PURCHASE_INVOICE: "Factura de compra",
+  SALE_INVOICE: "Factura de venta",
   PHOTO: "Foto",
   INSURANCE: "Seguro",
   TECHNICAL_INSPECTION: "VTV / RTO",

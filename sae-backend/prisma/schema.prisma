@@ -528,6 +528,7 @@ model ServerFile {
 enum ServerFileCategory {
   TITLE // Título del automotor
   PURCHASE_INVOICE // Factura de compra
+  SALE_INVOICE // Factura de venta
   PHOTO
   INSURANCE // Póliza / certificado de seguro
   TECHNICAL_INSPECTION // VTV / RTO
@@ -880,6 +881,10 @@ model EquipmentTransaction {
   amountARS    Decimal? @db.Decimal(15, 2) // denormalizado (muy útil)
 
   observation String?
+
+  /// Estado del equipo antes de esta operación: al borrarla se restituye.
+  previousStatus   EquipmentStatus?
+  previousIsActive Boolean?
 
   // Relaciones
   equipmentId Int

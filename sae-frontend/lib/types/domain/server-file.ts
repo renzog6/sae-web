@@ -2,6 +2,7 @@
 export type ServerFileCategory =
     | "TITLE"
     | "PURCHASE_INVOICE"
+    | "SALE_INVOICE"
     | "PHOTO"
     | "INSURANCE"
     | "TECHNICAL_INSPECTION"

@@ -38,8 +38,8 @@ Al abrir un equipo desde el listado se ven sus secciones:
 | **Detalle** | Datos del equipo. Desde acá se edita. |
 | **Ejes** | Cuántos ejes y ruedas tiene, la medida de neumático de cada eje y los auxilios. |
 | **Neumáticos** | Qué neumático hay montado en cada posición. |
-| **Documentos** | Título, factura de compra, fotos, seguro, VTV, manual y otros archivos, con su vencimiento. |
-| **Historial** | Eventos del equipo. |
+| **Documentos** | Título, facturas de compra y venta, fotos, seguro, VTV, manual y otros archivos, con su vencimiento. |
+| **Historial** | Eventos del equipo: neumáticos, compra y venta. Desde acá se registra la compra o la venta: ver [Compra y venta de equipos](/help/compra-y-venta-de-equipos). |
 
 ## 3. Lo que sigue
 

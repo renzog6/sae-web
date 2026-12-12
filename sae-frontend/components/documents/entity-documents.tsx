@@ -372,6 +372,7 @@ export function EntityDocuments({
 export const EQUIPMENT_DOCUMENT_CATEGORIES: ServerFileCategory[] = [
   "TITLE",
   "PURCHASE_INVOICE",
+  "SALE_INVOICE",
   "PHOTO",
   "INSURANCE",
   "TECHNICAL_INSPECTION",
