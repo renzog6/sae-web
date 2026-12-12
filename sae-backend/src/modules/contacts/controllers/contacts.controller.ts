@@ -57,6 +57,21 @@ export class ContactsController extends BaseController<Contact> {
     return this.contactsService.findByPerson(+personId);
   }
 
+  @Get("company/:companyId")
+  @ApiOperation({
+    summary: "Get contacts by company",
+    description: "Retrieves all contacts associated with a specific company.",
+  })
+  @ApiParam({
+    name: "companyId",
+    type: "number",
+    description: "Unique identifier of the company",
+  })
+  @ApiResponse({ status: 200, description: "Contacts retrieved successfully" })
+  byCompany(@Param("companyId", ParseIntPipe) companyId: number) {
+    return this.contactsService.findByCompany(companyId);
+  }
+
   @Put(":id")
   @Roles(Role.ADMIN)
   update(@Param("id", ParseIntPipe) id: number, @Body() dto: UpdateContactDto) {

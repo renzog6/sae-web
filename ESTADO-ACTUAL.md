@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 11 de diciembre de 2026 (importación de empresas del sistema anterior; antes: sección de Ayuda con guías de uso; antes: catálogo de equipos con versiones y sin año en el modelo; antes: login rehecho; detalle de equipo con encabezado, pestañas e historial; antes: roles en las escrituras del CRUD genérico y de documentos; detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
+**Última actualización:** 12 de diciembre de 2026 (ficha de empresa rediseñada y rutas de contactos/direcciones por empresa; antes: importación de empresas del sistema anterior; antes: sección de Ayuda con guías de uso; antes: catálogo de equipos con versiones y sin año en el modelo; antes: login rehecho; detalle de equipo con encabezado, pestañas e historial; antes: roles en las escrituras del CRUD genérico y de documentos; detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -86,6 +86,17 @@ de desarrollo `3305`.
 
 ## Trabajo completado
 
+- **Ficha de empresa** (`/companies/[id]`) rediseñada como las de equipo y
+  empleado: encabezado con nombre, CUIT, estado y rubro; nombre en el
+  breadcrumb; formulario de datos y tarjetas de Rubro, Direcciones y Contactos
+  (`components/companies/company-*-card.tsx`). Guardar se queda en la página
+  con aviso; acciones sólo para ADMIN; 404 amable. Quitar el rubro ahora
+  persiste (`UpdateCompanyDto.businessCategoryId` acepta `null`). El diálogo
+  de contacto ya no ofrece tipos que el backend rechaza (MOBILE, WEBSITE,
+  FACEBOOK).
+- Backend: nueva ruta `GET /contacts/company/:companyId`;
+  `GET /locations/addresses/{company,person,city}/:id` devuelven `{ data }`
+  (antes array crudo, y el frontend mostraba siempre "Sin direcciones").
 - **Importación de empresas** del sistema anterior (`PLAN-IMPORTACION-EMPRESAS.md`):
   script `sae-backend/prisma/import-companies.ts` (dry-run por defecto,
   `--apply`, `--report`), idempotente por CUIT, sin cambios de esquema. Código,

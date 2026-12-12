@@ -1569,6 +1569,40 @@
         ]
       }
     },
+    "/api/contacts/company/{companyId}": {
+      "get": {
+        "description": "Retrieves all contacts associated with a specific company.",
+        "operationId": "ContactsController_byCompany",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "description": "Unique identifier of the company",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Contacts retrieved successfully"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get contacts by company",
+        "tags": [
+          "contacts"
+        ]
+      }
+    },
     "/api/contacts/{id}": {
       "put": {
         "operationId": "ContactsController_update",
@@ -15810,8 +15844,9 @@
           },
           "businessCategoryId": {
             "type": "number",
-            "description": "ID de rubro/categoría",
-            "example": 1
+            "description": "ID de rubro/categoría; null quita el rubro",
+            "example": 1,
+            "nullable": true
           }
         }
       },

@@ -6,6 +6,7 @@ export interface Company {
   name: string;
   businessName?: string | null;
   information?: string | null;
+  isActive?: boolean;
   createdAt: string;
   updatedAt: string;
 
@@ -85,7 +86,11 @@ export interface CreateCompanyDto {
   };
 }
 
-export interface UpdateCompanyDto extends Partial<CreateCompanyDto> { }
+export interface UpdateCompanyDto
+  extends Partial<Omit<CreateCompanyDto, "businessCategoryId">> {
+  /** `null` quita el rubro. */
+  businessCategoryId?: number | null;
+}
 
 export interface CreateBusinessCategoryDto {
   name: string;

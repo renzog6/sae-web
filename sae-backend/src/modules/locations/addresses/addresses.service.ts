@@ -146,22 +146,24 @@ export class AddressesService extends BaseService<any> {
     // I'll stick to super.remove() for standard behavior.
   }
 
-  findByCity(cityId: number) {
-    return this.prisma.address.findMany({
+  async findByCity(cityId: number) {
+    const data = await this.prisma.address.findMany({
       where: { cityId },
       include: { city: { include: { province: true } }, company: true },
     });
+    return { data };
   }
 
-  findByCompany(companyId: number) {
-    return this.prisma.address.findMany({
+  async findByCompany(companyId: number) {
+    const data = await this.prisma.address.findMany({
       where: { companyId },
       include: { city: { include: { province: true } } },
     });
+    return { data };
   }
 
-  findByPerson(personId: number) {
-    return this.prisma.address.findMany({
+  async findByPerson(personId: number) {
+    const data = await this.prisma.address.findMany({
       where: { personId },
       include: {
         city: { include: { province: true } },
@@ -169,6 +171,7 @@ export class AddressesService extends BaseService<any> {
         person: true,
       },
     });
+    return { data };
   }
 }
 

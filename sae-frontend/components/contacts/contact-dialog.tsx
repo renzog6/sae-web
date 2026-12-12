@@ -25,6 +25,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ContactSchema, type ContactFormData } from "@/lib/validations/contact";
 import { ContactType } from "@/lib/types/domain/contact";
 
+// Tipos que acepta el backend (enum de Prisma); el enum de dominio tiene más.
+const BACKEND_CONTACT_TYPES = Object.values(ContactType).filter(
+  (t) =>
+    t !== ContactType.MOBILE &&
+    t !== ContactType.WEBSITE &&
+    t !== ContactType.FACEBOOK,
+);
+
 export interface ContactDialogProps {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -91,7 +99,7 @@ export function ContactDialog({
                           field.onChange(e.target.value as ContactType)
                         }
                       >
-                        {Object.values(ContactType).map((t) => (
+                        {BACKEND_CONTACT_TYPES.map((t) => (
                           <option key={t} value={t}>
                             {t}
                           </option>

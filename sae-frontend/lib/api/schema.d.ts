@@ -431,6 +431,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/contacts/company/{companyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get contacts by company
+         * @description Retrieves all contacts associated with a specific company.
+         */
+        get: operations["ContactsController_byCompany"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/contacts/{id}": {
         parameters: {
             query?: never;
@@ -4836,10 +4856,10 @@ export interface components {
             /** @description Información adicional */
             information?: string;
             /**
-             * @description ID de rubro/categoría
+             * @description ID de rubro/categoría; null quita el rubro
              * @example 1
              */
-            businessCategoryId?: number;
+            businessCategoryId?: number | null;
         };
         CreateBusinessSubCategoryDto: {
             /**
@@ -7982,6 +8002,27 @@ export interface operations {
             };
             /** @description Person not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ContactsController_byCompany: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Unique identifier of the company */
+                companyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Contacts retrieved successfully */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

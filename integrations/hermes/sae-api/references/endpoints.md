@@ -40,6 +40,7 @@ Las rutas son relativas a `SAE_API_URL` (que ya incluye `/api`).
 ## contacts
 
 - `GET /contacts` — List all items with pagination. Filtros: `deleted`, `page`, `limit`, `q`
+- `GET /contacts/company/{companyId}` — Get contacts by company
 - `GET /contacts/person/{personId}` — Get contacts by person
 - `GET /contacts/{id}` — Get item by ID
 

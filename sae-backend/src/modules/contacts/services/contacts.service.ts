@@ -226,4 +226,25 @@ export class ContactsService extends BaseService<any> {
 
     return { data: contacts };
   }
+
+  async findByCompany(companyId: number) {
+    const contacts = await this.prisma.contact.findMany({
+      where: {
+        contactLinks: {
+          some: { companyId },
+        },
+      },
+      include: {
+        contactLinks: {
+          include: {
+            company: true,
+            person: true,
+          },
+        },
+      },
+      orderBy: { id: "desc" },
+    });
+
+    return { data: contacts };
+  }
 }
