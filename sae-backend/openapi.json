@@ -5389,6 +5389,115 @@
         ]
       }
     },
+    "/api/equipment-transactions/export": {
+      "get": {
+        "description": "Todas las operaciones del listado (mismo `type`, `q`, `sortBy` y `sortOrder`), sin paginar, con totales de compras y ventas en pesos.",
+        "operationId": "EquipmentTransactionsController_exportExcel",
+        "parameters": [
+          {
+            "name": "deleted",
+            "required": false,
+            "in": "query",
+            "description": "Soft delete filter",
+            "schema": {
+              "default": "exclude",
+              "type": "string",
+              "enum": [
+                "exclude",
+                "only",
+                "include"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number (1-based)",
+            "schema": {
+              "minimum": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Items per page. If set to 0, pagination is disabled",
+            "schema": {
+              "minimum": 0,
+              "maximum": 9999,
+              "example": 10,
+              "type": "number"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Search query",
+            "schema": {
+              "example": "search term",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sortBy",
+            "required": false,
+            "in": "query",
+            "description": "Field to sort by. Each list accepts its own fields; an unknown field returns 400",
+            "schema": {
+              "example": "name",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sortOrder",
+            "required": false,
+            "in": "query",
+            "description": "Sort direction. Used only with sortBy",
+            "schema": {
+              "default": "asc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PURCHASE",
+                "SALE"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Export equipment transactions to Excel",
+        "tags": [
+          "equipment-transactions"
+        ]
+      }
+    },
     "/api/equipment-transactions/by-equipment/{equipmentId}": {
       "get": {
         "operationId": "EquipmentTransactionsController_findByEquipment",

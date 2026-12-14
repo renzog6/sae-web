@@ -1,10 +1,11 @@
 "use client";
 
-import { Suspense, useMemo } from "react";
+import { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
-import { Plus } from "lucide-react";
+import { FileSpreadsheet, Loader2, Plus } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   DataTable,
@@ -16,6 +17,7 @@ import {
 import { EntityListLayout } from "@/components/entities/entity-list-layout";
 import { EquipmentTransactionsService } from "@/lib/api/equipments/equipment-transactions.service";
 import { routes } from "@/lib/routes";
+import { apiErrorMessage } from "@/lib/utils/api-error-handler";
 import type {
   EquipmentTransaction,
   EquipmentTransactionQueryDto,
@@ -41,6 +43,22 @@ function TransactionList() {
     placeholderData: keepPreviousData,
   });
 
+  const [exporting, setExporting] = useState(false);
+  const exportExcel = async () => {
+    setExporting(true);
+    try {
+      // Lo que muestra la tabla (tipo, búsqueda y orden), sin paginar.
+      const { type, q, sortBy, sortOrder } = query as EquipmentTransactionQueryDto & {
+        q?: string;
+      };
+      await service.exportExcel({ type, q, sortBy, sortOrder });
+    } catch (err) {
+      toast.error("No se pudo exportar", { description: apiErrorMessage(err) });
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const { table } = useDataTable<EquipmentTransaction>({
     mode: "server",
     data: data?.data ?? [],
@@ -56,14 +74,28 @@ function TransactionList() {
       title="Transacciones de equipos"
       description="Gestión de compras y ventas de equipos"
       actions={
-        isAdmin && (
-          <Button asChild>
-            <Link href={routes.equipments.transactions.new}>
-              <Plus className="mr-2 h-4 w-4" />
-              Nueva transacción
-            </Link>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            onClick={exportExcel}
+            disabled={exporting || !data?.meta?.total}
+          >
+            {exporting ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
+            ) : (
+              <FileSpreadsheet className="mr-2 h-4 w-4 text-emerald-700" aria-hidden />
+            )}
+            {exporting ? "Exportando…" : "Exportar Excel"}
           </Button>
-        )
+          {isAdmin && (
+            <Button asChild>
+              <Link href={routes.equipments.transactions.new}>
+                <Plus className="mr-2 h-4 w-4" />
+                Nueva transacción
+              </Link>
+            </Button>
+          )}
+        </div>
       }
     >
       <DataTable

@@ -22,6 +22,7 @@ import {
   Currency,
 } from "../../../../generated/prisma/client";
 import { EquipmentTransaction } from "./entity/equipment-transaction.entity";
+import { EquipmentTransactionsExcelService } from "./equipment-transactions-excel.service";
 import type { AuthenticatedUser } from "../../../server-files/services/server-files.service";
 import type { Prisma } from "../../../../generated/prisma/client";
 
@@ -95,7 +96,10 @@ const INVOICE_CATEGORY = {
 export class EquipmentTransactionsService extends BaseService<EquipmentTransaction> {
   protected override allowDelete = false;
 
-  constructor(protected prisma: PrismaService) {
+  constructor(
+    protected prisma: PrismaService,
+    private readonly excel: EquipmentTransactionsExcelService
+  ) {
     super(prisma);
   }
 
@@ -136,6 +140,50 @@ export class EquipmentTransactionsService extends BaseService<EquipmentTransacti
       user
     );
     return result;
+  }
+
+  /**
+   * Planilla con todas las operaciones que muestra el listado: mismo filtro
+   * de tipo, búsqueda y orden, sin paginar.
+   */
+  async exportExcel(query: EquipmentTransactionQueryDto) {
+    const { type } = query;
+    const result = await super.findAll(
+      { ...query, page: 1, limit: 0 } as EquipmentTransactionQueryDto,
+      type ? { type } : {},
+      TRANSACTION_INCLUDE
+    );
+    const transactions = result.data as unknown as Prisma.EquipmentTransactionGetPayload<{
+      include: typeof TRANSACTION_INCLUDE;
+    }>[];
+
+    const filters: string[] = [];
+    if (type) filters.push(`Operación: ${TYPE_LABEL[type]}`);
+    if (query.q?.trim()) filters.push(`Búsqueda: «${query.q.trim()}»`);
+
+    const buffer = await this.excel.build({
+      filters,
+      rows: transactions.map((t) => ({
+        date: t.transactionDate,
+        type: t.type,
+        equipmentType: t.equipment?.type?.name ?? null,
+        brand: t.equipment?.model?.brand?.name ?? null,
+        model: t.equipment?.model?.name ?? null,
+        year: t.equipment?.year ?? null,
+        licensePlate: t.equipment?.licensePlate ?? null,
+        internalCode: t.equipment?.internalCode ?? null,
+        company: t.company?.name ?? null,
+        companyCuit: t.company?.cuit ?? null,
+        currency: t.currency,
+        amount: Number(t.amount),
+        exchangeRate: t.exchangeRate == null ? null : Number(t.exchangeRate),
+        amountARS: t.amountARS == null ? null : Number(t.amountARS),
+        observation: t.observation,
+      })),
+    });
+    const today = new Date().toISOString().slice(0, 10);
+    const suffix = type === "PURCHASE" ? "-compras" : type === "SALE" ? "-ventas" : "";
+    return { buffer, fileName: `transacciones-equipos${suffix}-${today}.xlsx` };
   }
 
   async create(createEquipmentTransactionDto: CreateEquipmentTransactionDto) {

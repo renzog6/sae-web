@@ -38,6 +38,31 @@ export class EquipmentTransactionsService extends BaseApiService<
     >(queryString);
   }
 
+  /**
+   * Descarga en Excel las operaciones del listado: mismo tipo, búsqueda y
+   * orden, sin paginar.
+   */
+  async exportExcel(
+    query: Pick<EquipmentTransactionQueryDto, "type" | "sortBy" | "sortOrder"> & {
+      q?: string;
+    }
+  ): Promise<void> {
+    const blob = await ApiClient.getBlob(
+      QueryBuilder.buildUrl(`${this.basePath}/export`, query as BaseQueryParams)
+    );
+    const today = new Date().toLocaleDateString("en-CA");
+    const suffix =
+      query.type === "PURCHASE" ? "-compras" : query.type === "SALE" ? "-ventas" : "";
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `transacciones-equipos${suffix}-${today}.xlsx`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   async getSummary(equipmentId?: number): Promise<EquipmentTransactionSummary> {
     const path = equipmentId
       ? `${this.basePath}/summary?equipmentId=${equipmentId}`

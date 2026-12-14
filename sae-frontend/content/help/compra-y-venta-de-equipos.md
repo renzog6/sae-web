@@ -31,6 +31,7 @@ Si algo no se puede registrar, el aviso explica el motivo (por ejemplo, que el e
 ## 2. Consultar las operaciones
 
 - **Equipos › Transacciones** lista todas las compras y ventas. Cada fila muestra el equipo como *Camioneta - Toyota* / *Hilux - 2017 - AB123CD*, la empresa, el importe y, si fue en moneda extranjera, el tipo de cambio y el equivalente en pesos. Tocá el equipo para ir a su historial.
+- **Exportar Excel** descarga la planilla con las operaciones que muestra la lista: respeta el filtro de **Tipo**, la búsqueda y el orden, pero incluye todas las páginas. Arriba trae la cantidad y el total en pesos de las compras y de las ventas.
 - En la ficha del equipo, **Historial › Compras y ventas** muestra sólo sus operaciones.
 
 ## 3. Corregir o borrar una operación

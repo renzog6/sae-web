@@ -1445,6 +1445,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/equipment-transactions/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export equipment transactions to Excel
+         * @description Todas las operaciones del listado (mismo `type`, `q`, `sortBy` y `sortOrder`), sin paginar, con totales de compras y ventas en pesos.
+         */
+        get: operations["EquipmentTransactionsController_exportExcel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/equipment-transactions/by-equipment/{equipmentId}": {
         parameters: {
             query?: never;
@@ -10257,6 +10277,37 @@ export interface operations {
         responses: {
             /** @description Equipment transaction created successfully */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EquipmentTransactionsController_exportExcel: {
+        parameters: {
+            query?: {
+                /** @description Soft delete filter */
+                deleted?: "exclude" | "only" | "include";
+                /** @description Page number (1-based) */
+                page?: number;
+                /** @description Items per page. If set to 0, pagination is disabled */
+                limit?: number;
+                /** @description Search query */
+                q?: string;
+                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
+                sortBy?: string;
+                /** @description Sort direction. Used only with sortBy */
+                sortOrder?: "asc" | "desc";
+                type?: "PURCHASE" | "SALE";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

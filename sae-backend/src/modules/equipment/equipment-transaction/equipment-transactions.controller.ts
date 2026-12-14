@@ -10,7 +10,9 @@ import {
   ParseIntPipe,
   Query,
   Req,
+  Res,
 } from "@nestjs/common";
+import type { Response } from "express";
 import type { AuthenticatedUser } from "../../../server-files/services/server-files.service";
 import {
   ApiTags,
@@ -19,6 +21,7 @@ import {
   ApiBody,
   ApiBearerAuth,
   ApiParam,
+  ApiProduces,
 } from "@nestjs/swagger";
 import { EquipmentTransactionsService } from "./equipment-transactions.service";
 import { CreateEquipmentTransactionDto } from "./dto/create-equipment-transaction.dto";
@@ -80,6 +83,32 @@ export class EquipmentTransactionsController extends BaseController<EquipmentTra
     @Req() req?: { user: AuthenticatedUser }
   ) {
     return this.equipmentTransactionsService.findAll(query, req?.user);
+  }
+
+  @Get("export")
+  @ApiOperation({
+    summary: "Export equipment transactions to Excel",
+    description:
+      "Todas las operaciones del listado (mismo `type`, `q`, `sortBy` y `sortOrder`), sin paginar, con totales de compras y ventas en pesos.",
+  })
+  @ApiProduces("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+  async exportExcel(
+    @Query() query: EquipmentTransactionQueryDto,
+    @Res() res: Response
+  ) {
+    const { buffer, fileName } =
+      await this.equipmentTransactionsService.exportExcel(query);
+    res
+      .status(200)
+      .set({
+        "Content-Type":
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "Content-Disposition": `attachment; filename="${fileName}"`,
+        "Content-Length": buffer.length,
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+      })
+      .end(buffer);
   }
 
   @Get("by-equipment/:equipmentId")
