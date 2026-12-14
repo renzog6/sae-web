@@ -101,14 +101,14 @@ const TYPE_OPTIONS: {
   {
     value: EquipmentTransactionType.PURCHASE,
     label: "Compra",
-    description: "Ingreso de un equipo que no está activo.",
+    description: "Ingreso de un equipo que todavía no tiene compra registrada.",
     icon: ShoppingCart,
     iconClass: "text-blue-600 dark:text-blue-400",
   },
   {
     value: EquipmentTransactionType.SALE,
     label: "Venta",
-    description: "Salida de un equipo activo de la flota.",
+    description: "Salida de un equipo que todavía no tiene venta registrada.",
     icon: ShoppingBag,
     iconClass: "text-emerald-600 dark:text-emerald-400",
   },
@@ -118,6 +118,8 @@ interface EquipmentTransactionFormProps {
   defaultType?: EquipmentTransactionType;
   defaultEquipmentId?: number;
   equipments: Equipment[];
+  /** Operaciones ya registradas: un equipo admite una compra y una venta. */
+  registeredTransactions?: Pick<EquipmentTransaction, "equipmentId" | "type">[];
   companies: Company[];
   isLoadingOptions?: boolean;
   isPending: boolean;
@@ -128,6 +130,8 @@ interface EquipmentTransactionFormProps {
   /** Acciones a la izquierda del pie (p. ej. Borrar). */
   footerStart?: ReactNode;
 }
+
+const EMPTY_TRANSACTIONS: Pick<EquipmentTransaction, "equipmentId" | "type">[] = [];
 
 function equipmentSearchValue(equipment: Equipment): string {
   return [
@@ -148,6 +152,7 @@ export function EquipmentTransactionForm({
   defaultType = EquipmentTransactionType.PURCHASE,
   defaultEquipmentId,
   equipments,
+  registeredTransactions = EMPTY_TRANSACTIONS,
   companies,
   isLoadingOptions = false,
   isPending,
@@ -191,8 +196,8 @@ export function EquipmentTransactionForm({
   });
 
   const availableEquipments = useMemo(
-    () => equipments.filter((e) => canTransact(e, type)),
-    [equipments, type],
+    () => equipments.filter((e) => canTransact(e.id, type, registeredTransactions)),
+    [equipments, type, registeredTransactions],
   );
   const selectedEquipment = equipments.find((e) => e.id === equipmentId);
   const selectedCompany = companies.find((c) => c.id === companyId);
@@ -225,7 +230,7 @@ export function EquipmentTransactionForm({
   const changeType = (next: EquipmentTransactionType) => {
     form.setValue("type", next);
     // Si el equipo elegido no admite la nueva operación, se descarta.
-    if (selectedEquipment && !canTransact(selectedEquipment, next)) {
+    if (selectedEquipment && !canTransact(selectedEquipment.id, next, registeredTransactions)) {
       form.setValue("equipmentId", 0);
     }
   };
@@ -336,8 +341,8 @@ export function EquipmentTransactionForm({
                         <CommandList>
                           <CommandEmpty>
                             {type === EquipmentTransactionType.PURCHASE
-                              ? "No hay equipos inactivos que coincidan."
-                              : "No hay equipos activos que coincidan."}
+                              ? "No hay equipos sin compra registrada que coincidan."
+                              : "No hay equipos sin venta registrada que coincidan."}
                           </CommandEmpty>
                           <CommandGroup>
                             {availableEquipments.map((equipment) => (
@@ -367,8 +372,8 @@ export function EquipmentTransactionForm({
                   </Popover>
                   <FormDescription>
                     {type === EquipmentTransactionType.PURCHASE
-                      ? "Sólo equipos que no están activos."
-                      : "Sólo equipos activos que no fueron vendidos."}
+                      ? "Sólo equipos sin compra registrada."
+                      : "Sólo equipos sin venta registrada."}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

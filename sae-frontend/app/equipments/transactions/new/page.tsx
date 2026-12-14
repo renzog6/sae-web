@@ -15,7 +15,10 @@ import {
   EquipmentTransactionForm,
   type EquipmentTransactionFormValues,
 } from "@/components/forms/equipment-transaction-form";
-import { useCreateEquipmentTransaction } from "@/lib/hooks/useEquipmentTransactions";
+import {
+  useCreateEquipmentTransaction,
+  useEquipmentTransactions,
+} from "@/lib/hooks/useEquipmentTransactions";
 import { EquipmentsService } from "@/lib/api/equipments";
 import { CompaniesService } from "@/lib/api/companies";
 import { EquipmentTransactionType, type Company, type Equipment } from "@/lib/types";
@@ -49,6 +52,8 @@ function NewTransaction() {
     queryKey: ["equipments", "list", "all"],
     queryFn: () => EquipmentsService.getAllNoLimit(),
   });
+  // Todas las operaciones: un equipo con compra (o venta) no se ofrece otra vez.
+  const transactionsQuery = useEquipmentTransactions({ limit: 0 });
   const companiesQuery = useQuery({
     queryKey: ["companies", "list", { limit: 0 }],
     queryFn: () => CompaniesService.getAll({ limit: 0 }),
@@ -56,6 +61,7 @@ function NewTransaction() {
 
   const equipments: Equipment[] = equipmentsQuery.data?.data ?? [];
   const companies: Company[] = companiesQuery.data?.data ?? [];
+  const registeredTransactions = transactionsQuery.data?.data;
 
   const handleSubmit = async (data: EquipmentTransactionFormValues) => {
     // Mediodía local: la fecha no cambia de día al pasarla a UTC.
@@ -110,8 +116,11 @@ function NewTransaction() {
         defaultType={defaultType}
         defaultEquipmentId={defaultEquipmentId}
         equipments={equipments}
+        registeredTransactions={registeredTransactions}
         companies={companies}
-        isLoadingOptions={equipmentsQuery.isPending || companiesQuery.isPending}
+        isLoadingOptions={
+          equipmentsQuery.isPending || companiesQuery.isPending || transactionsQuery.isPending
+        }
         isPending={isPending}
         onSubmit={handleSubmit}
         onCancel={() => router.push(returnTo)}

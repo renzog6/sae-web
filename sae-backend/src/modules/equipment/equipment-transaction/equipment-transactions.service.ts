@@ -150,42 +150,29 @@ export class EquipmentTransactionsService extends BaseService<EquipmentTransacti
         throw new NotFoundException("Equipo no encontrado");
       }
 
-      // Validaciones de negocio
-      if (
-        createEquipmentTransactionDto.type === "SALE" &&
-        equipment.status === "SOLD"
-      ) {
-        throw new BadRequestException("El equipo ya fue vendido");
+      // Un equipo tiene a lo sumo una compra y una venta, en cualquier orden:
+      // la compra de un equipo que ya está en uso o ya se vendió se puede
+      // cargar después.
+      const isSale = createEquipmentTransactionDto.type === "SALE";
+      const sameType = await tx.equipmentTransaction.findFirst({
+        where: {
+          equipmentId: equipment.id,
+          type: createEquipmentTransactionDto.type as EquipmentTransactionType,
+        },
+        select: { id: true },
+      });
+      if (sameType) {
+        throw new BadRequestException(
+          isSale
+            ? "El equipo ya tiene una venta registrada"
+            : "El equipo ya tiene una compra registrada"
+        );
       }
-
-      if (
-        createEquipmentTransactionDto.type === "SALE" &&
-        !equipment.isActive
-      ) {
-        throw new BadRequestException("El equipo no está activo; no se puede vender");
-      }
-
-      if (
-        createEquipmentTransactionDto.type === "PURCHASE" &&
-        equipment.status === "ACTIVE"
-      ) {
-        throw new BadRequestException("El equipo ya está activo; sólo se puede registrar la compra de un equipo que no está activo");
-      }
-
-      if (createEquipmentTransactionDto.type === "SALE") {
-        // Un equipo vendido y vuelto a comprar se puede vender otra vez:
-        // sólo se bloquea si la última operación ya fue una venta.
-        const lastTransaction = await tx.equipmentTransaction.findFirst({
-          where: { equipmentId: equipment.id },
-          // Orden de registro, no la fecha cargada: es el que define el estado.
-          orderBy: { id: "desc" },
-          select: { type: true },
-        });
-
-        if (lastTransaction?.type === "SALE") {
-          throw new BadRequestException("El equipo ya fue vendido");
-        }
-      }
+      const hasSale =
+        !isSale &&
+        (await tx.equipmentTransaction.count({
+          where: { equipmentId: equipment.id, type: "SALE" },
+        })) > 0;
 
       const { exchangeRate, amountARS } = resolveAmounts(
         createEquipmentTransactionDto.amount,
@@ -223,7 +210,8 @@ export class EquipmentTransactionsService extends BaseService<EquipmentTransacti
         });
       }
 
-      if (createEquipmentTransactionDto.type === "PURCHASE") {
+      // Una compra cargada después de la venta no reactiva el equipo.
+      if (createEquipmentTransactionDto.type === "PURCHASE" && !hasSale) {
         await tx.equipment.update({
           where: { id: equipment.id },
           data: {

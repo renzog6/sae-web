@@ -5,18 +5,19 @@ import type {
 import {
   EquipmentTransactionType,
   Currency,
-  EquipmentStatus,
 } from "@/lib/types";
-import type { Equipment } from "@/lib/types/domain/equipment";
 
-/** Mismas reglas que valida el backend al registrar la operación. */
+/**
+ * Misma regla que valida el backend: un equipo admite una sola compra y una
+ * sola venta, en cualquier orden. `transactions` son las operaciones ya
+ * registradas (de ese equipo o de todos).
+ */
 export function canTransact(
-  equipment: Pick<Equipment, "status" | "isActive">,
+  equipmentId: number,
   type: EquipmentTransactionType,
+  transactions: Pick<EquipmentTransaction, "equipmentId" | "type">[],
 ): boolean {
-  return type === EquipmentTransactionType.PURCHASE
-    ? equipment.status !== EquipmentStatus.ACTIVE
-    : equipment.isActive && equipment.status !== EquipmentStatus.SOLD;
+  return !transactions.some((t) => t.equipmentId === equipmentId && t.type === type);
 }
 
 export const equipmentTransactionUtils = {

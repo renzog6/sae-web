@@ -7,14 +7,16 @@ order: 4
 
 > **Importante:** sólo un administrador puede registrar compras y ventas.
 
-Cada operación cambia el estado del equipo: una **compra** lo deja **Activo** y una **venta** lo deja **Vendido**.
+Cada equipo admite **una compra** y **una venta**, en cualquier orden: podés cargar la compra de un equipo que ya está en uso o que ya se vendió.
+
+Cada operación cambia el estado del equipo: una **compra** lo deja **Activo** (salvo que ya tenga la venta registrada) y una **venta** lo deja **Vendido**.
 
 ## 1. Registrar una operación
 
 1. Entrá en **Equipos › Transacciones** y tocá **Nueva transacción**. También podés hacerlo desde la ficha del equipo: en **Historial** tocá **Registrar compra** o **Registrar venta**, y el equipo ya viene elegido.
 2. Elegí la **operación**:
-   - **Compra**: la lista de equipos muestra sólo los que **no están activos**.
-   - **Venta**: muestra sólo los equipos **activos que no fueron vendidos**.
+   - **Compra**: la lista de equipos muestra sólo los que **todavía no tienen una compra registrada**.
+   - **Venta**: muestra sólo los que **todavía no tienen una venta registrada**.
 3. Elegí el **equipo**. Podés buscarlo por tipo, marca, modelo, año o patente.
 4. Elegí el **proveedor** (en una compra) o el **cliente** (en una venta). Se busca por nombre o CUIT.
 5. Completá la **fecha**, el **importe** y la **moneda**:
@@ -24,7 +26,7 @@ Cada operación cambia el estado del equipo: una **compra** lo deja **Activo** y
 6. Si querés, agregá una observación (factura, condiciones de pago, estado del equipo).
 7. Tocá **Registrar compra** o **Registrar venta**.
 
-Si algo no se puede registrar, el aviso explica el motivo (por ejemplo, que el equipo ya está activo).
+Si algo no se puede registrar, el aviso explica el motivo (por ejemplo, que el equipo ya tiene una compra registrada).
 
 ## 2. Consultar las operaciones
 
@@ -40,7 +42,7 @@ En **Equipos › Transacciones**, tocá el lápiz de la fila para **editarla**:
 
 Dentro de la edición está **Borrar compra** (o **Borrar venta**):
 
-- Sólo se puede borrar la **última** operación del equipo. Si después de la compra se registró una venta, primero hay que borrar la venta.
+- Sólo se puede borrar la **última** operación registrada del equipo. Si después de la compra se registró una venta, primero hay que borrar la venta (y al revés).
 - Al borrarla, el equipo vuelve al estado que tenía antes (por ejemplo, de **Vendido** a **Activo**). Las facturas del equipo no se borran.
 - No se puede deshacer. En el historial del equipo queda constancia de la corrección o del borrado.
 

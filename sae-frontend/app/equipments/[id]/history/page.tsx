@@ -160,13 +160,15 @@ export default function EquipmentHistoryPage() {
   const { useGetByEquipment } = useTireAssignments();
   const assignmentsQuery = useGetByEquipment(equipmentId);
   const transactionsQuery = useEquipmentTransactionsByEquipment(equipmentId);
+  const equipmentTransactions = useMemo(
+    () => (Array.isArray(transactionsQuery.data) ? transactionsQuery.data : []),
+    [transactionsQuery.data]
+  );
 
   const entries = useMemo(() => {
     const all: TimelineEntry[] = [
       ...tireEntries(assignmentsQuery.data ?? []),
-      ...transactionEntries(
-        Array.isArray(transactionsQuery.data) ? transactionsQuery.data : []
-      ),
+      ...transactionEntries(equipmentTransactions),
     ];
     if (equipment?.createdAt) {
       all.push({
@@ -178,7 +180,7 @@ export default function EquipmentHistoryPage() {
       });
     }
     return all.sort((a, b) => b.date.localeCompare(a.date));
-  }, [assignmentsQuery.data, transactionsQuery.data, equipment?.createdAt]);
+  }, [assignmentsQuery.data, equipmentTransactions, equipment?.createdAt]);
 
   const visible =
     filter === "all" ? entries : entries.filter((e) => e.kind === filter);
@@ -213,7 +215,8 @@ export default function EquipmentHistoryPage() {
           </div>
           {isAdmin && equipment && (
             <div className="flex flex-wrap gap-2">
-              {canTransact(equipment, EquipmentTransactionType.PURCHASE) && (
+              {transactionsQuery.isSuccess &&
+                canTransact(equipmentId, EquipmentTransactionType.PURCHASE, equipmentTransactions) && (
                 <Button asChild size="sm" variant="outline">
                   <Link
                     href={`${routes.equipments.transactions.new}?type=${EquipmentTransactionType.PURCHASE}&equipmentId=${equipmentId}`}
@@ -223,7 +226,8 @@ export default function EquipmentHistoryPage() {
                   </Link>
                 </Button>
               )}
-              {canTransact(equipment, EquipmentTransactionType.SALE) && (
+              {transactionsQuery.isSuccess &&
+                canTransact(equipmentId, EquipmentTransactionType.SALE, equipmentTransactions) && (
                 <Button asChild size="sm" variant="outline">
                   <Link
                     href={`${routes.equipments.transactions.new}?type=${EquipmentTransactionType.SALE}&equipmentId=${equipmentId}`}
