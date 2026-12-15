@@ -98,5 +98,9 @@ test("initialize y tools/list con token válido", async () => {
   assert.equal(init.body.result.serverInfo.name, "sae");
   assert.match(init.body.result.instructions, /Sólo lectura/);
   const list = await rpc("tools/list", {}, 2);
-  assert.deepEqual(list.body.result.tools.map((t: { name: string }) => t.name), ["sae_tablero"]);
+  const names: string[] = list.body.result.tools.map((t: { name: string }) => t.name);
+  assert.equal(names.length, 17);
+  assert.ok(names.includes("sae_tablero") && names.includes("sae_get") && names.includes("sae_vacaciones_empleado"));
+  assert.ok(names.every((n) => n.startsWith("sae_")));
+  for (const tool of list.body.result.tools) assert.equal(tool.annotations.readOnlyHint, true, tool.name);
 });

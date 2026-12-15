@@ -1,6 +1,6 @@
 # Servidor MCP `sae`
 
-**Estado:** fases 0 y 1 hechas (15/12/2026); el resto, pendiente.
+**Estado:** fases 0, 1 y 2 hechas (15/12/2026); el resto, pendiente.
 **Objetivo:** darle a cualquier agente de IA compatible con MCP (Hermes, Claude
 Code, Claude Desktop, Cursor, VS Code, n8n...) acceso a SAE para consultar
 datos y descargar documentos, con los mismos permisos que un usuario de la web.
@@ -139,19 +139,19 @@ por los mappers. Si la respuesta es larga, se avisa del recorte y de `meta.total
 |---|---|---|
 | `sae_tablero` | — | `GET /dashboard/summary` |
 | `sae_buscar_equipos` | `q?`, `estado?`, `tipoId?`, `categoriaId?`, `limite?` | `GET /equipments` |
-| `sae_equipo` | `id` o `q` (patente, código) | `GET /equipments/{id}` + `GET /equipment-axles/positions/equipment/{id}` |
+| `sae_equipo` | `id` o `q` (patente, código) | `GET /equipments/{id}` + `GET /equipment-axles/positions/equipment/{id}` + `GET /tires/assignments/open?equipmentId=` (las posiciones no traen el neumático montado) |
 | `sae_stock_neumaticos` | `medida?` | `GET /tires/stock/summary` |
-| `sae_buscar_neumaticos` | `q?`, `estado?`, `medida?`, `limite?` | `GET /tires` |
-| `sae_neumaticos_por_equipo` | `incluirSinEjes?` | `GET /equipment-axles/summary/equipment` |
-| `sae_reporte_neumaticos` | `tipo` (vida-util, costo-km, ranking-marcas, recapados), `desde?`, `hasta?`, `marca?`, `anio?` | `GET /tires/reports/*` |
+| `sae_buscar_neumaticos` | `q?`, `estado?`, `medida?`, `limite?` | `GET /tires` (la medida se resuelve a `sizeId` con `GET /tires/sizes`) |
+| `sae_neumaticos_por_equipo` | `incluirSinEjes?`, `limite?` | `GET /equipment-axles/summary/equipment` |
+| `sae_reporte_neumaticos` | `tipo` (vida-util, costo-km, ranking-marcas, recapados), `marca?`, `anio?` | `GET /tires/reports/*`. Sin fechas: el backend acepta `fromDate`/`toDate` pero no los aplica. Costo por km agregado por marca; sólo cuenta recapados (no hay costo de compra) |
 | `sae_buscar_empleados` | `q?`, `estado?`, `categoriaId?`, `puestoId?`, `limite?` | `GET /employees` |
 | `sae_empleado` | `id` o `q`; `datosPersonales?` (default `false`) | `GET /employees/{id}` |
 | `sae_vacaciones_empleado` | `id` o `q`; `anio?` | `GET /employees/{id}` → `vacations`, con el ID de cada período |
-| `sae_novedades_empleado` | `id`, `tipo?`, `desde?`, `hasta?` | `GET /employee-incidents/by-employee/{id}` |
+| `sae_novedades_empleado` | `id`, `tipo?`, `desde?`, `hasta?`, `limite?` | `GET /employee-incidents/by-employee/{id}`. El backend no filtra fechas: se filtra en el MCP |
 | `sae_buscar_empresas` | `q?`, `limite?` | `GET /companies` |
-| `sae_empresa` | `id` | `GET /companies/{id}` |
+| `sae_empresa` | `id` | `GET /companies/{id}` + `GET /contacts/company/{id}` |
 | `sae_cajas` | — | `GET /treasury/cash-boxes` |
-| `sae_movimientos_caja` | `cajaId`, `desde?`, `hasta?` | `GET /treasury/cash-boxes/{id}/movements` |
+| `sae_movimientos_caja` | `cajaId`, `desde?`, `hasta?` | `GET /treasury/cash-boxes/{id}/movements`. Sin filtro de fechas en el backend (máx. 200): con fechas se revisan los últimos 200, en día de Argentina |
 | `sae_documentos` | `empleadoId?` \| `empresaId?` \| `equipoId?` | `GET /server-files` |
 | `sae_get` | `ruta`, `filtros?` | Respaldo genérico: sólo rutas de la allowlist |
 
@@ -248,13 +248,51 @@ Notas de implementación (Fase 1):
 
 ### Fase 2 — Herramientas de consulta
 
-- [ ] Mappers (empleado sin datos personales por defecto, equipo, neumático, caja).
-- [ ] Equipos y neumáticos.
-- [ ] Empleados, vacaciones y novedades.
-- [ ] Empresas y tesorería.
-- [ ] Documentos (listado).
-- [ ] `sae_get` con allowlist.
-- [ ] Instrucciones del servidor.
+- [x] Mappers (empleado sin datos personales por defecto, equipo, neumático, caja).
+- [x] Equipos y neumáticos.
+- [x] Empleados, vacaciones y novedades.
+- [x] Empresas y tesorería.
+- [x] Documentos (listado).
+- [x] `sae_get` con allowlist.
+- [x] Instrucciones del servidor.
+
+Notas de implementación (Fase 2):
+
+- 17 herramientas en `src/tools/` (una por área) con mappers de lista blanca
+  en `src/mappers/`. Listados con `limite` (20 por defecto, máximo 100) y
+  `{ total, mostrando, aviso, items }`; `aviso` va antes de `items` para que
+  no se pierda si la respuesta se recorta. JSON compacto; el recorte nunca
+  supera `SAE_MAX_RESPONSE_CHARS`.
+- "id o q": con `q` se busca en el listado; una coincidencia exacta gana, varias
+  devuelven candidatos para elegir por id.
+- Empleados: sin DNI/CUIL/nacimiento/domicilio/contactos salvo
+  `datosPersonales: true`; datos bancarios y de retención alimentaria nunca.
+  Vacaciones con saldo por año (`ASSIGNED − TAKEN`) y `totalGeneral`.
+- `sae_get`: 67 rutas GET curadas (sin ADMIN, exportaciones, `/auth`, fichas de
+  empleados/personas, contactos, domicilios ni movimientos de caja). Filtros
+  permitidos: `q, page, limit, sortBy, sortOrder, status, type, year, brand` y
+  `*Id` (sin `deleted`). Borra recursivamente claves sensibles por patrón
+  (banco, CBU, DNI, CUIL, contraseñas, contacto, domicilio, `storageKey`,
+  `sha256`, textos libres) y reduce empleados/personas incrustados a
+  `{ id, nombre }`. Un test lee los `@Roles` de los controladores del backend
+  y falla si una ruta sólo-ADMIN entra en la lista.
+- Fechas de movimientos de caja: día UTC, igual que la web, el PDF del
+  comprobante y el Excel (decisión del 15/12/2026). Las fechas cargadas a mano
+  (medianoche UTC) salen como `YYYY-MM-DD`.
+- Medidas de neumáticos: se comparan normalizadas (sin espacios, `/`, `-`, `.`
+  ni `,`), así "295 80R22,5" encuentra 295/80R22.5.
+- Sorpresas del backend: los reportes de vida útil y costo por km ignoran
+  `fromDate`/`toDate`; novedades y movimientos no filtran por fecha (se filtra
+  en el MCP; en movimientos sobre los últimos 200); las posiciones de un eje no
+  traen el neumático montado; `GET /server-files` no pagina.
+- Fuera de `sae_get` por precaución, aunque USER las puede leer:
+  `/equipment-transactions` (precios de compra y venta) y
+  `/treasury/renditions`.
+- Verificado: typecheck, lint, build, 97 tests; contra el backend local con un
+  usuario USER de prueba, las 17 herramientas (datos iguales a los de ADMIN,
+  sin datos bancarios, de alimentos ni contraseñas en ninguna salida). Sin
+  datos en desarrollo para probar en vivo: neumáticos montados, reportes con
+  uso, novedades y movimientos de caja (cubiertos por tests).
 
 ### Fase 3 — Descargas
 
@@ -318,10 +356,13 @@ Si cambian los `@Roles` de algún GET, revisar los prefijos ADMIN de
 
 ## 9. Preguntas abiertas
 
-- **❓1. Documentos visibles para USER.** `GET /server-files` lista los archivos
-  "visibles para el usuario". Hay que confirmar si incluye recibos u otros
-  documentos sensibles de empleados. Propuesta: revisarlo en la fase 2 y, si
-  hace falta, filtrar por categoría en el MCP.
+- **✅1. Documentos visibles para USER** (resuelto el 15/12/2026). El backend
+  (`ServerFilesService.findAllForUser` y `findActiveForUser`) muestra a un
+  USER sólo los archivos de su propia empresa (`User.companyId`), y ADMIN ve
+  todo. Las categorías son de equipos y contratos (título, facturas, fotos,
+  seguro, VTV, manual, contrato, otro); no hay recibos de sueldo. No hace falta
+  filtrar en el MCP. Consecuencia: **cada usuario de servicio debe tener la
+  empresa correcta**. Un usuario sin `companyId` no ve ningún documento.
 - **❓2. Red local.** ¿Se publica el puerto 8765 en la red local para usar el
   MCP desde Claude Code o Cursor en las PCs? Propuesta: no al principio; sólo
   `sae-network` para Hermes.

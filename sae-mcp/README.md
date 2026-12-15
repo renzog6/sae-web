@@ -5,7 +5,42 @@ en **sólo lectura**, consumiendo únicamente la API REST de `sae-backend`
 (hereda roles, auditoría y reglas del dominio). Transporte Streamable HTTP sin
 estado en `POST /mcp`. Plan completo en `../PLAN-MCP-SAE.md`.
 
-Estado: fase 1 (base del servidor + herramienta `sae_tablero`).
+Estado: fases 1 y 2 (base del servidor y herramientas de consulta). Las descargas
+de archivos y PDF llegan en la fase 3.
+
+## Herramientas
+
+Todas son de sólo lectura (`readOnlyHint`) y se piden en español. Los listados
+devuelven `{ total, mostrando, items }` (`limite` por defecto 20, máximo 100). Los
+detalles de equipo, empleado y vacaciones aceptan `id` o `q` (exactamente uno);
+si `q` tiene varias coincidencias devuelven candidatos para elegir por id.
+
+| Herramienta | Qué hace | API |
+|---|---|---|
+| `sae_tablero` | Resumen general | `GET /api/dashboard/summary` |
+| `sae_buscar_equipos` | Busca equipos (`q`, `estado`, `tipoId`, `categoriaId`) | `GET /api/equipments` |
+| `sae_equipo` | Detalle y neumáticos montados por posición | `/api/equipments`, `/api/equipment-axles/positions/equipment/{id}`, `/api/tires/assignments/open` |
+| `sae_stock_neumaticos` | Stock por medida vs. demanda de la flota | `GET /api/tires/stock/summary` |
+| `sae_buscar_neumaticos` | Busca neumáticos (`q`, `estado`, `medida`) | `GET /api/tires`, `/api/tires/sizes` |
+| `sae_neumaticos_por_equipo` | Resumen de neumáticos por equipo | `GET /api/equipment-axles/summary/equipment` |
+| `sae_reporte_neumaticos` | vida-util, costo-km, ranking-marcas, recapados | `GET /api/tires/reports/*` |
+| `sae_buscar_empleados` | Busca empleados (sin datos personales) | `GET /api/employees` |
+| `sae_empleado` | Ficha; DNI, CUIL, domicilio y contactos sólo con `datosPersonales`; nunca banco ni alimentos | `GET /api/employees/{id}` |
+| `sae_vacaciones_empleado` | Períodos con id y resumen por año (asignados, tomados, saldo) | `GET /api/employees/{id}` |
+| `sae_novedades_empleado` | Novedades (`tipo`, `desde`, `hasta`) | `GET /api/employee-incidents/by-employee/{id}` |
+| `sae_buscar_empresas` / `sae_empresa` | Empresas y su detalle con contactos | `/api/companies`, `/api/contacts/company/{id}` |
+| `sae_cajas` / `sae_movimientos_caja` | Cajas con saldos y sus movimientos | `/api/treasury/cash-boxes` |
+| `sae_documentos` | Lista de archivos de un empleado, empresa o equipo | `GET /api/server-files` |
+| `sae_get` | Respaldo: GET a una ruta de la lista permitida (`src/api/allowlist.ts`) | varias |
+
+Estados en español: equipos (activo, inactivo, mantenimiento, retirado, vendido),
+neumáticos (stock, montado, reparacion, recapado, baja), empleados (activo,
+suspendido, baja).
+
+`sae_get` rechaza todo lo que no esté en la lista: rutas ADMIN (usuarios,
+liquidaciones, sueldos, cuentas de empleados, órdenes de pago), exportaciones,
+`/api/auth/*` y las fichas completas de empleados y personas. Además oculta en
+la respuesta datos bancarios, DNI y CUIL.
 
 ## Desarrollo
 

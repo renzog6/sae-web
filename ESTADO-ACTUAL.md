@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 15 de diciembre de 2026 (servidor MCP `sae-mcp`: fase 1, base con `sae_tablero`; plan del servidor MCP y retiro de la skill anterior; antes: compra y venta de equipos: alta, listado e historial; antes: ficha de empresa rediseñada y rutas de contactos/direcciones por empresa; antes: importación de empresas del sistema anterior; antes: sección de Ayuda con guías de uso; antes: catálogo de equipos con versiones y sin año en el modelo; antes: login rehecho; detalle de equipo con encabezado, pestañas e historial; antes: roles en las escrituras del CRUD genérico y de documentos; detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
+**Última actualización:** 15 de diciembre de 2026 (servidor MCP `sae-mcp`: fases 1 y 2, 17 herramientas de consulta; plan del servidor MCP y retiro de la skill anterior; antes: compra y venta de equipos: alta, listado e historial; antes: ficha de empresa rediseñada y rutas de contactos/direcciones por empresa; antes: importación de empresas del sistema anterior; antes: sección de Ayuda con guías de uso; antes: catálogo de equipos con versiones y sin año en el modelo; antes: login rehecho; detalle de equipo con encabezado, pestañas e historial; antes: roles en las escrituras del CRUD genérico y de documentos; detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -274,8 +274,11 @@ de desarrollo `3305`.
   - `sae-mcp/`: servidor MCP `sae` para agentes de IA (TypeScript, SDK MCP v2,
     Streamable HTTP en `POST /mcp`, puerto 8765). Consume sólo la API REST con
     un usuario de servicio por cliente (token Bearer guardado como hash en
-    `clients.json`). Fase 1 hecha: base, sesión con la API y herramienta
-    `sae_tablero`; 35 tests. Plan en `PLAN-MCP-SAE.md`.
+    `clients.json`). Fases 1 y 2 hechas: base, sesión con la API y 17
+    herramientas de sólo lectura (tablero, equipos, neumáticos, empleados con
+    vacaciones y novedades, empresas, cajas, documentos y `sae_get` con lista
+    de rutas permitidas y filtrado de datos sensibles); 97 tests. Plan en
+    `PLAN-MCP-SAE.md`.
 - Saneamiento del flujo de neumáticos:
   - Se eliminaron eventos duplicados y se registra el `userId`.
   - Montar valida el estado del neumático y que la posición esté libre.
