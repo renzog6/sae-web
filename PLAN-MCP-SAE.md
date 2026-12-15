@@ -1,0 +1,313 @@
+# Servidor MCP `sae`
+
+**Estado:** plan aprobado (15/12/2026). Fase 0 hecha; el resto, pendiente.
+**Objetivo:** darle a cualquier agente de IA compatible con MCP (Hermes, Claude
+Code, Claude Desktop, Cursor, VS Code, n8n...) acceso a SAE para consultar
+datos y descargar documentos, con los mismos permisos que un usuario de la web.
+
+Las preguntas marcadas con **❓** necesitan tu respuesta; si no respondés, se
+aplica lo propuesto.
+
+## 1. Decisiones tomadas
+
+| Tema | Decisión | Por qué |
+|---|---|---|
+| Dónde vive | `sae-mcp/` en la raíz, tercera aplicación del monorepo | Se despliega sola y no es de un agente en particular |
+| Cómo accede a los datos | Sólo por la API REST de `sae-backend`, nunca directo a MySQL | Hereda roles (403), auditoría de archivos, cálculos y reglas del dominio |
+| Separado del backend | Contenedor propio, no un `/mcp` dentro de NestJS | Los guards de `@Roles` están en los controladores: llamando servicios se saltean. Además aísla al backend de un agente que se porte mal |
+| Lenguaje | TypeScript, Node 26.15.0, npm 12.2.3, ESM | Mismo stack; los tipos generados desde `openapi.json` hacen que un cambio de la API rompa la compilación del MCP |
+| SDK | `@modelcontextprotocol/sdk` (oficial) + `zod` | Estándar; los esquemas de las herramientas salen de zod |
+| Transporte | Streamable HTTP en `POST /mcp`, modo sin estado, puerto 8765 | Un contenedor sirve a varios clientes; stdio sólo serviría dentro del contenedor del agente |
+| Nombre | Servidor `sae`; herramientas `sae_*` | Pedido del usuario |
+| Escritura | Ninguna. Sólo GET a la API | Altas, montajes, liquidaciones, etc. siguen siendo desde la web |
+| Skill de Hermes | Se eliminó (`integrations/`). Las reglas de uso van en el propio servidor MCP | Sirven para cualquier agente, no sólo Hermes |
+
+## 2. Arquitectura
+
+```
+Agente (Hermes, Claude...) ──HTTP + token──▶ sae-mcp:8765/mcp
+                                               │  login con el usuario de servicio del cliente
+                                               ▼
+                                     sae-backend:<puerto>/api  (JWT, @Roles, auditoría)
+                                               │
+                                               ▼
+                                             MySQL / almacenamiento de archivos
+```
+
+- **Un usuario de servicio por cliente MCP**, con rol **USER**: `hermes@…`,
+  `claude@…`. Así la auditoría de documentos dice quién descargó qué, y cortar
+  a un agente es desactivar su usuario o su token.
+- **Cada cliente MCP tiene su token** (`Authorization: Bearer …`). El servidor
+  guarda sólo el hash SHA-256 y, por token, las credenciales del usuario de
+  servicio con que habla con la API.
+- **Sesión con la API:** login en `POST /auth/login`, renovación con
+  `POST /auth/refresh`, reintento con login si llega 401. Tokens en memoria, uno
+  por cliente; nada en disco.
+
+## 3. Estructura
+
+```
+sae-mcp/
+├── package.json             scripts: dev, build, start, typecheck, lint, test, openapi:types
+├── tsconfig.json
+├── eslint.config.mjs        mismo criterio que sae-backend
+├── Dockerfile               node:26.15.0-alpine, multi-stage, usuario no root
+├── .dockerignore
+├── .env.example             variables (sin valores reales)
+├── clients.example.json     formato del archivo de clientes
+├── README.md                instalación, red, alta de clientes, configuración por agente
+├── src/
+│   ├── main.ts              Express 5: POST /mcp, GET /health, GET /files/:token
+│   ├── server.ts            McpServer("sae"), instrucciones, registro de herramientas
+│   ├── config.ts            lee y valida el entorno con zod (falla al arrancar si falta algo)
+│   ├── auth/
+│   │   ├── clients.ts       carga clients.json; token → cliente (comparación con hash)
+│   │   └── sae-session.ts   login/refresh/401 contra la API, por cliente
+│   ├── api/
+│   │   ├── schema.d.ts      generado con openapi-typescript (versionado)
+│   │   ├── client.ts        openapi-fetch tipado; sólo expone GET
+│   │   └── allowlist.ts     rutas GET permitidas para sae_get; prefijos ADMIN bloqueados
+│   ├── downloads/
+│   │   ├── store.ts         guarda binarios con nombre aleatorio; tope de tamaño
+│   │   ├── links.ts         enlaces de un solo uso con vencimiento
+│   │   └── cleanup.ts       borra lo vencido cada 10 minutos
+│   ├── mappers/             recortan las respuestas a lo útil (sin DNI/CUIL/domicilio por defecto)
+│   ├── tools/
+│   │   ├── equipos.ts
+│   │   ├── neumaticos.ts
+│   │   ├── empleados.ts     incluye vacaciones y novedades
+│   │   ├── empresas.ts
+│   │   ├── tesoreria.ts
+│   │   ├── documentos.ts    listar y descargar
+│   │   ├── reportes.ts      exportaciones Excel/PDF
+│   │   └── generico.ts      sae_get
+│   └── log.ts               una línea JSON por llamada: cliente, herramienta, ruta, status, ms
+└── test/                    node:test: allowlist, tokens, nombres de archivo, mappers, enlaces
+```
+
+Además, en la raíz:
+
+- `docker-compose.mcp.yml`, con el mismo estilo que `docker-compose.backend.yml`.
+- `.github/workflows/ci.yml`: job `mcp-quality` (typecheck, lint, build, test).
+- `.claude/launch.json`: entrada `sae-mcp` para desarrollo (no se commitea).
+
+## 4. Configuración
+
+`.env.example`:
+
+```
+SAE_API_URL=http://localhost:3305/api      # en Docker: http://sae-backend:<puerto-interno>/api
+MCP_PORT=8765
+MCP_CLIENTS_FILE=./clients.json            # en Docker: /run/secrets/sae-mcp-clients.json
+SAE_DOWNLOAD_DIR=./tmp/downloads           # en Docker: /data/downloads
+SAE_DOWNLOAD_MODE=link                     # link | path | both
+SAE_PUBLIC_URL=http://localhost:8765       # base de los enlaces de descarga
+SAE_DOWNLOAD_TTL_MIN=15
+SAE_DOWNLOAD_MAX_MB=20
+SAE_MAX_RESPONSE_CHARS=20000               # recorte de respuestas largas
+```
+
+`clients.json` (fuera del repo, permisos 600):
+
+```json
+[
+  {
+    "name": "hermes",
+    "tokenSha256": "<hash del token>",
+    "saeEmail": "hermes@<dominio>",
+    "saePassword": "<contraseña>",
+    "downloadMode": "path",
+    "downloadPathPrefix": "/opt/data/downloads/sae"
+  }
+]
+```
+
+Un script `npm run client:token -- <nombre>` genera un token aleatorio, muestra
+el token una sola vez y su hash para pegar en el archivo.
+
+## 5. Herramientas
+
+Descripciones en español, parámetros con zod. Las respuestas son JSON recortado
+por los mappers. Si la respuesta es larga, se avisa del recorte y de `meta.total`.
+
+### Consulta
+
+| Herramienta | Parámetros | Llama a |
+|---|---|---|
+| `sae_tablero` | — | `GET /dashboard/summary` |
+| `sae_buscar_equipos` | `q?`, `estado?`, `tipoId?`, `categoriaId?`, `limite?` | `GET /equipments` |
+| `sae_equipo` | `id` o `q` (patente, código) | `GET /equipments/{id}` + `GET /equipment-axles/positions/equipment/{id}` |
+| `sae_stock_neumaticos` | `medida?` | `GET /tires/stock/summary` |
+| `sae_buscar_neumaticos` | `q?`, `estado?`, `medida?`, `limite?` | `GET /tires` |
+| `sae_neumaticos_por_equipo` | `incluirSinEjes?` | `GET /equipment-axles/summary/equipment` |
+| `sae_reporte_neumaticos` | `tipo` (vida-util, costo-km, ranking-marcas, recapados), `desde?`, `hasta?`, `marca?`, `anio?` | `GET /tires/reports/*` |
+| `sae_buscar_empleados` | `q?`, `estado?`, `categoriaId?`, `puestoId?`, `limite?` | `GET /employees` |
+| `sae_empleado` | `id` o `q`; `datosPersonales?` (default `false`) | `GET /employees/{id}` |
+| `sae_vacaciones_empleado` | `id` o `q`; `anio?` | `GET /employees/{id}` → `vacations`, con el ID de cada período |
+| `sae_novedades_empleado` | `id`, `tipo?`, `desde?`, `hasta?` | `GET /employee-incidents/by-employee/{id}` |
+| `sae_buscar_empresas` | `q?`, `limite?` | `GET /companies` |
+| `sae_empresa` | `id` | `GET /companies/{id}` |
+| `sae_cajas` | — | `GET /treasury/cash-boxes` |
+| `sae_movimientos_caja` | `cajaId`, `desde?`, `hasta?` | `GET /treasury/cash-boxes/{id}/movements` |
+| `sae_documentos` | `empleadoId?` \| `empresaId?` \| `equipoId?` | `GET /server-files` |
+| `sae_get` | `ruta`, `filtros?` | Respaldo genérico: sólo rutas de la allowlist |
+
+### Descarga
+
+| Herramienta | Parámetros | Llama a |
+|---|---|---|
+| `sae_descargar_vacaciones_pdf` | `vacacionId` | `GET /employee-vacations/{id}/pdf` |
+| `sae_descargar_documento` | `archivoId` | `GET /server-files/{id}/download` (queda en la auditoría) |
+| `sae_exportar` | `reporte` (neumaticos-vida-util, neumaticos-costo-km, neumaticos-ranking, neumaticos-recapados, movimientos-caja), filtros | `GET /tires/reports/export/*`, `GET /treasury/cash-boxes/{id}/movements/export` |
+| `sae_comprobante_movimiento` | `movimientoId` | `GET /treasury/movements/{id}/receipt` |
+
+Toda descarga devuelve `{ nombre, tipo, tamañoBytes, url?, ruta?, venceEn }`:
+
+- **`link`** (default): `url` de un solo uso servida por `GET /files/:token`.
+  Sirve a cualquier cliente que llegue al servidor.
+- **`path`**: `ruta` dentro de un volumen compartido (para Hermes, en el mismo
+  host). `downloadPathPrefix` traduce la ruta a como la ve el agente.
+- Nombre saneado y legible: `vacaciones-perez-juan-2026.pdf`.
+- Tope `SAE_DOWNLOAD_MAX_MB`; lo que lo supere se rechaza con un mensaje claro.
+
+### Instrucciones del servidor
+
+Van en el `instructions` del servidor MCP y las recibe cualquier agente:
+
+1. Sólo lectura: lo que implique crear, editar, montar, rotar, liquidar o mover
+   dinero se hace en la web de SAE.
+2. Datos personales: responder sólo lo que se pregunta; no volcar DNI/CUIL,
+   teléfonos ni domicilios si no hacen falta.
+3. 403 = falta permiso del rol: decirlo, no intentar rodearlo.
+4. No inventar; citar ID o código interno para ubicar el registro en la web.
+5. Glosario mínimo: equipo, eje, posición, auxilio, asignación, medida, novedad.
+6. Montos llegan como texto decimal; fechas en UTC, negocio en Argentina (UTC-3).
+
+## 6. Seguridad
+
+- Sólo GET; `client.ts` no expone otros métodos.
+- `sae_get` sólo acepta rutas de la allowlist y bloquea los prefijos ADMIN
+  (sueldos, liquidaciones, cuentas corrientes, órdenes de pago, usuarios). Igual
+  el backend responde 403 al rol USER; la allowlist es una segunda barrera.
+- Token por cliente, guardado como hash; comparación en tiempo constante.
+- `sae-mcp` sin puertos publicados a internet: sólo `sae-network` (y, si se
+  decide, la red local).
+- Enlaces de descarga de un solo uso, con vencimiento, con token aleatorio de
+  32 bytes; los archivos se borran al vencer.
+- Logs sin cuerpo de respuesta ni datos personales.
+- Límite de llamadas por cliente (p. ej. 60 por minuto) para cortar bucles.
+
+## 7. Fases
+
+### Fase 0 — Limpieza
+
+- [x] Eliminar `integrations/` (skill `sae-api` de Hermes).
+- [x] Quitar sus referencias de `ESTADO-ACTUAL.md`.
+- [ ] En el servidor: borrar la skill instalada en Hermes
+  (`data-hermes/skills/business/sae-api`) y su `sae-api.env`. **La hace el
+  usuario.**
+
+### Fase 1 — Base del servidor
+
+- [ ] `sae-mcp/` con `package.json`, `tsconfig.json`, ESLint y scripts.
+- [ ] `config.ts` con validación del entorno.
+- [ ] `npm run openapi:types` desde `../sae-backend/openapi.json` y `client.ts`
+  con openapi-fetch.
+- [ ] `sae-session.ts`: login, refresh y reintento ante 401.
+- [ ] `clients.ts` + `npm run client:token`.
+- [ ] `main.ts`: `POST /mcp` (Streamable HTTP sin estado), `GET /health`.
+- [ ] Herramienta `sae_tablero` como prueba de punta a punta.
+- [ ] Prueba con MCP Inspector contra el backend local (3305).
+
+### Fase 2 — Herramientas de consulta
+
+- [ ] Mappers (empleado sin datos personales por defecto, equipo, neumático, caja).
+- [ ] Equipos y neumáticos.
+- [ ] Empleados, vacaciones y novedades.
+- [ ] Empresas y tesorería.
+- [ ] Documentos (listado).
+- [ ] `sae_get` con allowlist.
+- [ ] Instrucciones del servidor.
+
+### Fase 3 — Descargas
+
+- [ ] `store.ts`, `links.ts`, `cleanup.ts`; `GET /files/:token`.
+- [ ] Vacaciones PDF, documento, exportaciones y comprobante.
+- [ ] Modos `link` y `path`.
+- [ ] Probar con un período de vacaciones y un documento reales de la base de
+  prueba; verificar la auditoría de `server-files`.
+
+### Fase 4 — Calidad
+
+- [ ] Tests (`node:test`): allowlist, tokens, nombres de archivo, mappers,
+  vencimiento de enlaces.
+- [ ] Límite de llamadas por cliente y logs.
+- [ ] Job `mcp-quality` en CI.
+
+### Fase 5 — Docker y despliegue
+
+- [ ] `Dockerfile` (multi-stage, no root, `HEALTHCHECK` a `/health`).
+- [ ] `docker-compose.mcp.yml`: red `sae-network` externa, volumen
+  `./sae-data/mcp-downloads:/data/downloads`, `clients.json` como secreto.
+- [ ] Construir y probar en el servidor (en este entorno no se construyen
+  contenedores).
+- [ ] Usuarios de servicio en SAE (rol USER), uno por cliente.
+
+### Fase 6 — Conexión de agentes
+
+- [ ] Hermes: en `config.yaml` (confirmar las claves en la versión instalada):
+  ```yaml
+  mcp_servers:
+    sae:
+      url: http://sae-mcp:8765/mcp
+      headers:
+        Authorization: "Bearer ${SAE_MCP_TOKEN}"
+  ```
+  Conectar Hermes a `sae-network` y, para el modo `path`, montar el volumen
+  de descargas en `/opt/data/downloads/sae`.
+- [ ] Claude Code / Claude Desktop / Cursor desde la red local (si se decide en ❓2):
+  `claude mcp add --transport http sae http://<ip-servidor>:8765/mcp --header "Authorization: Bearer <token>"`.
+- [ ] Prueba en el chat: "¿cuántos neumáticos hay en stock por medida?",
+  "pasame el PDF de las últimas vacaciones de Pérez".
+
+### Fase 7 — Documentación
+
+- [ ] `sae-mcp/README.md`.
+- [ ] `README.md` raíz y `AGENTS.md` (servidor de desarrollo, verificación,
+  regenerar tipos al cambiar la API).
+- [ ] `ESTADO-ACTUAL.md`.
+
+## 8. Mantenimiento
+
+Al cambiar DTOs o controladores, además de lo que ya pide `AGENTS.md`:
+
+```
+cd sae-backend && npm run openapi:export
+cd sae-mcp && npm run openapi:types && npm run typecheck
+```
+
+Si cambian los `@Roles` de algún GET, revisar los prefijos ADMIN de
+`allowlist.ts`.
+
+## 9. Preguntas abiertas
+
+- **❓1. Documentos visibles para USER.** `GET /server-files` lista los archivos
+  "visibles para el usuario". Hay que confirmar si incluye recibos u otros
+  documentos sensibles de empleados. Propuesta: revisarlo en la fase 2 y, si
+  hace falta, filtrar por categoría en el MCP.
+- **❓2. Red local.** ¿Se publica el puerto 8765 en la red local para usar el
+  MCP desde Claude Code o Cursor en las PCs? Propuesta: no al principio; sólo
+  `sae-network` para Hermes.
+- **❓3. Modo de descarga por defecto.** Propuesta: `link` para todos y `path`
+  sólo para Hermes.
+- **❓4. Puerto interno del backend en producción.** `docker-compose.backend.yml`
+  usa `PORT=3000`; la documentación de la skill decía 3005. Confirmar con
+  `docker ps` antes de fijar `SAE_API_URL`.
+
+## 10. Fuera de alcance (por ahora)
+
+- Escrituras (registrar una inspección, una novedad) con confirmación del
+  usuario en el chat.
+- API keys de servicio en el backend en lugar de email y contraseña.
+- Exponer el MCP a internet con OAuth para los conectores de claude.ai o ChatGPT.
+- Consultas SQL libres sobre vistas de sólo lectura.

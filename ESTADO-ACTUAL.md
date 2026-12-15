@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 12 de diciembre de 2026 (compra y venta de equipos: alta, listado e historial; antes: ficha de empresa rediseñada y rutas de contactos/direcciones por empresa; antes: importación de empresas del sistema anterior; antes: sección de Ayuda con guías de uso; antes: catálogo de equipos con versiones y sin año en el modelo; antes: login rehecho; detalle de equipo con encabezado, pestañas e historial; antes: roles en las escrituras del CRUD genérico y de documentos; detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
+**Última actualización:** 15 de diciembre de 2026 (plan del servidor MCP `sae` y retiro de la skill anterior; antes: compra y venta de equipos: alta, listado e historial; antes: ficha de empresa rediseñada y rutas de contactos/direcciones por empresa; antes: importación de empresas del sistema anterior; antes: sección de Ayuda con guías de uso; antes: catálogo de equipos con versiones y sin año en el modelo; antes: login rehecho; detalle de equipo con encabezado, pestañas e historial; antes: roles en las escrituras del CRUD genérico y de documentos; detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -271,9 +271,6 @@ de desarrollo `3305`.
     flujo de migraciones y contrato API); `CLAUDE.md` sólo lo importa.
   - `sae-backend/scripts/db-query.ts`, para consultas de sólo lectura a la
     base de desarrollo.
-  - Skill `sae-api` para el agente Hermes (`integrations/hermes/sae-api/`):
-    consultas de sólo lectura a la API con un usuario de servicio de rol USER.
-    Instalada y probada en el servidor el 09/12/2026.
 - Saneamiento del flujo de neumáticos:
   - Se eliminaron eventos duplicados y se registra el `userId`.
   - Montar valida el estado del neumático y que la posición esté libre.
@@ -703,7 +700,7 @@ de V1). Quedaron afuera de su alcance:
   marca → modelo → versión y unificación de modelos.
 - `PLAN-EQUIPOS-ARCHIVOS.md`: archivos de equipos y almacenamiento.
 - `PLAN-IMPORTACION-EMPRESAS.md`: importación de empresas desde el sistema anterior.
-- `integrations/hermes/sae-api/README.md`: instalación de la skill de Hermes.
+- `PLAN-MCP-SAE.md`: servidor MCP `sae` para agentes de IA (sólo lectura y descargas).
 - `AGENTS.md`: guía operativa única para agentes de IA. `CLAUDE.md` la importa
   con `@AGENTS.md`; `sae-frontend/AGENTS.md` sólo guarda el bloque que regenera
   `next dev`.
