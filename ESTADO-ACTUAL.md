@@ -135,7 +135,8 @@ de desarrollo `3305`.
   `--apply`, `--report`), idempotente por CUIT, sin cambios de esquema. Código,
   IVA y roles del sistema anterior quedan en `Company.information`. Los datos
   (`prisma/seeds-data/companies-import.json`) no se versionan. Aplicado en
-  desarrollo: 1.767 empresas nuevas, 182 ciudades y Salta. Falta producción.
+  desarrollo y en producción (12/12/2026): 1.767 empresas nuevas, 182
+  ciudades y Salta.
 - Sección de **Ayuda** (`/help`): guías de uso en Markdown en
   `sae-frontend/content/help/`, versionadas con el código y generadas como
   páginas estáticas al compilar. Índice por módulo con buscador (sin tildes),

@@ -1,6 +1,6 @@
 # Importación de empresas desde el sistema anterior
 
-**Estado:** importado en desarrollo el 11/12/2026; falta producción.
+**Estado:** importado en desarrollo (11/12/2026) y en producción (12/12/2026).
 **Fuente:** `Provedores.xlsx` (exportación del otro sistema), relevado el
 11/12/2026: 1.771 filas, 99 columnas, una hoja.
 **Base de desarrollo hoy:** 3 empresas, 110 ciudades, 24 provincias,
@@ -119,7 +119,7 @@ Notas de implementación (Fase 1):
 - [x] Correr en serio en desarrollo; verificar por SQL (conteos) y en la
       pantalla de empresas (búsqueda, detalle, direcciones, contactos).
 - [x] Reejecutar para confirmar que no duplica.
-- [ ] Producción: revisar el formato de CUIT de las empresas existentes
+- [x] Producción: revisar el formato de CUIT de las empresas existentes
       (el cruce es por texto con guiones), backup, script con `--dry-run` y después real.
 - [x] Actualizar `ESTADO-ACTUAL.md` y este plan.
 
@@ -131,3 +131,12 @@ empresas creadas, 3 completadas (RCM S.A, MANSILLA, RESCONI), 1 omitida
 Segundo dry-run: 0 a crear, 1.770 sin cambios. Pendiente de limpieza de datos
 del origen: TOSTADO y VILLA MARIA quedaron creadas en Tucumán (en el Excel venían
 así), y algunas ciudades llevan el departamento en el nombre.
+
+**Notas de ejecución (producción, 12/12/2026):** backup con `mysqldump`
+(`backup-antes-import.sql` en el servidor), CUIT existentes con guiones (0 filas
+fuera de formato). JSON copiado al contenedor con
+`docker compose cp ... sae-backend:/app/prisma/seeds-data/companies-import.json`
+y ejecutado con
+`docker compose exec -e npm_config_cache=/tmp/.npm sae-backend npx --yes tsx prisma/import-companies.ts [--apply]`
+(la imagen no trae `tsx`). Mismos conteos que en desarrollo; el segundo dry-run
+dio 0 a crear y 1.770 sin cambios.
