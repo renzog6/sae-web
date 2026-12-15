@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 15 de diciembre de 2026 (plan del servidor MCP `sae` y retiro de la skill anterior; antes: compra y venta de equipos: alta, listado e historial; antes: ficha de empresa rediseñada y rutas de contactos/direcciones por empresa; antes: importación de empresas del sistema anterior; antes: sección de Ayuda con guías de uso; antes: catálogo de equipos con versiones y sin año en el modelo; antes: login rehecho; detalle de equipo con encabezado, pestañas e historial; antes: roles en las escrituras del CRUD genérico y de documentos; detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
+**Última actualización:** 15 de diciembre de 2026 (servidor MCP `sae-mcp`: fase 1, base con `sae_tablero`; plan del servidor MCP y retiro de la skill anterior; antes: compra y venta de equipos: alta, listado e historial; antes: ficha de empresa rediseñada y rutas de contactos/direcciones por empresa; antes: importación de empresas del sistema anterior; antes: sección de Ayuda con guías de uso; antes: catálogo de equipos con versiones y sin año en el modelo; antes: login rehecho; detalle de equipo con encabezado, pestañas e historial; antes: roles en las escrituras del CRUD genérico y de documentos; detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -271,6 +271,11 @@ de desarrollo `3305`.
     flujo de migraciones y contrato API); `CLAUDE.md` sólo lo importa.
   - `sae-backend/scripts/db-query.ts`, para consultas de sólo lectura a la
     base de desarrollo.
+  - `sae-mcp/`: servidor MCP `sae` para agentes de IA (TypeScript, SDK MCP v2,
+    Streamable HTTP en `POST /mcp`, puerto 8765). Consume sólo la API REST con
+    un usuario de servicio por cliente (token Bearer guardado como hash en
+    `clients.json`). Fase 1 hecha: base, sesión con la API y herramienta
+    `sae_tablero`; 35 tests. Plan en `PLAN-MCP-SAE.md`.
 - Saneamiento del flujo de neumáticos:
   - Se eliminaron eventos duplicados y se registra el `userId`.
   - Montar valida el estado del neumático y que la posición esté libre.
@@ -591,7 +596,11 @@ GitHub: el run 48316660708 (commit `a9c5cbe`) pasó los cuatro jobs.
 1. Rotar secretos de desarrollo que hayan sido compartidos y mantener secretos reales
    fuera de archivos versionados o capturas.
 2. Actualizar el remoto del frontend de `sae-fronted` a `sae-frontend`.
-3. Migrar MySQL a 9.7 LTS (`PLAN-MYSQL-9.7.md`). La fase 1 (repositorio) está
+3. Seguridad de usuarios en el backend: el login, el refresh y `JwtStrategy`
+   no miran `isActive` ni `deletedAt`. Un usuario desactivado o dado de baja
+   sigue entrando (comprobado el 15/12/2026). Además, `DELETE /api/users/:id`
+   devuelve el hash de la contraseña. Ver ❓5 en `PLAN-MCP-SAE.md`.
+4. Migrar MySQL a 9.7 LTS (`PLAN-MYSQL-9.7.md`). La fase 1 (repositorio) está
    hecha: imagen `mysql:9.7` sin `mysql_native_password`, backup con el
    `mysqldump` oficial, CI con 9.7 y directorio de datos nuevo
    `sae-data/mysql-data-97`. El ensayo en desarrollo está hecho (10/12/2026):
@@ -610,7 +619,7 @@ GitHub: el run 48316660708 (commit `a9c5cbe`) pasó los cuatro jobs.
    `sae-data/mysql/archive/legacy-dump-2025-09.sql`), que causaba el P3005 de
    `prisma migrate deploy`; falta confirmarlo levantando los contenedores.
 
-4. Desplegar el backup de archivos en producción (reconstruir `sae-backup`)
+5. Desplegar el backup de archivos en producción (reconstruir `sae-backup`)
    y elegir dónde va la copia fuera del servidor de `sae-data/backup-data/`
    (`PLAN-EQUIPOS-ARCHIVOS.md`, fase 4). En desarrollo, `storage:check`
    encontró el registro 1 sin archivo y tres archivos sin registro (uno es

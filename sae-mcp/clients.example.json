@@ -1,0 +1,10 @@
+[
+  {
+    "name": "hermes",
+    "tokenSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "saeEmail": "hermes@example.com",
+    "saePassword": "<contraseña del usuario de servicio>",
+    "downloadMode": "path",
+    "downloadPathPrefix": "/opt/data/downloads/sae"
+  }
+]
