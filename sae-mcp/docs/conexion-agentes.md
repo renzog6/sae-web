@@ -124,5 +124,7 @@ minutos.
 
 ## 5. Revocar un agente
 
-Borrar su entrada de `clients.json` y reiniciar el contenedor. Para cortar
-también el acceso a la API, dar de baja su usuario de servicio en SAE.
+- **Cortar el acceso a la API:** desactivar o dar de baja su usuario de
+  servicio en SAE. El backend lo rechaza desde el request siguiente.
+- **Invalidar también su token MCP:** borrar su entrada de `clients.json` y
+  reiniciar el contenedor.

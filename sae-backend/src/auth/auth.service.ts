@@ -5,6 +5,17 @@ import { ConfigService } from "@nestjs/config";
 import { PrismaService } from "@prisma/prisma.service";
 import * as bcrypt from "bcrypt";
 
+/**
+ * Un usuario puede autenticarse sólo si está activo y no fue dado de baja.
+ * Lo usan el login, el refresh y la estrategia JWT de cada request.
+ */
+export function canAuthenticate(user: {
+  isActive: boolean;
+  deletedAt: Date | null;
+}): boolean {
+  return user.isActive && user.deletedAt === null;
+}
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -29,6 +40,12 @@ export class AuthService {
 
     if (!isPasswordValid) {
       this.logger.warn(`Failed login attempt for user: ${email}`);
+      throw new UnauthorizedException("Invalid credentials");
+    }
+
+    // Mismo mensaje que credenciales inválidas: no revela que la cuenta existe.
+    if (!canAuthenticate(user)) {
+      this.logger.warn(`Failed login attempt for inactive user: ${email}`);
       throw new UnauthorizedException("Invalid credentials");
     }
 
@@ -84,12 +101,14 @@ export class AuthService {
         where: { id: payload.sub },
       });
 
-      if (!user) {
+      if (!user || !canAuthenticate(user)) {
         throw new UnauthorizedException("Invalid token");
       }
 
       return this.login(user);
     } catch (error) {
+      // Usuario inexistente, inactivo o dado de baja: 401 sin ruido en el log.
+      if (error instanceof UnauthorizedException) throw error;
       this.logger.error("Error refreshing token", error);
       throw new UnauthorizedException("Invalid token");
     }

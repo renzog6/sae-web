@@ -1,6 +1,6 @@
 # Servidor MCP `sae`
 
-**Estado:** fases 0 a 7 hechas en el repositorio (15/12/2026). Falta el despliegue en el servidor: construir la imagen, crear los usuarios de servicio y conectar Hermes (fases 5 y 6).
+**Estado:** fases 0 a 7 hechas. Desplegado en producción el 16/12/2026: `sae-mcp` corre en `sae-network` y Hermes ya lo usa.
 **Objetivo:** darle a cualquier agente de IA compatible con MCP (Hermes, Claude
 Code, Claude Desktop, Cursor, VS Code, n8n...) acceso a SAE para consultar
 datos y descargar documentos, con los mismos permisos que un usuario de la web.
@@ -36,10 +36,10 @@ Agente (Hermes, Claude...) ──HTTP + token──▶ sae-mcp:8765/mcp
 
 - **Un usuario de servicio por cliente MCP**, con rol **USER**: `hermes@…`,
   `claude@…`. Así la auditoría de documentos dice quién descargó qué. Para
-  cortar a un agente hay que sacarlo de `clients.json` y reiniciar `sae-mcp`:
-  hoy el backend no mira `User.isActive` en el login, el refresh ni el JWT
-  (access de 1 día, refresh de 7), así que desactivar el usuario en SAE no
-  alcanza (ver ❓5).
+  cortar a un agente alcanza con desactivar o dar de baja su usuario en SAE:
+  el backend rechaza el login, el refresh y los access tokens vigentes de ese
+  usuario (ver ✅5). Sacarlo de `clients.json` y reiniciar `sae-mcp`
+  además invalida su token MCP.
 - **Cada cliente MCP tiene su token** (`Authorization: Bearer …`). El servidor
   guarda sólo el hash SHA-256 y, por token, las credenciales del usuario de
   servicio con que habla con la API.
@@ -413,14 +413,16 @@ Si cambian los `@Roles` de algún GET, revisar los prefijos ADMIN de
   contenedor `hermes` (`nousresearch/hermes-agent:stable`) con su propio
   compose. Hay que sumarlo a `sae-network` para que llegue a `sae-mcp`.
 
-- **❓5. Usuarios desactivados en el backend.** `AuthService.validateUser`,
-  `login`, `refreshToken` y `JwtStrategy` no chequean `isActive` ni
-  `deletedAt`: un usuario desactivado o dado de baja sigue entrando y sus
-  tokens siguen valiendo. Comprobado el 15/12/2026: el usuario de prueba dado
-  de baja (`isActive = 0`, con `deletedAt`) hizo login con HTTP 200. Además,
-  `DELETE /api/users/:id` devuelve el hash de la contraseña en la respuesta. Afecta a todos los
-  usuarios de SAE, no sólo al MCP. Propuesta: corregirlo en el backend como
-  cambio aparte.
+- **✅5. Usuarios desactivados en el backend** (resuelta el 16/12/2026).
+  El 15/12/2026 se comprobó que un usuario desactivado o dado de baja seguía
+  entrando y que `DELETE /api/users/:id` devolvía el hash de la contraseña.
+  Corregido en el backend:
+  - login, refresh y `JwtStrategy` rechazan con 401 a los usuarios con
+    `isActive = false` o `deletedAt`;
+  - el access token vigente deja de valer en el request siguiente;
+  - ninguna respuesta de `/users` incluye `password`.
+  Ver `ESTADO-ACTUAL.md`. Para que valga en producción hay que reconstruir
+  `sae-backend`.
 
 ## 10. Fuera de alcance (por ahora)
 

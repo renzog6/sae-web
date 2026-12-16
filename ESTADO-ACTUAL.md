@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 15 de diciembre de 2026 (servidor MCP `sae-mcp` completo en el repositorio: 21 herramientas de consulta y descarga, Docker y guía de conexión de agentes; falta desplegarlo; antes: plan del servidor MCP y retiro de la skill anterior; antes: compra y venta de equipos: alta, listado e historial; antes: ficha de empresa rediseñada y rutas de contactos/direcciones por empresa; antes: importación de empresas del sistema anterior; antes: sección de Ayuda con guías de uso; antes: catálogo de equipos con versiones y sin año en el modelo; antes: login rehecho; detalle de equipo con encabezado, pestañas e historial; antes: roles en las escrituras del CRUD genérico y de documentos; detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
+**Última actualización:** 16 de diciembre de 2026 (servidor MCP desplegado en producción y usado por Hermes; bloqueo de usuarios inactivos y sin hash de contraseña en `/users`; antes: servidor MCP `sae-mcp` completo en el repositorio: 21 herramientas de consulta y descarga, Docker y guía de conexión de agentes; antes: plan del servidor MCP y retiro de la skill anterior; antes: compra y venta de equipos: alta, listado e historial; antes: ficha de empresa rediseñada y rutas de contactos/direcciones por empresa; antes: importación de empresas del sistema anterior; antes: sección de Ayuda con guías de uso; antes: catálogo de equipos con versiones y sin año en el modelo; antes: login rehecho; detalle de equipo con encabezado, pestañas e historial; antes: roles en las escrituras del CRUD genérico y de documentos; detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -85,6 +85,32 @@ de desarrollo `3305`.
   operación de neumáticos registra un único `TireEvent` con el usuario.
 
 ## Trabajo completado
+
+- **Servidor MCP desplegado en producción** (16/12/2026):
+  - `sae-mcp` corre con `docker-compose.mcp.yml` (backend en
+    `sae-backend:3005`).
+  - Hermes, en el contenedor `hermes`, está en `sae-network` y consulta SAE
+    con su propio usuario de servicio.
+  - Notas del despliegue:
+    - en `clients.json` va sólo el hash de 64 caracteres, no el token;
+    - si `sae-mcp` se reinicia en bucle al conectarse Hermes, éste deja de
+      reintentar y hay que pedirle que reconecte (`/reload-mcp` o reiniciar
+      Hermes).
+- **Acceso de usuarios desactivados y hash de contraseña** (16/12/2026):
+  - Login, refresh y `JwtStrategy` rechazan con 401 a los usuarios con
+    `isActive = false` o `deletedAt` (`canAuthenticate` en
+    `src/auth/auth.service.ts`). El login responde «Invalid credentials»,
+    igual que con credenciales inválidas, para no revelar si la cuenta existe.
+  - `JwtStrategy` busca al usuario en cada request, sin caché: un access token
+    vigente deja de valer al desactivar o dar de baja al usuario.
+  - El frontend no necesitó cambios. Ante el 401, `ApiClient` intenta el
+    refresh, que también da 401, y cierra la sesión (`signOut` → `/login`).
+  - Usuarios: todas las respuestas (listado, detalle, create, update, delete
+    y restore) usan `PUBLIC_USER_SELECT` de `users.service.ts`, sin
+    `password`. Antes, `DELETE /api/users/:id` y
+    `PATCH /api/users/:id/restore` devolvían el hash. La entidad `User` de
+    Swagger ya no declara `password`; el OpenAPI no cambia.
+  - Dar de baja ahora también desactiva al usuario, y restaurar lo reactiva.
 
 - **Compra y venta de equipos** (`/equipments/transactions`):
   - Alta en una sola pantalla: selector Compra/Venta, equipo y proveedor o
@@ -610,10 +636,13 @@ GitHub: el run 48316660708 (commit `a9c5cbe`) pasó los cuatro jobs.
 1. Rotar secretos de desarrollo que hayan sido compartidos y mantener secretos reales
    fuera de archivos versionados o capturas.
 2. Actualizar el remoto del frontend de `sae-fronted` a `sae-frontend`.
-3. Seguridad de usuarios en el backend: el login, el refresh y `JwtStrategy`
-   no miran `isActive` ni `deletedAt`. Un usuario desactivado o dado de baja
-   sigue entrando (comprobado el 15/12/2026). Además, `DELETE /api/users/:id`
-   devuelve el hash de la contraseña. Ver ❓5 en `PLAN-MCP-SAE.md`.
+3. Reconstruir `sae-backend` en producción. Así llegan el bloqueo de
+   usuarios inactivos y el arreglo del Excel de vida útil de neumáticos.
+   Quedan pendientes, del mismo tema:
+   - `GET /users/:id` no tiene restricción de rol;
+   - restaurar reactiva al usuario aunque se lo hubiera desactivado antes de
+     darlo de baja;
+   - un ADMIN puede darse de baja a sí mismo.
 4. Migrar MySQL a 9.7 LTS (`PLAN-MYSQL-9.7.md`). La fase 1 (repositorio) está
    hecha: imagen `mysql:9.7` sin `mysql_native_password`, backup con el
    `mysqldump` oficial, CI con 9.7 y directorio de datos nuevo
@@ -633,15 +662,15 @@ GitHub: el run 48316660708 (commit `a9c5cbe`) pasó los cuatro jobs.
    `sae-data/mysql/archive/legacy-dump-2025-09.sql`), que causaba el P3005 de
    `prisma migrate deploy`; falta confirmarlo levantando los contenedores.
 
-5. Desplegar el servidor MCP en producción (`sae-mcp/README.md`, "Producción
-   con Docker", y `sae-mcp/docs/conexion-agentes.md`):
-   - crear un usuario de servicio USER por agente, con su empresa;
-   - preparar `sae-data/mcp/clients.json` y `sae-data/mcp-downloads` con
-     dueño 1001;
-   - `docker compose -f docker-compose.mcp.yml up -d --build`;
-   - conectar Hermes a `sae-network` y configurar `mcp_servers`.
-   Antes, conviene cerrar el punto 3: el servidor MCP usa usuarios de servicio
-   que hoy no se pueden desactivar.
+5. Producción (16/12/2026):
+   - `sae-frontend` figura `unhealthy`. El healthcheck de `docker-compose.yml`
+     usa `wget http://localhost:3003`, que en Alpine puede resolver a `::1`.
+     El del Dockerfile usa `127.0.0.1`.
+   - Durante el build de `sae-mcp` se pararon los contenedores de SAE (se
+     levantaron con `docker compose up -d`). Falta saber por qué; revisar
+     `dmesg` por falta de memoria.
+   - Hay legajos repetidos: 00034, 00035 y 00037 con dos empleados activos
+     cada uno, en la copia de desarrollo.
 6. Desplegar el backup de archivos en producción (reconstruir `sae-backup`)
    y elegir dónde va la copia fuera del servidor de `sae-data/backup-data/`
    (`PLAN-EQUIPOS-ARCHIVOS.md`, fase 4). En desarrollo, `storage:check`

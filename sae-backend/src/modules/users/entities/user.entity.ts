@@ -14,10 +14,6 @@ export class User implements Partial<PrismaUser> {
   @ApiProperty({ required: false })
   username?: string;
 
-  // Password should NOT be exposed in GraphQL
-  @ApiProperty()
-  password: string;
-
   @ApiProperty({ enum: Role })
   role: Role;
 

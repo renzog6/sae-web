@@ -11,6 +11,26 @@ import { CreateUserDto } from "./dto/create-user.dto";
 import { UpdateUserDto } from "./dto/update-user.dto";
 import * as bcrypt from "bcrypt";
 
+/**
+ * Campos públicos de un usuario: todos menos `password`. Toda respuesta del
+ * módulo (listado, detalle, create, update, delete, restore) usa este select,
+ * así el hash nunca sale de la base.
+ */
+export const PUBLIC_USER_SELECT = {
+  id: true,
+  email: true,
+  name: true,
+  username: true,
+  role: true,
+  preferences: true,
+  companyId: true,
+  isActive: true,
+  lastLoginAt: true,
+  deletedAt: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
 @Injectable()
 export class UsersService extends BaseService<any> {
   protected override supportsSoftDelete = true;
@@ -49,10 +69,10 @@ export class UsersService extends BaseService<any> {
         companyId: createUserDto.companyId ?? 1, // Default to 1 if not provided
         isActive: createUserDto.isActive ?? true, // Default to true if not provided
       },
+      select: PUBLIC_USER_SELECT,
     });
 
-    const { password, ...result } = user;
-    return { data: result };
+    return { data: user };
   }
 
   async findAll(
@@ -65,45 +85,35 @@ export class UsersService extends BaseService<any> {
       additionalWhere.companyId = companyId;
     }
 
-    const include = {
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        username: true,
-        role: true,
-        preferences: true,
-        companyId: true,
-        isActive: true,
-        lastLoginAt: true,
-        deletedAt: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    };
-
-    return super.findAll(query, additionalWhere, include);
+    return super.findAll(query, additionalWhere, {
+      select: PUBLIC_USER_SELECT,
+    });
   }
 
   async findOne(id: number) {
-    const user = await super.findOne(id);
+    const user = await this.prisma.user.findUnique({
+      where: { id, deletedAt: null }, // Soft delete filter
+      select: PUBLIC_USER_SELECT,
+    });
 
-    // Exclude sensitive data
-    const { password, ...result } = user.data;
-    return { data: result };
+    if (!user) {
+      throw new NotFoundException(`User with ID ${id} not found`);
+    }
+
+    return { data: user };
   }
 
   async findByEmail(email: string) {
     const user = await this.prisma.user.findUnique({
       where: { email, deletedAt: null }, // Soft delete filter
+      select: PUBLIC_USER_SELECT,
     });
 
     if (!user) {
       throw new NotFoundException(`User with email ${email} not found`);
     }
 
-    const { password, ...result } = user;
-    return { data: result };
+    return { data: user };
   }
 
   async update(id: number, updateUserDto: UpdateUserDto) {
@@ -130,14 +140,33 @@ export class UsersService extends BaseService<any> {
     const updatedUser = await this.prisma.user.update({
       where: { id },
       data: updateUserDto,
+      select: PUBLIC_USER_SELECT,
     });
 
-    const { password, ...result } = updatedUser;
-    return { data: result };
+    return { data: updatedUser };
   }
 
-  async remove(id: number): Promise<{ message: string }> {
-    return await super.remove(id);
+  // Baja lógica: además de deletedAt, desactiva al usuario (corta su acceso).
+  async remove(id: number) {
+    await this.findOne(id);
+
+    const user = await this.prisma.user.update({
+      where: { id },
+      data: { deletedAt: new Date(), isActive: false },
+      select: PUBLIC_USER_SELECT,
+    });
+
+    return { data: user, message: "Record soft-deleted successfully" };
+  }
+
+  async restore(id: number) {
+    const user = await this.prisma.user.update({
+      where: { id },
+      data: { deletedAt: null, isActive: true },
+      select: PUBLIC_USER_SELECT,
+    });
+
+    return { data: user };
   }
 
   // Add method to update last login

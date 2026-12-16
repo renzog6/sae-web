@@ -4,6 +4,7 @@ import { PassportStrategy } from "@nestjs/passport";
 import { ExtractJwt, Strategy } from "passport-jwt";
 import { ConfigService } from "@nestjs/config";
 import { PrismaService } from "@prisma/prisma.service";
+import { canAuthenticate } from "../auth.service";
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -18,17 +19,18 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
+  // Se consulta el usuario en cada request (sin caché): así un access token
+  // vigente deja de valer en cuanto el usuario se desactiva o se da de baja.
   async validate(payload: any) {
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
+      omit: { password: true },
     });
 
-    if (!user) {
-      throw new UnauthorizedException("User not found");
+    if (!user || !canAuthenticate(user)) {
+      throw new UnauthorizedException("Invalid token");
     }
 
-    // Remove password from returned user object
-    const { password, ...result } = user;
-    return result;
+    return user;
   }
 }
