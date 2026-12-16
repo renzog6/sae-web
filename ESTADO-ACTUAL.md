@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 15 de diciembre de 2026 (servidor MCP `sae-mcp`: fases 1 y 2, 17 herramientas de consulta; plan del servidor MCP y retiro de la skill anterior; antes: compra y venta de equipos: alta, listado e historial; antes: ficha de empresa rediseñada y rutas de contactos/direcciones por empresa; antes: importación de empresas del sistema anterior; antes: sección de Ayuda con guías de uso; antes: catálogo de equipos con versiones y sin año en el modelo; antes: login rehecho; detalle de equipo con encabezado, pestañas e historial; antes: roles en las escrituras del CRUD genérico y de documentos; detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
+**Última actualización:** 15 de diciembre de 2026 (servidor MCP `sae-mcp` completo en el repositorio: 21 herramientas de consulta y descarga, Docker y guía de conexión de agentes; falta desplegarlo; antes: plan del servidor MCP y retiro de la skill anterior; antes: compra y venta de equipos: alta, listado e historial; antes: ficha de empresa rediseñada y rutas de contactos/direcciones por empresa; antes: importación de empresas del sistema anterior; antes: sección de Ayuda con guías de uso; antes: catálogo de equipos con versiones y sin año en el modelo; antes: login rehecho; detalle de equipo con encabezado, pestañas e historial; antes: roles en las escrituras del CRUD genérico y de documentos; detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -274,11 +274,22 @@ de desarrollo `3305`.
   - `sae-mcp/`: servidor MCP `sae` para agentes de IA (TypeScript, SDK MCP v2,
     Streamable HTTP en `POST /mcp`, puerto 8765). Consume sólo la API REST con
     un usuario de servicio por cliente (token Bearer guardado como hash en
-    `clients.json`). Fases 1 y 2 hechas: base, sesión con la API y 17
-    herramientas de sólo lectura (tablero, equipos, neumáticos, empleados con
-    vacaciones y novedades, empresas, cajas, documentos y `sae_get` con lista
-    de rutas permitidas y filtrado de datos sensibles); 97 tests. Plan en
-    `PLAN-MCP-SAE.md`.
+    `clients.json`). Fases 1 a 7 hechas en el repositorio:
+    - 17 herramientas de sólo lectura: tablero, equipos, neumáticos, empleados
+      con vacaciones y novedades, empresas, cajas, documentos y `sae_get`, con
+      lista de rutas permitidas y filtrado de datos sensibles.
+    - 4 de descarga: PDF de vacaciones, documento, Excel de reportes de
+      neumáticos y de movimientos de caja, y comprobante de movimiento. Se
+      entregan como enlace `/files/<token>` de un solo uso o como ruta en un
+      volumen compartido (modo `path`, para Hermes).
+    - Límite de llamadas por cliente, job `mcp-quality` en CI y 142 tests.
+    - `sae-mcp/Dockerfile` y `docker-compose.mcp.yml` (red `sae-network`, sin
+      puertos publicados). La imagen todavía no se construyó.
+    - Guía `sae-mcp/docs/conexion-agentes.md`.
+    Plan en `PLAN-MCP-SAE.md`.
+  - Exportación a Excel de la vida útil de neumáticos
+    (`/tires/reports/export/average-life`): daba 500 porque el servicio no
+    devolvía el detalle por neumático. El JSON del reporte no cambia.
 - Saneamiento del flujo de neumáticos:
   - Se eliminaron eventos duplicados y se registra el `userId`.
   - Montar valida el estado del neumático y que la posición esté libre.
@@ -622,7 +633,16 @@ GitHub: el run 48316660708 (commit `a9c5cbe`) pasó los cuatro jobs.
    `sae-data/mysql/archive/legacy-dump-2025-09.sql`), que causaba el P3005 de
    `prisma migrate deploy`; falta confirmarlo levantando los contenedores.
 
-5. Desplegar el backup de archivos en producción (reconstruir `sae-backup`)
+5. Desplegar el servidor MCP en producción (`sae-mcp/README.md`, "Producción
+   con Docker", y `sae-mcp/docs/conexion-agentes.md`):
+   - crear un usuario de servicio USER por agente, con su empresa;
+   - preparar `sae-data/mcp/clients.json` y `sae-data/mcp-downloads` con
+     dueño 1001;
+   - `docker compose -f docker-compose.mcp.yml up -d --build`;
+   - conectar Hermes a `sae-network` y configurar `mcp_servers`.
+   Antes, conviene cerrar el punto 3: el servidor MCP usa usuarios de servicio
+   que hoy no se pueden desactivar.
+6. Desplegar el backup de archivos en producción (reconstruir `sae-backup`)
    y elegir dónde va la copia fuera del servidor de `sae-data/backup-data/`
    (`PLAN-EQUIPOS-ARCHIVOS.md`, fase 4). En desarrollo, `storage:check`
    encontró el registro 1 sin archivo y tres archivos sin registro (uno es

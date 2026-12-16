@@ -1,0 +1,67 @@
+# Servidor MCP de SAE (sae-mcp): expone la API de sae-backend a agentes de IA
+# (Hermes, Claude...). Se levanta aparte, sobre la red sae-network que crea
+# docker-compose.yml / docker-compose.backend.yml:
+#
+#   docker compose -f docker-compose.mcp.yml up -d --build
+#
+# Antes de levantarlo (ver sae-mcp/README.md, "Producción con Docker"):
+#   - SAE_MCP_API_URL (opcional): por defecto http://sae-backend:3005/api, el
+#     puerto INTERNO del backend en producción (docker ps: 3305->3005).
+#   - sae-data/mcp/clients.json con los clientes (permisos 600, dueño 1001).
+#   - sae-data/mcp-downloads/ creada con dueño 1001.
+
+# Proyecto propio: así un `up --remove-orphans` del resto de SAE (mismo
+# directorio) no lo trata como huérfano, ni este al resto.
+name: sae-mcp
+
+services:
+  sae-mcp:
+    container_name: sae-mcp
+    build:
+      context: ./sae-mcp
+      dockerfile: Dockerfile
+    restart: always
+    environment:
+      - SAE_API_URL=${SAE_MCP_API_URL:-http://sae-backend:3005/api}
+      # Hosts con los que se llega al MCP dentro de la red (protección DNS rebinding).
+      - MCP_ALLOWED_HOSTS=${SAE_MCP_ALLOWED_HOSTS:-sae-mcp,localhost}
+      # Base de los enlaces de descarga: tiene que ser alcanzable por el agente.
+      - SAE_PUBLIC_URL=${SAE_MCP_PUBLIC_URL:-http://sae-mcp:8765}
+      - SAE_DOWNLOAD_MODE=${SAE_MCP_DOWNLOAD_MODE:-link}
+      - SAE_DOWNLOAD_TTL_MIN=${SAE_MCP_DOWNLOAD_TTL_MIN:-15}
+      - SAE_DOWNLOAD_MAX_MB=${SAE_MCP_DOWNLOAD_MAX_MB:-20}
+      # Modo "path" con Hermes en otro uid: 640/750 (grupo compartido) o 644/755.
+      - SAE_DOWNLOAD_FILE_MODE=${SAE_MCP_DOWNLOAD_FILE_MODE:-600}
+      - SAE_DOWNLOAD_DIR_MODE=${SAE_MCP_DOWNLOAD_DIR_MODE:-700}
+      - SAE_API_TIMEOUT_MS=${SAE_MCP_API_TIMEOUT_MS:-30000}
+      - SAE_MAX_RESPONSE_CHARS=${SAE_MCP_MAX_RESPONSE_CHARS:-20000}
+      - MCP_RATE_LIMIT_PER_MIN=${SAE_MCP_RATE_LIMIT_PER_MIN:-60}
+      - TZ=${TZ:-America/Argentina/Buenos_Aires}
+    # Sin "ports": sólo se llega por sae-network (p. ej. Hermes conectado a esa red).
+    # Para usarlo desde PCs de la red local habría que publicar 8765 y sumar la IP
+    # del servidor a SAE_MCP_ALLOWED_HOSTS (ver PLAN-MCP-SAE.md, pregunta 2).
+    expose:
+      - "8765"
+    secrets:
+      - source: sae-mcp-clients
+        target: sae-mcp-clients.json
+    volumes:
+      # Descargas temporales. Para el modo "path" de Hermes, montar la misma
+      # carpeta en su contenedor (p. ej. en /opt/data/downloads/sae).
+      - ./sae-data/mcp-downloads:/data/downloads
+    networks:
+      - sae-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+secrets:
+  sae-mcp-clients:
+    file: ./sae-data/mcp/clients.json
+
+networks:
+  sae-network:
+    external: true
+    name: sae-network

@@ -23,7 +23,7 @@ function authAnd(api: (input: unknown, init?: RequestInit) => Response | Promise
 
 test("el cliente sólo expone get", () => {
   const client = createApiClient(API, new SaeSession(makeClient(), API));
-  assert.deepEqual(Object.keys(client), ["get"]);
+  assert.deepEqual(Object.keys(client), ["get", "getBinary"]);
 });
 
 test("get agrega el Bearer y devuelve los datos", async () => {

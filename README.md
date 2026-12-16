@@ -10,6 +10,7 @@ mantenimiento y tesorería.
 | Frontend      | Next.js 16.5.1, React 19.3.1, Node.js 26 |         3303 |
 | Backend       | NestJS 12.3.2, Prisma 7.10.1, Node.js 26 |         3305 |
 | Base de datos | MySQL 9.7 LTS                            |         3307 |
+| Servidor MCP  | `sae-mcp`, SDK MCP v2, Node.js 26        |         8765 |
 
 El frontend se conecta al backend desde el navegador mediante `NEXT_PUBLIC_API_URL`
 y desde el contenedor mediante `API_URL=http://sae-backend:3005/api`. El backend
@@ -129,6 +130,18 @@ el `.md` y sumá sus pantallas en `sae-frontend/lib/help/modules.ts` para el
 botón contextual. Las capturas van en `sae-frontend/public/help/`. Las páginas
 se generan al compilar: los cambios llegan a producción con el próximo
 despliegue.
+
+## Servidor MCP para agentes de IA
+
+`sae-mcp/` es un servidor MCP (Model Context Protocol) que deja a agentes de IA
+como Hermes, Claude Code o Cursor consultar SAE y descargar documentos: tablero,
+equipos, neumáticos, empleados y vacaciones, empresas, cajas, documentos, PDF de
+vacaciones y Excel de reportes. Es de sólo lectura y usa la API con un usuario de
+servicio (rol USER) por agente, así que respeta los mismos permisos que la web.
+Se despliega aparte con `docker-compose.mcp.yml`, en la red `sae-network`.
+
+- Configuración, herramientas y despliegue: [`sae-mcp/README.md`](sae-mcp/README.md).
+- Conectar un agente: [`sae-mcp/docs/conexion-agentes.md`](sae-mcp/docs/conexion-agentes.md).
 
 ## Repositorio
 

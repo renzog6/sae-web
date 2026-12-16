@@ -66,7 +66,7 @@ export class TireReportsController {
     @Res() res: Response,
     @Query() filter: TireReportFilterDto
   ) {
-    const data = await this.service.getAverageLifeKm(filter);
+    const data = await this.service.getAverageLifeReport(filter);
     await TireReportsExcelExporter.exportAverageLife(res, data);
   }
 

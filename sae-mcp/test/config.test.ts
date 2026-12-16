@@ -29,6 +29,13 @@ test("host no loopback exige MCP_ALLOWED_HOSTS", () => {
   assert.deepEqual(c.MCP_ALLOWED_HOSTS, ["sae-mcp", "localhost"]);
 });
 
+test("MCP_ALLOWED_HOSTS: minúsculas (el SDK compara así) y sin puerto ni esquema", () => {
+  const c = loadConfig({ ...base, MCP_HOST: "0.0.0.0", MCP_ALLOWED_HOSTS: "SAE-MCP", SAE_PUBLIC_URL: "http://sae-mcp:8765" });
+  assert.deepEqual(c.MCP_ALLOWED_HOSTS, ["sae-mcp"]);
+  assert.throws(() => loadConfig({ ...base, MCP_HOST: "0.0.0.0", MCP_ALLOWED_HOSTS: "sae-mcp:8765" }), /sin esquema ni puerto/);
+  assert.throws(() => loadConfig({ ...base, MCP_HOST: "0.0.0.0", MCP_ALLOWED_HOSTS: "http://sae-mcp" }), /sin esquema ni puerto/);
+});
+
 test("loopback no exige MCP_ALLOWED_HOSTS", () => {
   for (const host of ["127.0.0.1", "localhost", "::1"]) {
     assert.doesNotThrow(() => loadConfig({ ...base, MCP_HOST: host }));

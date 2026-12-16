@@ -1,6 +1,6 @@
 # Servidor MCP `sae`
 
-**Estado:** fases 0, 1 y 2 hechas (15/12/2026); el resto, pendiente.
+**Estado:** fases 0 a 7 hechas en el repositorio (15/12/2026). Falta el despliegue en el servidor: construir la imagen, crear los usuarios de servicio y conectar Hermes (fases 5 y 6).
 **Objetivo:** darle a cualquier agente de IA compatible con MCP (Hermes, Claude
 Code, Claude Desktop, Cursor, VS Code, n8n...) acceso a SAE para consultar
 datos y descargar documentos, con los mismos permisos que un usuario de la web.
@@ -99,11 +99,11 @@ Además, en la raíz:
 `.env.example`:
 
 ```
-SAE_API_URL=http://localhost:3305/api      # en Docker: http://sae-backend:<puerto-interno>/api
+SAE_API_URL=http://localhost:3305/api      # en Docker: http://sae-backend:3005/api
 MCP_PORT=8765
 MCP_CLIENTS_FILE=./clients.json            # en Docker: /run/secrets/sae-mcp-clients.json
 SAE_DOWNLOAD_DIR=./tmp/downloads           # en Docker: /data/downloads
-SAE_DOWNLOAD_MODE=link                     # link | path | both
+SAE_DOWNLOAD_MODE=link                     # link | path
 SAE_PUBLIC_URL=http://localhost:8765       # base de los enlaces de descarga
 SAE_DOWNLOAD_TTL_MIN=15
 SAE_DOWNLOAD_MAX_MB=20
@@ -296,31 +296,69 @@ Notas de implementación (Fase 2):
 
 ### Fase 3 — Descargas
 
-- [ ] `store.ts`, `links.ts`, `cleanup.ts`; `GET /files/:token`.
-- [ ] Vacaciones PDF, documento, exportaciones y comprobante.
-- [ ] Modos `link` y `path`.
-- [ ] Probar con un período de vacaciones y un documento reales de la base de
+- [x] `store.ts`, `links.ts`, `cleanup.ts`; `GET /files/:token`.
+- [x] Vacaciones PDF, documento, exportaciones y comprobante.
+- [x] Modos `link` y `path`.
+- [x] Probar con un período de vacaciones y un documento reales de la base de
   prueba; verificar la auditoría de `server-files`.
+
+Notas de implementación (Fase 3):
+
+- **Endpoints:**
+  - `employee-vacations/:id/pdf` (ADMIN y USER).
+  - `server-files/:id/download`: el backend responde 403 si el archivo es de
+    otra empresa y 404 si no existe.
+  - Los 4 exports de reportes de neumáticos.
+  - `cash-boxes/:id/movements/export` y `treasury/movements/:id/receipt`.
+  - No se exportan cuentas de empleados, saldos, liquidaciones ni
+    transacciones de equipos (son ADMIN o financieras).
+  - `sae_exportar` rechaza los filtros que no aplican al reporte elegido.
+- **Vacaciones:** `GET /employee-vacations/:id` no trae el nombre del
+  empleado. El MCP lo pide aparte para armar
+  `vacaciones-<apellido>-<nombre>-<año>.pdf`.
+- **Enlaces `/files/<token>`:**
+  - token de 32 bytes, de un solo uso (se consume al empezar el GET);
+  - el archivo se borra al terminar o si el cliente corta;
+  - `HEAD` responde 405 sin consumir;
+  - pasan por la validación de Host, así que el host de `SAE_PUBLIC_URL` tiene
+    que estar en `MCP_ALLOWED_HOSTS` (se valida al arrancar).
+- **Limpieza:** sólo borra `<cliente>/<32 hex>/` vencidos, sin seguir enlaces
+  simbólicos, cada min(10 min, TTL/2).
+- **Permisos:** 600/700 por defecto. En modo `path` se configuran con
+  `SAE_DOWNLOAD_FILE_MODE` y `SAE_DOWNLOAD_DIR_MODE` para que Hermes pueda
+  leer los archivos.
+- **Bug del backend:** el Excel de vida útil daba 500 (faltaba el detalle por
+  neumático); se corrigió sin cambiar el JSON del reporte.
+- **Modo `both`:** no se implementó; cada cliente usa `link` o `path`.
 
 ### Fase 4 — Calidad
 
-- [ ] Tests (`node:test`): allowlist, tokens, nombres de archivo, mappers,
-  vencimiento de enlaces.
-- [ ] Límite de llamadas por cliente y logs.
-- [ ] Job `mcp-quality` en CI.
+- [x] Tests (`node:test`): allowlist, tokens, nombres de archivo, mappers,
+  vencimiento de enlaces. Son 142.
+- [x] Límite de llamadas por cliente y logs. `MCP_RATE_LIMIT_PER_MIN` (60)
+  cuenta sólo `tools/call`, también dentro de lotes. Pasado el límite responde
+  429 con `Retry-After`; `initialize` y `tools/list` no cuentan.
+- [x] Job `mcp-quality` en CI.
 
 ### Fase 5 — Docker y despliegue
 
-- [ ] `Dockerfile` (multi-stage, no root, `HEALTHCHECK` a `/health`).
-- [ ] `docker-compose.mcp.yml`: red `sae-network` externa, volumen
-  `./sae-data/mcp-downloads:/data/downloads`, `clients.json` como secreto.
+- [x] `Dockerfile` (multi-stage, no root, `HEALTHCHECK` a `/health`).
+- [x] `docker-compose.mcp.yml`: red `sae-network` externa, volumen
+  `./sae-data/mcp-downloads:/data/downloads`, `clients.json` como secreto
+  (`sae-data/mcp/clients.json`, ignorado por Git). Proyecto de compose propio
+  (`name: sae-mcp`). Si la carpeta de descargas no es escribible, el
+  contenedor no arranca.
 - [ ] Construir y probar en el servidor (en este entorno no se construyen
   contenedores).
 - [ ] Usuarios de servicio en SAE (rol USER), uno por cliente.
 
 ### Fase 6 — Conexión de agentes
 
-- [ ] Hermes: en `config.yaml` (confirmar las claves en la versión instalada):
+Guía completa en `sae-mcp/docs/conexion-agentes.md`. Las claves de Hermes se
+confirmaron en su documentación: `mcp_servers` va en el nivel superior de
+`~/.hermes/config.yaml`.
+
+- [ ] Hermes: en `config.yaml`:
   ```yaml
   mcp_servers:
     sae:
@@ -337,10 +375,10 @@ Notas de implementación (Fase 2):
 
 ### Fase 7 — Documentación
 
-- [ ] `sae-mcp/README.md`.
-- [ ] `README.md` raíz y `AGENTS.md` (servidor de desarrollo, verificación,
+- [x] `sae-mcp/README.md` y `sae-mcp/docs/conexion-agentes.md`.
+- [x] `README.md` raíz y `AGENTS.md` (servidor de desarrollo, verificación,
   regenerar tipos al cambiar la API).
-- [ ] `ESTADO-ACTUAL.md`.
+- [x] `ESTADO-ACTUAL.md`.
 
 ## 8. Mantenimiento
 
@@ -368,9 +406,12 @@ Si cambian los `@Roles` de algún GET, revisar los prefijos ADMIN de
   `sae-network` para Hermes.
 - **❓3. Modo de descarga por defecto.** Propuesta: `link` para todos y `path`
   sólo para Hermes.
-- **❓4. Puerto interno del backend en producción.** `docker-compose.backend.yml`
-  usa `PORT=3000`; la documentación de la skill decía 3005. Confirmar con
-  `docker ps` antes de fijar `SAE_API_URL`.
+- **✅4. Puerto interno del backend en producción** (resuelto el 16/12/2026).
+  En producción, `docker ps` muestra `sae-backend` con `3305->3005`. El puerto
+  interno es 3005 y es el valor por defecto de `SAE_MCP_API_URL` en
+  `docker-compose.mcp.yml` (`http://sae-backend:3005/api`). Hermes corre en el
+  contenedor `hermes` (`nousresearch/hermes-agent:stable`) con su propio
+  compose. Hay que sumarlo a `sae-network` para que llegue a `sae-mcp`.
 
 - **❓5. Usuarios desactivados en el backend.** `AuthService.validateUser`,
   `login`, `refreshToken` y `JwtStrategy` no chequean `isActive` ni

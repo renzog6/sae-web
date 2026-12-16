@@ -17,6 +17,9 @@ node_modules/
 /sae-data/mysql-data
 /sae-data/mysql-data-97
 /sae-data/backend-data
+# sae-mcp: clientes (tokens y credenciales) y descargas temporales
+/sae-data/mcp
+/sae-data/mcp-downloads
 
 # Archivos de entorno (contienen secretos)
 .env

@@ -1,11 +1,15 @@
 # SAE — guía para agentes
 
 SAE (Sistema de Administración de Empresas) es una aplicación web en un monorepo
-Git con dos aplicaciones:
+Git con dos aplicaciones y un servidor MCP:
 
 - `sae-backend/`: API REST con NestJS 12, Prisma 7 (adaptador MariaDB) y MySQL.
 - `sae-frontend/`: Next.js 16 App Router, React 19, TanStack Query, NextAuth
   (JWT), Zod, shadcn/ui y Tailwind 4.
+- `sae-mcp/`: servidor MCP `sae` (TypeScript, SDK MCP v2, Express) que expone
+  la API a agentes de IA, sólo lectura y descargas. Consume la API REST con un
+  usuario de servicio USER por cliente; nunca toca la base. Ver
+  `sae-mcp/README.md` y `PLAN-MCP-SAE.md`.
 
 Esta es la única guía de reglas del proyecto. La interfaz y la documentación
 están en español (Argentina); los mensajes de commit, en inglés con
@@ -29,8 +33,11 @@ Conventional Commits.
 - La API se llama desde el navegador en `http://192.168.88.91:3305/api`; desde
   Node, en `http://localhost:3305/api`. Swagger: `/api/docs`. Health:
   `/api/health`.
-- Claude Code: `.claude/launch.json` define `sae-backend` y `sae-frontend`;
-  arrancalos con `preview_start`, no con la terminal.
+- MCP: `npm run dev` en `sae-mcp/` (puerto 8765, `POST /mcp`, `GET /health`).
+  Necesita `sae-mcp/.env` y un `clients.json` (ver `sae-mcp/README.md`). Para
+  probarlo, usar un usuario de servicio USER de prueba y borrarlo al terminar.
+- Claude Code: `.claude/launch.json` define `sae-backend`, `sae-frontend` y
+  `sae-mcp`; arrancalos con `preview_start`, no con la terminal.
 - El usuario inicia sesión en el navegador. Para llamar a la API con su sesión,
   desde la página:
   `const s = await fetch('/api/auth/session').then(r => r.json());` y enviar
@@ -89,7 +96,10 @@ Conventional Commits.
 
 Tras cambiar DTOs o controladores: `cd sae-backend && npm run openapi:export`;
 después, `cd sae-frontend && npm run openapi:types` (genera
-`lib/api/schema.d.ts`). Ambos artefactos se versionan.
+`lib/api/schema.d.ts`). Ambos artefactos se versionan. Lo mismo en `sae-mcp`:
+`npm run openapi:types && npm run typecheck`. Si cambian los `@Roles` de un GET,
+revisar los prefijos ADMIN de `sae-mcp/src/api/allowlist.ts` (el test de la
+lista los compara con los controladores).
 
 ## Verificación
 
@@ -98,6 +108,8 @@ después, `cd sae-frontend && npm run openapi:types` (genera
   no lo atribuyas a tu cambio.
 - Frontend: `npm run typecheck` y `npx eslint <archivos tocados>`. El lint
   completo tiene advertencias preexistentes.
+- MCP (`sae-mcp/`): `npm run typecheck`, `npm run lint`, `npm run build` y
+  `npm test`.
 - Cambios sólo de documentación no requieren pruebas.
 - Cambios visibles: probarlos en el navegador contra el backend local y limpiar
   después los datos de prueba creados.

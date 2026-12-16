@@ -1,0 +1,13 @@
+node_modules
+dist
+tmp
+test
+scripts
+coverage
+.env
+.env.*
+!.env.example
+clients.json
+*.log
+.vscode
+.idea

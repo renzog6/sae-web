@@ -9,6 +9,12 @@ export class TireReportsService {
 
   // 📊 1. Vida útil promedio
   async getAverageLifeKm(filter: TireReportFilterDto) {
+    const { count, averageKm } = await this.getAverageLifeReport(filter);
+    return { count, averageKm };
+  }
+
+  /** Vida útil con el detalle por neumático (lo usa la exportación a Excel). */
+  async getAverageLifeReport(filter: TireReportFilterDto) {
     const tires = await this.prisma.tire.findMany({
       where: {
         model: filter.brand
@@ -41,7 +47,7 @@ export class TireReportsService {
     const avgKm =
       report.reduce((sum, r) => sum + (r.km || 0), 0) / (report.length || 1);
 
-    return { count: report.length, averageKm: avgKm };
+    return { count: report.length, averageKm: avgKm, report };
   }
 
   // 💰 2. Costo total por km (compra + recapados)

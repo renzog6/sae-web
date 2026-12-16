@@ -1,5 +1,6 @@
 import createClient from "openapi-fetch";
 import type { SaeSession } from "../auth/sae-session.js";
+import { parseContentDisposition } from "./content-disposition.js";
 import type { paths } from "./schema.js";
 
 export class ApiError extends Error {
@@ -10,6 +11,20 @@ export class ApiError extends Error {
     super(message);
     this.name = "ApiError";
   }
+}
+
+/** El archivo pedido supera el tope de descarga. */
+export class FileTooLargeError extends Error {
+  constructor(readonly maxMb: number) {
+    super(`El archivo supera el límite de ${maxMb} MB`);
+    this.name = "FileTooLargeError";
+  }
+}
+
+export interface BinaryResult {
+  bytes: Buffer;
+  contentType: string;
+  filename?: string;
 }
 
 export function isTimeoutError(error: unknown): boolean {
@@ -40,7 +55,58 @@ export function createApiClient(apiUrl: string, session: SaeSession, timeoutMs =
     fetch: authedFetch,
   });
 
-  return { get: api.GET.bind(api) };
+  const origin = new URL(apiUrl).origin;
+
+  /**
+   * GET binario sobre el mismo fetch con sesión (reintento ante 401 y timeout).
+   * El tope se aplica leyendo el stream: Content-Length primero y, si miente o falta, al pasarse.
+   */
+  async function getBinary(path: string, opts: { query?: Record<string, string | number | undefined>; maxMb: number }): Promise<BinaryResult> {
+    const url = new URL(origin + path);
+    for (const [k, v] of Object.entries(opts.query ?? {})) {
+      if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
+    }
+    const res = await authedFetch(new Request(url, { method: "GET", headers: { accept: "*/*" } }));
+    const maxBytes = opts.maxMb * 1024 * 1024;
+    const maxMb = opts.maxMb;
+    if (!res.ok) {
+      let message = res.statusText;
+      try {
+        const body = (await res.json()) as { message?: string | string[] };
+        message = Array.isArray(body?.message) ? body.message.join("; ") : (body?.message ?? message);
+      } catch {
+        // cuerpo no JSON
+      }
+      throw new ApiError(res.status, message);
+    }
+    const declared = Number(res.headers.get("content-length"));
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      await res.body?.cancel();
+      throw new FileTooLargeError(maxMb);
+    }
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    if (res.body) {
+      const reader = res.body.getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel();
+          throw new FileTooLargeError(maxMb);
+        }
+        chunks.push(value);
+      }
+    }
+    return {
+      bytes: Buffer.concat(chunks),
+      contentType: res.headers.get("content-type")?.split(";")[0]?.trim() || "application/octet-stream",
+      filename: parseContentDisposition(res.headers.get("content-disposition")),
+    };
+  }
+
+  return { get: api.GET.bind(api), getBinary };
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>;

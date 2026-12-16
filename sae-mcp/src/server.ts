@@ -4,6 +4,8 @@ import { createApiClient } from "./api/client.js";
 import type { McpClient } from "./auth/clients.js";
 import { getSession } from "./auth/sae-session.js";
 import type { Config } from "./config.js";
+import { createDownloads, type Downloads } from "./downloads/index.js";
+import { registerDescargas } from "./tools/descargas.js";
 import { registerDocumentos } from "./tools/documentos.js";
 import { registerEmpleados } from "./tools/empleados.js";
 import { registerEmpresas } from "./tools/empresas.js";
@@ -31,15 +33,17 @@ Qué herramienta usar:
 - Empleados: sae_buscar_empleados, sae_empleado, sae_vacaciones_empleado (períodos y saldo), sae_novedades_empleado.
 - Empresas: sae_buscar_empresas y sae_empresa.
 - Tesorería: sae_cajas y sae_movimientos_caja.
-- Archivos: sae_documentos (lista; la descarga llega más adelante).
+- Archivos: sae_documentos (lista).
+- Descargas: sae_descargar_vacaciones_pdf (necesita el id del período que da sae_vacaciones_empleado), sae_descargar_documento (id de sae_documentos), sae_exportar (reportes en Excel) y sae_comprobante_movimiento (id de sae_movimientos_caja).
 - sae_get: sólo como respaldo, para rutas que ninguna otra herramienta cubre.
 
 Cómo trabajar:
 - Buscá primero y pedí el detalle después por id. Las herramientas de detalle aceptan "id" o "q"; si "q" tiene varias coincidencias devuelven candidatos y hay que elegir uno por id.
 - Los listados traen "total" y "mostrando"; si hay más resultados que los mostrados, afiná la búsqueda o subí "limite" (máximo 100).
+- Las descargas devuelven { nombre, tipo, tamanoBytes, url o ruta, venceEn }. La url es de un solo uso y vence a los pocos minutos: usala enseguida y no la pegues en otros lugares ni la compartas. Si viene "ruta", el archivo está en ese camino del disco compartido.
 - Los estados se piden en español (activo, stock, montado, baja...).`;
 
-export function buildServer(client: McpClient, config: Config): McpServer {
+export function buildServer(client: McpClient, config: Config, downloads: Downloads = createDownloads(config)): McpServer {
   const server = new McpServer({ name: "sae", version }, { instructions: INSTRUCTIONS });
   const api = createApiClient(config.SAE_API_URL, getSession(client, config.SAE_API_URL), config.SAE_API_TIMEOUT_MS);
   const ctx = { clientName: client.name, maxChars: config.SAE_MAX_RESPONSE_CHARS };
@@ -51,5 +55,6 @@ export function buildServer(client: McpClient, config: Config): McpServer {
   registerTesoreria(server, api, ctx);
   registerDocumentos(server, api, ctx);
   registerGenerico(server, api, ctx);
+  registerDescargas(server, api, ctx, { client, config, downloads });
   return server;
 }

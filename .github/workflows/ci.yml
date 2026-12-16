@@ -94,6 +94,45 @@ jobs:
           NEXTAUTH_SECRET: ci-only-nextauth-secret
         run: npm run build
 
+  mcp-quality:
+    name: MCP quality
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: sae-mcp/package-lock.json
+
+      - name: Setup npm
+        run: npm install -g npm@${{ env.NPM_VERSION }}
+      - name: Install MCP dependencies
+        working-directory: sae-mcp
+        run: npm ci
+
+      - name: Typecheck MCP
+        working-directory: sae-mcp
+        run: npm run typecheck
+
+      - name: Lint MCP
+        working-directory: sae-mcp
+        run: npm run lint
+
+      - name: Build MCP
+        working-directory: sae-mcp
+        run: npm run build
+
+      # El test de la allowlist lee ../sae-backend/src y openapi.json (están en el checkout).
+      - name: Test MCP
+        working-directory: sae-mcp
+        run: npm test
+
   migrations-and-e2e:
     name: Migrations and e2e
     runs-on: ubuntu-latest

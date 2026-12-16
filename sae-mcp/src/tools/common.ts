@@ -1,7 +1,8 @@
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { ApiError, isTimeoutError, unwrap, type ApiClient } from "../api/client.js";
+import { ApiError, FileTooLargeError, isTimeoutError, unwrap, type ApiClient } from "../api/client.js";
 import { SaeAuthError } from "../auth/sae-session.js";
+import { DownloadStoreError } from "../downloads/store.js";
 import { logToolCall } from "../log.js";
 import type { Raw } from "../mappers/raw.js";
 
@@ -48,6 +49,8 @@ export function errorMessage(error: unknown): { text: string; status: number | s
         return { status: error.status, text: `La API de SAE respondió con error ${error.status}: ${error.message}` };
     }
   }
+  if (error instanceof FileTooLargeError) return { status: "too_large", text: `${error.message}. Pedí algo más acotado o descargalo desde la web de SAE.` };
+  if (error instanceof DownloadStoreError) return { status: "store", text: "No se pudo guardar el archivo en el servidor MCP (sin espacio o sin permisos)." };
   if (isTimeoutError(error)) return { status: "timeout", text: "La API de SAE no respondió a tiempo." };
   if (error instanceof SaeAuthError) return { status: "auth", text: `No se pudo iniciar sesión en SAE: ${error.message}` };
   return { status: "error", text: "No se pudo consultar la API de SAE (sin conexión o error inesperado)." };
