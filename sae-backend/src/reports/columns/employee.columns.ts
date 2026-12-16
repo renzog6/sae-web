@@ -167,4 +167,26 @@ export const EMPLOYEE_COLUMN = {
       data: { alignment: "center" },
     },
   } as ReportColumn,
+  terminationDate: {
+    key: "terminationDate",
+    header: "Fecha Baja",
+    width: 15,
+    type: "date",
+    format: "dd/mm/yyyy",
+    style: {
+      header: { bold: true, alignment: "center" },
+      data: { alignment: "center" },
+    },
+  } as ReportColumn,
+
+  terminationReason: {
+    key: "terminationReason",
+    header: "Motivo Baja",
+    width: 18,
+    type: "string",
+    style: {
+      header: { bold: true, alignment: "center" },
+      data: { alignment: "left" },
+    },
+  } as ReportColumn,
 };

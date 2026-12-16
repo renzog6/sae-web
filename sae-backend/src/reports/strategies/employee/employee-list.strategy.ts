@@ -74,6 +74,8 @@ export class EmployeeListStrategy implements ReportStrategy {
         EMPLOYEE_COLUMN.phone,
         EMPLOYEE_COLUMN.email,
         EMPLOYEE_COLUMN.status,
+        EMPLOYEE_COLUMN.terminationDate,
+        EMPLOYEE_COLUMN.terminationReason,
       ],
 
       metadata: {

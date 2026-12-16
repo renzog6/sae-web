@@ -86,6 +86,19 @@ de desarrollo `3305`.
 
 ## Trabajo completado
 
+- **Baja en la lista y el reporte de empleados** (16/12/2026):
+  - `/employees/list` tiene la columna **Baja** (fecha de baja, ordenable),
+    oculta por defecto.
+  - `useDataTable` combina la visibilidad guardada con la inicial: una
+    columna nueva conserva su valor por defecto aunque haya preferencias
+    guardadas.
+  - El reporte `employee_list` suma **Fecha Baja** y **Motivo Baja** (último
+    `EmployeeTermination`), sólo para empleados `TERMINATED`.
+  - La exportación sigue los filtros de la lista (estado, categoría y
+    puesto) y el botón lo dice: "Exportar activos", "Exportar bajas",
+    "Exportar todos".
+  - Los 6 empleados de baja actuales no tienen registro de
+    `EmployeeTermination` (motivo vacío) y 4 no tienen fecha de baja.
 - **Servidor MCP desplegado en producción** (16/12/2026):
   - `sae-mcp` corre con `docker-compose.mcp.yml` (backend en
     `sae-backend:3005`).

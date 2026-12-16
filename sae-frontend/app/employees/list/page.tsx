@@ -30,6 +30,13 @@ const QUERY_MAPPING = {
   sort: { fullName: "lastName" },
 };
 
+// Texto del botón Exportar según el filtro Estado: deja claro qué se descarga.
+const EXPORT_LABELS: Record<string, string> = {
+  ACTIVE: "Exportar activos",
+  SUSPENDED: "Exportar suspendidos",
+  TERMINATED: "Exportar bajas",
+};
+
 const toOptions = (items: { id: number; name: string }[] = []) =>
   items
     .map((item) => ({ value: String(item.id), label: item.name }))
@@ -83,6 +90,12 @@ function EmployeeList() {
   });
 
   const status = typeof query.status === "string" ? query.status : undefined;
+  // El reporte exporta lo mismo que filtra la lista (estado, categoría y puesto).
+  const exportFilter = {
+    status: status?.toLowerCase(),
+    categoryId: query.categoryId,
+    positionId: query.positionId,
+  };
 
   return (
     <EntityListLayout
@@ -92,8 +105,9 @@ function EmployeeList() {
         <div className="flex items-center gap-2">
           <ReportExportMenu
             reportType={ReportType.EMPLOYEE_LIST}
-            filter={{ status: status?.toLowerCase() }}
+            filter={exportFilter}
             title="Empleados"
+            label={status ? (EXPORT_LABELS[status] ?? "Exportar") : "Exportar todos"}
           />
           <Button asChild>
             <Link href="/employees/new">

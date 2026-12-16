@@ -4,6 +4,14 @@ import { calculateTenure } from "@common/utils/date.util";
 import { formatAddress } from "../utils/address.util";
 import { mapEmployeeStatus } from "../utils/status.util";
 
+const TERMINATION_REASON_LABELS: Record<string, string> = {
+  RESIGNATION: "Renuncia",
+  DISMISSAL: "Despido",
+  RETIREMENT: "Jubilación",
+  END_OF_CONTRACT: "Fin de contrato",
+  OTHER: "Otro",
+};
+
 /**
  * Maps employee list data for reports.
  * @param filters Optional filters (status, categoryId, positionId)
@@ -37,6 +45,8 @@ export class EmployeeListMapper {
         },
         position: true,
         category: true,
+        // Última baja registrada: fecha y motivo de la columna "Baja".
+        terminations: { orderBy: { effectiveDate: "desc" }, take: 1 },
       },
       orderBy: { person: { lastName: "asc" } },
     });
@@ -68,7 +78,27 @@ export class EmployeeListMapper {
         phone: phoneContact?.contact.value || "N/A",
         email: emailContact?.contact.value || "N/A",
         status: employee.status,
+        ...this.terminationFields(employee),
       };
     });
+  }
+
+  /** Fecha y motivo de baja; vacíos si el empleado no está de baja. */
+  private terminationFields(employee: {
+    status: string;
+    endDate: Date | null;
+    terminations: { reason: string; effectiveDate: Date }[];
+  }) {
+    if (employee.status !== "TERMINATED") {
+      return { terminationDate: null, terminationReason: "" };
+    }
+    const termination = employee.terminations[0];
+    const date = employee.endDate ?? termination?.effectiveDate ?? null;
+    return {
+      terminationDate: date ? date.toISOString().split("T")[0] : null,
+      terminationReason: termination
+        ? (TERMINATION_REASON_LABELS[termination.reason] ?? termination.reason)
+        : "",
+    };
   }
 }
