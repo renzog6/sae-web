@@ -101,6 +101,11 @@ export function getEmployeeColumns({
       },
     },
     {
+      accessorKey: "endDate",
+      header: "Baja",
+      cell: ({ row }) => formatDate(row.original.endDate),
+    },
+    {
       accessorKey: "information",
       header: "Info",
       enableSorting: false,

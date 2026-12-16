@@ -82,7 +82,12 @@ export function useDataTable<TData>({
     if (!storageKey) return;
     try {
       const saved = window.localStorage.getItem(STORAGE_PREFIX + storageKey);
-      if (saved) setColumnVisibility(JSON.parse(saved) as VisibilityState);
+      // Se combina con los valores iniciales: una columna nueva, ausente en lo
+      // guardado, conserva su visibilidad por defecto.
+      if (saved) {
+        const parsed = JSON.parse(saved) as VisibilityState;
+        setColumnVisibility((current) => ({ ...current, ...parsed }));
+      }
     } catch {
       // localStorage no disponible o valor inválido: se usan los valores iniciales.
     }

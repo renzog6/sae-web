@@ -78,6 +78,7 @@ function EmployeeList() {
     columns,
     state,
     storageKey: "employees",
+    initialColumnVisibility: { endDate: false },
     getRowId: (row) => String(row.id),
   });
 
