@@ -29,7 +29,19 @@ import {
 export interface AuthenticatedUser {
   id: number;
   role: string;
+  /** Empresa por defecto del usuario (JwtStrategy). */
   companyId?: number;
+  /**
+   * Empresas del alcance del pedido (habilitadas ∩ activa), las pone
+   * `CompanyScopeService.scopedUser`. Sin ellas, sólo `companyId`.
+   */
+  companyIds?: number[];
+}
+
+/** Empresas sobre las que un no-ADMIN puede operar. */
+export function accessibleCompanyIds(user: AuthenticatedUser): number[] {
+  if (user.companyIds) return user.companyIds;
+  return user.companyId != null ? [user.companyId] : [];
 }
 
 export interface ServerFileFilter {
@@ -69,7 +81,10 @@ export class ServerFilesService {
     user: AuthenticatedUser,
   ) {
     if (user.role === "ADMIN") return;
-    if (ownerCompanyId == null || ownerCompanyId !== user.companyId) {
+    if (
+      ownerCompanyId == null ||
+      !accessibleCompanyIds(user).includes(ownerCompanyId)
+    ) {
       throw new ForbiddenException("No tenés acceso a este archivo");
     }
   }
@@ -92,7 +107,11 @@ export class ServerFilesService {
     try {
       const strategy = this.storageFactory.getStrategy(dto.entityType);
       const ownerCompanyId = await strategy.getOwnerCompanyId(dto.entityId);
-      if (user.role !== "ADMIN" && ownerCompanyId !== user.companyId) {
+      if (
+        user.role !== "ADMIN" &&
+        (ownerCompanyId == null ||
+          !accessibleCompanyIds(user).includes(ownerCompanyId))
+      ) {
         throw new ForbiddenException(
           "No podés subir archivos a una entidad de otra empresa",
         );
@@ -283,11 +302,12 @@ export class ServerFilesService {
     };
 
     if (user.role !== "ADMIN") {
-      if (user.companyId == null) return { data: [] };
+      const ids = accessibleCompanyIds(user);
+      if (ids.length === 0) return { data: [] };
       where.OR = [
-        { companyId: user.companyId },
-        { employee: { companyId: user.companyId } },
-        { equipment: { companyId: user.companyId } },
+        { companyId: { in: ids } },
+        { employee: { companyId: { in: ids } } },
+        { equipment: { companyId: { in: ids } } },
       ];
     }
 

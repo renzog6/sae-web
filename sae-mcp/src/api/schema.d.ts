@@ -82,6 +82,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/users/me/companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Empresas habilitadas del usuario actual y empresa activa */
+        get: operations["UsersController_getMyCompanies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/me/active-company": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Guardar la empresa activa del usuario actual (null = Todas) */
+        put: operations["UsersController_setMyActiveCompany"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/{id}/companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Empresas habilitadas de un usuario */
+        get: operations["UsersController_getUserCompanies"];
+        /**
+         * Reemplazar las empresas habilitadas de un usuario
+         * @description Todas deben ser empresas propias. Un USER necesita al menos una e incluir su empresa por defecto. Para un ADMIN se acepta pero no tiene efecto: accede a todas las empresas propias.
+         */
+        put: operations["UsersController_setUserCompanies"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users/{id}": {
         parameters: {
             query?: never;
@@ -217,90 +272,6 @@ export interface paths {
          * @description Permanently deletes an item from the database. This action cannot be undone.
          */
         delete: operations["CompaniesController_hardDelete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/business-subcategories": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List all items with pagination
-         * @description Retrieves a paginated list of items based on query parameters such as page, limit, search, and filters.
-         */
-        get: operations["BusinessSubcategoriesController_findAll"];
-        put?: never;
-        post: operations["BusinessSubcategoriesController_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/business-subcategories/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get item by ID
-         * @description Retrieves a specific item by its unique identifier.
-         */
-        get: operations["BusinessSubcategoriesController_findOne"];
-        put: operations["BusinessSubcategoriesController_update"];
-        post?: never;
-        /**
-         * Delete item (soft delete if applicable)
-         * @description Deletes an item by ID. If the model supports soft deletion, the item will be marked as deleted rather than permanently removed.
-         */
-        delete: operations["BusinessSubcategoriesController_remove"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/business-subcategories/{id}/restore": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Restore soft-deleted item
-         * @description Restores a previously soft-deleted item, making it active again.
-         */
-        patch: operations["BusinessSubcategoriesController_restore"];
-        trace?: never;
-    };
-    "/api/business-subcategories/{id}/force": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Permanently delete item
-         * @description Permanently deletes an item from the database. This action cannot be undone.
-         */
-        delete: operations["BusinessSubcategoriesController_hardDelete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -562,6 +533,50 @@ export interface paths {
          * @description Deletes an equipment record.
          */
         delete: operations["EquipmentController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/equipments/{id}/ownerships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List equipment ownership periods
+         * @description Períodos de titularidad del equipo, del más reciente al más viejo.
+         */
+        get: operations["EquipmentController_findOwnerships"];
+        put?: never;
+        /**
+         * Change equipment owner
+         * @description Cierra el período de titularidad abierto, abre uno nuevo y actualiza el titular actual del equipo. La empresa debe ser propia.
+         */
+        post: operations["EquipmentController_changeOwner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/equipments/{id}/ownerships/last": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Undo last owner change
+         * @description Borra el período abierto (si no es el inicial), reabre el anterior y restituye el titular.
+         */
+        delete: operations["EquipmentController_undoLastOwnerChange"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4629,7 +4644,7 @@ export interface paths {
         };
         /**
          * Resumen del tablero de inicio
-         * @description Conteos de personal, equipos y neumáticos. Para ADMIN suma tesorería pendiente, el estado de la liquidación del mes anterior y los saldos de las cuentas del personal.
+         * @description Conteos de personal, equipos y neumáticos. Respeta la empresa activa (X-Company-Id); sin encabezado, consolidado. Para ADMIN suma tesorería pendiente, el estado de la liquidación del mes anterior y los saldos de las cuentas del personal.
          */
         get: operations["DashboardController_summary"];
         put?: never;
@@ -4734,6 +4749,48 @@ export interface components {
             lastLoginAt?: string | null;
             /** @example true */
             isActive: boolean;
+        };
+        EnabledCompany: {
+            id: number;
+            name: string;
+            cuit: string;
+        };
+        MyCompaniesData: {
+            companies: components["schemas"]["EnabledCompany"][];
+            /** @description Empresa activa guardada (null = Todas) */
+            activeCompanyId: number | null;
+            /** @description Empresa por defecto del usuario */
+            defaultCompanyId: number;
+        };
+        MyCompaniesResponse: {
+            data: components["schemas"]["MyCompaniesData"];
+        };
+        SetActiveCompanyDto: {
+            /**
+             * @description Empresa activa (debe estar habilitada) o null para 'Todas'
+             * @example 1
+             */
+            companyId: number | null;
+        };
+        UserCompaniesData: {
+            /** @description Empresas habilitadas del usuario (un ADMIN: todas las propias) */
+            companies: components["schemas"]["EnabledCompany"][];
+            defaultCompanyId: number;
+            /** @description true si el usuario es ADMIN (acceso total) */
+            isAdmin: boolean;
+        };
+        UserCompaniesResponse: {
+            data: components["schemas"]["UserCompaniesData"];
+        };
+        UpdateUserCompaniesDto: {
+            /**
+             * @description Empresas propias habilitadas. Para un USER no puede ser vacía y debe incluir su empresa por defecto. Para un ADMIN se acepta pero no tiene efecto: un ADMIN accede a todas las empresas propias.
+             * @example [
+             *       1,
+             *       2
+             *     ]
+             */
+            companyIds: number[];
         };
         CreateUserDto: {
             /**
@@ -4852,10 +4909,18 @@ export interface components {
             /** @description Información adicional */
             information?: string;
             /**
-             * @description ID de rubro/categoría
-             * @example 1
+             * @description IDs de los rubros de la empresa. Reemplaza el conjunto completo; [] los quita todos
+             * @example [
+             *       1,
+             *       2
+             *     ]
              */
-            businessCategoryId?: number;
+            businessCategoryIds?: number[];
+            /**
+             * @description Empresa propia del grupo (no un tercero)
+             * @example false
+             */
+            isOwn?: boolean;
         };
         UpdateCompanyDto: {
             /**
@@ -4873,56 +4938,18 @@ export interface components {
             /** @description Información adicional */
             information?: string;
             /**
-             * @description ID de rubro/categoría; null quita el rubro
-             * @example 1
+             * @description IDs de los rubros de la empresa. Reemplaza el conjunto completo; [] los quita todos
+             * @example [
+             *       1,
+             *       2
+             *     ]
              */
-            businessCategoryId?: number | null;
-        };
-        CreateBusinessSubCategoryDto: {
+            businessCategoryIds?: number[];
             /**
-             * @description Nombre de la subcategoría
-             * @example Obra civil
+             * @description Empresa propia del grupo (no un tercero)
+             * @example false
              */
-            name: string;
-            /** @description Descripción */
-            description?: string;
-            /**
-             * @description ID de categoría padre
-             * @example 1
-             */
-            businessCategoryId: number;
-            /**
-             * @description Estado activo de la subcategoría
-             * @example true
-             */
-            isActive?: boolean;
-        };
-        UpdateBusinessSubCategoryDto: {
-            /** @description Nombre de la subcategoría */
-            name?: string;
-            /** @description Descripción */
-            description?: string;
-            /** @description ID de categoría padre */
-            businessCategoryId?: number;
-            /**
-             * @description Estado activo de la subcategoría
-             * @example true
-             */
-            isActive?: boolean;
-        };
-        PaginationMetaDto: {
-            /** @description Total number of records available */
-            total: number;
-            /** @description Current page number (1-based) */
-            page: number;
-            /** @description Number of records per page */
-            limit: number;
-            /** @description Total number of pages available */
-            totalPages: number;
-        };
-        PaginationResponseDto: {
-            data: unknown[][];
-            meta: components["schemas"]["PaginationMetaDto"];
+            isOwn?: boolean;
         };
         CreateBusinessCategoryDto: {
             /**
@@ -4971,6 +4998,20 @@ export interface components {
              * @example 2024-01-01T00:00:00.000Z
              */
             deletedAt?: string;
+        };
+        PaginationMetaDto: {
+            /** @description Total number of records available */
+            total: number;
+            /** @description Current page number (1-based) */
+            page: number;
+            /** @description Number of records per page */
+            limit: number;
+            /** @description Total number of pages available */
+            totalPages: number;
+        };
+        PaginationResponseDto: {
+            data: unknown[][];
+            meta: components["schemas"]["PaginationMetaDto"];
         };
         CreateContactDto: {
             /**
@@ -5111,6 +5152,56 @@ export interface components {
             modelId?: number | null;
             /** @description Equipment version ID (must belong to modelId) */
             versionId?: number | null;
+        };
+        EquipmentOwnershipCompany: {
+            id: number;
+            name: string;
+            cuit: string;
+        };
+        EquipmentOwnershipUser: {
+            id: number;
+            name: string;
+        };
+        EquipmentOwnership: {
+            id: number;
+            equipmentId: number;
+            companyId: number;
+            company: components["schemas"]["EquipmentOwnershipCompany"];
+            /**
+             * Format: date-time
+             * @description null = desde siempre o desconocido
+             */
+            startDate?: string | null;
+            /**
+             * Format: date-time
+             * @description null = titular actual
+             */
+            endDate?: string | null;
+            /** @enum {string} */
+            reason: "INITIAL" | "PURCHASE" | "TRANSFER" | "INHERITANCE" | "OTHER";
+            observation?: string | null;
+            userId?: number | null;
+            user?: components["schemas"]["EquipmentOwnershipUser"] | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CreateEquipmentOwnershipDto: {
+            /** @description Nueva empresa titular (debe ser propia) */
+            companyId: number;
+            /**
+             * @description Fecha desde la que rige el nuevo titular (AAAA-MM-DD)
+             * @example 2026-12-16
+             */
+            startDate: string;
+            /**
+             * @description Motivo del cambio
+             * @enum {string}
+             */
+            reason: "TRANSFER" | "INHERITANCE" | "PURCHASE" | "OTHER";
+            /** @description Observación */
+            observation?: string;
         };
         CreateEmployeeIncidentDto: {
             /**
@@ -7113,6 +7204,94 @@ export interface operations {
             };
         };
     };
+    UsersController_getMyCompanies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCompaniesResponse"];
+                };
+            };
+        };
+    };
+    UsersController_setMyActiveCompany: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetActiveCompanyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCompaniesResponse"];
+                };
+            };
+        };
+    };
+    UsersController_getUserCompanies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserCompaniesResponse"];
+                };
+            };
+        };
+    };
+    UsersController_setUserCompanies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateUserCompaniesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserCompaniesResponse"];
+                };
+            };
+        };
+    };
     UsersController_findOne: {
         parameters: {
             query?: never;
@@ -7277,8 +7456,12 @@ export interface operations {
                 sortBy?: string;
                 /** @description Sort direction. Used only with sortBy */
                 sortOrder?: "asc" | "desc";
-                /** @description Filter by Business Category ID */
+                /** @description Filtra por empresas que tienen este rubro */
                 businessCategoryId?: number;
+                /** @description Filtra por empresas que tienen alguno de estos rubros (IDs separados por coma) */
+                businessCategoryIds?: string;
+                /** @description Filter by own company (true) or third party (false) */
+                isOwn?: boolean;
                 /** @description Filter by name (contains) */
                 name?: string;
                 /** @description Filter by business name (contains) */
@@ -7436,232 +7619,6 @@ export interface operations {
         };
     };
     CompaniesController_hardDelete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Unique identifier of the item to permanently delete */
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successfully permanently deleted the item */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Invalid ID provided for permanent deletion */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Item not found with the specified ID */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    BusinessSubcategoriesController_findAll: {
-        parameters: {
-            query?: {
-                /** @description Soft delete filter */
-                deleted?: "exclude" | "only" | "include";
-                /** @description Page number (1-based) */
-                page?: number;
-                /** @description Items per page. If set to 0, pagination is disabled */
-                limit?: number;
-                /** @description Search query */
-                q?: string;
-                /** @description Field to sort by. Each list accepts its own fields; an unknown field returns 400 */
-                sortBy?: string;
-                /** @description Sort direction. Used only with sortBy */
-                sortOrder?: "asc" | "desc";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successfully retrieved paginated items */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginationResponseDto"];
-                };
-            };
-            /** @description Invalid query parameters provided */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    BusinessSubcategoriesController_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateBusinessSubCategoryDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    BusinessSubcategoriesController_findOne: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Unique identifier of the item */
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successfully retrieved the item */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            /** @description Invalid ID format provided */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Item not found with the specified ID */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    BusinessSubcategoriesController_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateBusinessSubCategoryDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    BusinessSubcategoriesController_remove: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Unique identifier of the item to delete */
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successfully deleted the item */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Invalid ID provided for deletion */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Item not found with the specified ID */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    BusinessSubcategoriesController_restore: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Unique identifier of the soft-deleted item to restore */
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successfully restored the item */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Invalid ID provided or item cannot be restored */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Soft-deleted item not found with the specified ID */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    BusinessSubcategoriesController_hardDelete: {
         parameters: {
             query?: never;
             header?: never;
@@ -8365,6 +8322,73 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    EquipmentController_findOwnerships: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EquipmentOwnership"][];
+                };
+            };
+        };
+    };
+    EquipmentController_changeOwner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateEquipmentOwnershipDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EquipmentOwnership"];
+                };
+            };
+        };
+    };
+    EquipmentController_undoLastOwnerChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EquipmentOwnership"];
+                };
             };
         };
     };

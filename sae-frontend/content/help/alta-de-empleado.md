@@ -20,7 +20,7 @@ El alta pide una **categoría** y un **puesto**. Si todavía no existen, crealos
 
 1. Entrá en **Personal › Empleados** y tocá **Nuevo empleado**.
 2. Completá los **datos personales**: nombre, apellido, fecha de nacimiento, DNI, CUIL, género y estado civil. Todos son obligatorios.
-3. Completá los **datos laborales**: fecha de ingreso, categoría y puesto.
+3. Completá los **datos laborales**: empresa, fecha de ingreso, categoría y puesto. La **empresa** viene preseleccionada con la que tenés elegida en el selector de la barra superior (o, con **Todas las empresas**, la tuya por defecto); podés cambiarla por cualquier empresa propia.
 4. Si querés, agregá una nota en **Información**.
 5. Tocá **Guardar**.
 

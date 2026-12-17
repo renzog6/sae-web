@@ -27,10 +27,13 @@ export function getEmployeeColumns({
   onView,
   categoryOptions,
   positionOptions,
+  showCompany = false,
 }: {
   onView: (employee: Employee) => void;
   categoryOptions: DataTableOption[];
   positionOptions: DataTableOption[];
+  /** Con "Todas las empresas" activa: muestra la empresa de cada empleado. */
+  showCompany?: boolean;
 }): ColumnDef<Employee>[] {
   return [
     {
@@ -55,6 +58,17 @@ export function getEmployeeColumns({
       cell: ({ row }) => formatText(row.original.person?.cuil),
       meta: { filter: headerTextFilter() },
     },
+    ...(showCompany
+      ? [
+          {
+            id: "company",
+            header: "Empresa",
+            accessorFn: (row: Employee) => row.company?.name ?? "",
+            cell: ({ row }: { row: { original: Employee } }) =>
+              formatText(row.original.company?.name),
+          } satisfies ColumnDef<Employee>,
+        ]
+      : []),
     {
       accessorKey: "hireDate",
       header: "Ingreso",

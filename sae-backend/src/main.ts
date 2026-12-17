@@ -44,6 +44,8 @@ async function bootstrap() {
     origin: allowedOrigins,
     credentials: true,
     methods: ["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE", "OPTIONS"],
+    // Sin `allowedHeaders` se reflejan los del preflight, así que pasan
+    // `Authorization`, `Content-Type` y `X-Company-Id` (empresa activa).
     // El front lee el nombre real del archivo en las descargas.
     exposedHeaders: ["Content-Disposition"],
   });

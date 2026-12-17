@@ -17,13 +17,13 @@ si `q` tiene varias coincidencias devuelven candidatos para elegir por id.
 | Herramienta | Qué hace | API |
 |---|---|---|
 | `sae_tablero` | Resumen general | `GET /api/dashboard/summary` |
-| `sae_buscar_equipos` | Busca equipos (`q`, `estado`, `tipoId`, `categoriaId`) | `GET /api/equipments` |
+| `sae_buscar_equipos` | Busca equipos (`q`, `estado`, `tipoId`, `categoriaId`, `empresaId`) | `GET /api/equipments` |
 | `sae_equipo` | Detalle y neumáticos montados por posición | `/api/equipments`, `/api/equipment-axles/positions/equipment/{id}`, `/api/tires/assignments/open` |
 | `sae_stock_neumaticos` | Stock por medida vs. demanda de la flota | `GET /api/tires/stock/summary` |
 | `sae_buscar_neumaticos` | Busca neumáticos (`q`, `estado`, `medida`) | `GET /api/tires`, `/api/tires/sizes` |
 | `sae_neumaticos_por_equipo` | Resumen de neumáticos por equipo | `GET /api/equipment-axles/summary/equipment` |
 | `sae_reporte_neumaticos` | vida-util, costo-km, ranking-marcas, recapados | `GET /api/tires/reports/*` |
-| `sae_buscar_empleados` | Busca empleados (sin datos personales) | `GET /api/employees` |
+| `sae_buscar_empleados` | Busca empleados (sin datos personales; filtro opcional `empresaId`) | `GET /api/employees` |
 | `sae_empleado` | Ficha; DNI, CUIL, domicilio y contactos sólo con `datosPersonales`; nunca banco ni alimentos | `GET /api/employees/{id}` |
 | `sae_vacaciones_empleado` | Períodos con id y resumen por año (asignados, tomados, saldo) | `GET /api/employees/{id}` |
 | `sae_novedades_empleado` | Novedades (`tipo`, `desde`, `hasta`) | `GET /api/employee-incidents/by-employee/{id}` |

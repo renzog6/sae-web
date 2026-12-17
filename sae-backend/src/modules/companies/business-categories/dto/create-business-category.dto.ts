@@ -5,6 +5,7 @@ import {
   IsString,
   IsBoolean,
   IsDateString,
+  MaxLength,
 } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
 
@@ -15,6 +16,7 @@ export class CreateBusinessCategoryDto {
   })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(60, { message: "El nombre debe tener máximo 60 caracteres" })
   name: string;
 
   @ApiProperty({

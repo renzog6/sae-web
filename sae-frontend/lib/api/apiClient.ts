@@ -2,6 +2,11 @@
 
 import { getSession, signOut } from "next-auth/react";
 import { AuthResponse, LoginCredentials } from "@/lib/types/core/auth";
+import {
+  COMPANY_FORBIDDEN_MESSAGE,
+  getActiveCompanyId,
+  resetActiveCompany,
+} from "@/lib/api/active-company";
 
 // Timeout predeterminado para solicitudes (10 segundos)
 const REQUEST_TIMEOUT = 10000;
@@ -99,18 +104,20 @@ export class ApiClient {
   private static async getSessionData(): Promise<{
     accessToken: string | null;
     refreshToken: string | null;
+    userId: number | null;
   }> {
     try {
       const session = await getSession();
       return {
         accessToken: session?.accessToken || null,
         refreshToken: session?.refreshToken || null,
+        userId: session?.user?.id ?? null,
       };
     } catch (error) {
       if (process.env.NODE_ENV === "development") {
         console.error("Error al obtener sesión:", error);
       }
-      return { accessToken: null, refreshToken: null };
+      return { accessToken: null, refreshToken: null, userId: null };
     }
   }
 
@@ -214,13 +221,14 @@ export class ApiClient {
   private static async request<T>(
     url: string,
     options: RequestInit,
-    retry = false
+    retry = false,
+    companyReset = false
   ): Promise<T> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
 
     try {
-      const { accessToken } = await this.getSessionData();
+      const { accessToken, userId } = await this.getSessionData();
       const headers: Record<string, string> = {};
 
       // Only set Content-Type for non-FormData requests
@@ -237,6 +245,12 @@ export class ApiClient {
         headers["Authorization"] = `Bearer ${accessToken}`;
       }
 
+      // Empresa activa (filtro por empresa): con "Todas" no se envía.
+      const activeCompanyId = getActiveCompanyId(userId);
+      if (activeCompanyId && !headers["X-Company-Id"]) {
+        headers["X-Company-Id"] = String(activeCompanyId);
+      }
+
       const response = await fetch(url, {
         ...options,
         headers,
@@ -251,7 +265,7 @@ export class ApiClient {
           try {
             const newAccessToken = await this.refreshAccessToken();
             headers["Authorization"] = `Bearer ${newAccessToken}`;
-            return this.request<T>(url, { ...options, headers }, true);
+            return this.request<T>(url, { ...options, headers }, true, companyReset);
           } catch {
             // refresh ya hace logout
             throw new Error("Sesión expirada");
@@ -265,6 +279,21 @@ export class ApiClient {
         }
 
         const errorData = await response.json().catch(() => ({}));
+
+        // La empresa activa ya no está habilitada: se vuelve a "Todas" y se
+        // reintenta una vez sin el encabezado.
+        if (
+          response.status === 403 &&
+          !companyReset &&
+          userId &&
+          headers["X-Company-Id"] &&
+          errorData.message === COMPANY_FORBIDDEN_MESSAGE
+        ) {
+          resetActiveCompany(userId);
+          delete headers["X-Company-Id"];
+          return this.request<T>(url, { ...options, headers }, retry, true);
+        }
+
         throw new Error(
           errorData.message ||
             `Error ${response.status}: ${response.statusText}`
@@ -316,13 +345,14 @@ export class ApiClient {
   private static async requestBlob(
     url: string,
     options: RequestInit,
-    retry = false
+    retry = false,
+    companyReset = false
   ): Promise<Blob> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
 
     try {
-      const { accessToken } = await this.getSessionData();
+      const { accessToken, userId } = await this.getSessionData();
       const headers: Record<string, string> = {};
 
       // Set Content-Type for non-FormData requests
@@ -339,6 +369,12 @@ export class ApiClient {
         headers["Authorization"] = `Bearer ${accessToken}`;
       }
 
+      // Empresa activa (filtro por empresa): con "Todas" no se envía.
+      const activeCompanyId = getActiveCompanyId(userId);
+      if (activeCompanyId && !headers["X-Company-Id"]) {
+        headers["X-Company-Id"] = String(activeCompanyId);
+      }
+
       const response = await fetch(url, {
         ...options,
         headers,
@@ -353,7 +389,7 @@ export class ApiClient {
           try {
             const newAccessToken = await this.refreshAccessToken();
             headers["Authorization"] = `Bearer ${newAccessToken}`;
-            return this.requestBlob(url, { ...options, headers }, true);
+            return this.requestBlob(url, { ...options, headers }, true, companyReset);
           } catch {
             // refresh ya hace logout
             throw new Error("Sesión expirada");
@@ -367,6 +403,21 @@ export class ApiClient {
         }
 
         const errorData = await response.json().catch(() => ({}));
+
+        // La empresa activa ya no está habilitada: se vuelve a "Todas" y se
+        // reintenta una vez sin el encabezado.
+        if (
+          response.status === 403 &&
+          !companyReset &&
+          userId &&
+          headers["X-Company-Id"] &&
+          errorData.message === COMPANY_FORBIDDEN_MESSAGE
+        ) {
+          resetActiveCompany(userId);
+          delete headers["X-Company-Id"];
+          return this.requestBlob(url, { ...options, headers }, retry, true);
+        }
+
         throw new Error(
           errorData.message ||
             `Error ${response.status}: ${response.statusText}`

@@ -27,7 +27,6 @@ async function main() {
     addresses: () => prisma.address.findMany(),
     brands: () => prisma.brand.findMany(),
     businessCategories: () => prisma.businessCategory.findMany(),
-    businessSubCategories: () => prisma.businessSubCategory.findMany(),
     cities: () => prisma.city.findMany(),
     companies: () => prisma.company.findMany(),
     contactLinks: () => prisma.contactLink.findMany(),

@@ -8,3 +8,4 @@ export * from "./equipment-categories.service";
 export * from "./equipment-axles.service";
 export * from "./equipment-transactions.service";
 export * from "./axle-templates.service";
+export * from "./equipment-ownerships.service";

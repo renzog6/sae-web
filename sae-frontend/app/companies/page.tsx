@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Building2, Tags, Layers, ChevronRight } from "lucide-react";
+import { Building2, Tags, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import {
   Card,
@@ -23,24 +23,14 @@ const companySections = [
     hoverBg: "group-hover:bg-blue-600",
   },
   {
-    title: "Categorías de Empresas",
-    description: "Administra las categorías de empresas.",
+    title: "Rubros",
+    description: "Administra los rubros de las empresas.",
     icon: Tags,
     href: "/companies/business-categories",
     color: "text-indigo-600",
     bgColor: "bg-indigo-50",
     hoverColor: "group-hover:text-indigo-700",
     hoverBg: "group-hover:bg-indigo-600",
-  },
-  {
-    title: "Subcategorías de Empresas",
-    description: "Gestiona las subcategorías de empresas.",
-    icon: Layers,
-    href: "/companies/business-subcategories",
-    color: "text-purple-600",
-    bgColor: "bg-purple-50",
-    hoverColor: "group-hover:text-purple-700",
-    hoverBg: "group-hover:bg-purple-600",
   },
 ];
 
@@ -58,8 +48,7 @@ export default function CompaniesMainPage() {
             Gestión de Empresas
           </h1>
           <p className="text-zinc-500">
-            Administra todas las empresas, categorías y subcategorías de tu
-            sistema.
+            Administra todas las empresas y sus rubros.
           </p>
         </div>
       </motion.div>

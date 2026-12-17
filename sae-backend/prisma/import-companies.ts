@@ -353,7 +353,7 @@ interface ExistingCompany {
   name: string;
   businessName: string | null;
   information: string | null;
-  businessCategoryId: number | null;
+  businessCategories: Array<{ businessCategoryId: number }>;
   deletedAt: Date | null;
   addresses: Array<{ cityId: number; street: string | null; number: string | null }>;
   contacts: Array<{ contact: { type: string; value: string } }>;
@@ -519,7 +519,7 @@ export function planImport(
       data.information = information;
       fills.push("information");
     }
-    if (found.businessCategoryId == null && categoryId !== undefined) {
+    if (found.businessCategories.length === 0 && categoryId !== undefined) {
       data.businessCategoryId = categoryId;
       fills.push("businessCategoryId");
     }
@@ -668,7 +668,13 @@ async function applyPlan(
                 businessName: p.data.businessName,
                 information: p.data.information,
                 isActive: p.data.isActive,
-                businessCategoryId: p.data.businessCategoryId,
+                ...(p.data.businessCategoryId !== undefined
+                  ? {
+                      businessCategories: {
+                        create: [{ businessCategoryId: p.data.businessCategoryId }],
+                      },
+                    }
+                  : {}),
                 ...(addressData ? { addresses: { create: [addressData] } } : {}),
                 ...(p.contacts.length
                   ? { contacts: { create: contactsCreate(p.contacts) } }
@@ -676,10 +682,18 @@ async function applyPlan(
               },
             });
           } else {
+            const { businessCategoryId: fillCategoryId, ...rest } = p.data;
             await tx.company.update({
               where: { id: p.existingId },
               data: {
-                ...p.data,
+                ...rest,
+                ...(fillCategoryId !== undefined
+                  ? {
+                      businessCategories: {
+                        create: [{ businessCategoryId: fillCategoryId }],
+                      },
+                    }
+                  : {}),
                 ...(addressData ? { addresses: { create: [addressData] } } : {}),
                 ...(p.contacts.length
                   ? { contacts: { create: contactsCreate(p.contacts) } }
@@ -779,7 +793,7 @@ async function main() {
           name: true,
           businessName: true,
           information: true,
-          businessCategoryId: true,
+          businessCategories: { select: { businessCategoryId: true } },
           deletedAt: true,
           addresses: { select: { cityId: true, street: true, number: true } },
           contacts: { select: { contact: { select: { type: true, value: true } } } },

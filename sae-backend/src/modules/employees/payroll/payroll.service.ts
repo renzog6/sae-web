@@ -33,6 +33,7 @@ import {
   suggestedCash,
 } from "./payroll.math";
 import { PayrollReportService } from "./payroll-report.service";
+import { assertOwnCompany } from "@common/utils/own-company";
 
 const USER_SELECT = { select: { id: true, name: true, username: true } } as const;
 
@@ -91,10 +92,15 @@ export class PayrollService {
     private readonly treasury: TreasuryService,
   ) {}
 
-  async list(query: ListPayrollRunsQueryDto) {
+  /**
+   * @param activeCompanyId Empresa activa (X-Company-Id); sólo filtra si el
+   *   pedido no trae `companyId` explícito. null = "Todas".
+   */
+  async list(query: ListPayrollRunsQueryDto, activeCompanyId: number | null = null) {
+    const companyId = query.companyId ?? activeCompanyId;
     const runs = await this.prisma.payrollRun.findMany({
       where: {
-        ...(query.companyId ? { companyId: query.companyId } : {}),
+        ...(companyId ? { companyId } : {}),
         ...(query.periodYear ? { periodYear: query.periodYear } : {}),
       },
       include: {
@@ -155,6 +161,7 @@ export class PayrollService {
       select: { id: true },
     });
     if (!company) throw new NotFoundException("Empresa no encontrada");
+    await assertOwnCompany(this.prisma, dto.companyId);
 
     const { first, last } = periodBounds(dto.periodYear, dto.periodMonth);
     if (first > todayDateOnly()) {

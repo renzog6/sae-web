@@ -20,6 +20,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { OwnCompanySelect } from "@/components/forms/own-company-select";
 import { EmptyState, PanelCard } from "@/components/treasury/treasury-ui";
 import { AddressDialog } from "@/components/addresses/address-dialog";
 import { ContactDialog } from "@/components/contacts/contact-dialog";
@@ -134,7 +135,7 @@ export function EmployeeEditForm({
   const employeeDefaults = useMemo(() => {
     const base = employeeToUpdateForm(employee);
     return {
-      companyId: base.companyId ?? 1,
+      companyId: base.companyId,
       employeeCode: base.employeeCode,
       information: base.information,
       status: base.status ?? EmployeeStatus.ACTIVE,
@@ -441,6 +442,23 @@ export function EmployeeEditForm({
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <FormField
+                control={form.control}
+                name="companyId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Empresa</FormLabel>
+                    <FormControl>
+                      <OwnCompanySelect
+                        value={field.value}
+                        onChange={field.onChange}
+                        currentCompany={employee.company ?? null}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <FormField
                 control={form.control}
                 name="employeeCode"

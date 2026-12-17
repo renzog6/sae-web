@@ -55,3 +55,5 @@ Subí la factura en la ficha del equipo, en **Documentos**, con el tipo **Factur
 - en **Historial › Compras y ventas**, debajo de la operación.
 
 Una compra muestra las facturas de compra del equipo y una venta, las de venta. Si el equipo tiene varias, aparece un botón por cada una, con el nombre del archivo.
+
+> **Ojo con la empresa activa:** si tenés elegida una empresa en el selector de la barra superior, el listado y los equipos para elegir son sólo los de esa empresa (por titular). Para operar con un equipo de otro titular, elegí **Todas las empresas**.

@@ -3,6 +3,8 @@
 import { Suspense, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
+import { useMyCompanies } from "@/lib/hooks/useActiveCompany";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -59,14 +61,20 @@ function EquipmentList() {
     [typesResponse?.data],
   );
 
+  // Con "Todas las empresas" se muestra el titular de cada equipo.
+  const { status: sessionStatus } = useSession();
+  const myCompanies = useMyCompanies(sessionStatus === "authenticated");
+  const showCompany = myCompanies.data ? myCompanies.data.activeCompanyId == null : false;
+
   const columns = useMemo(
     () =>
       getEquipmentColumns({
         onView: (item) => router.push(`/equipments/${item.id}`),
         categoryOptions,
         typeOptions,
+        showCompany,
       }),
-    [router, categoryOptions, typeOptions],
+    [router, categoryOptions, typeOptions, showCompany],
   );
 
   const state = useUrlTableState({

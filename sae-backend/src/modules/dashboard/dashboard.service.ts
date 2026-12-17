@@ -11,6 +11,8 @@ import {
 import { PrismaService } from "@prisma/prisma.service";
 import { todayDateOnly } from "../employees/employee-accounts/employee-account.math";
 
+type CompanyFilter = { companyId?: { in: number[] } | number };
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -21,7 +23,12 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export class DashboardService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async summary(role: string | undefined) {
+  /**
+   * @param company Filtro por empresa (`CompanyScopeService.filterWhere`):
+   *   `{}` = consolidado (ADMIN con "Todas"). Los neumáticos y el total de
+   *   empresas no se filtran.
+   */
+  async summary(role: string | undefined, company: CompanyFilter = {}) {
     const today = todayDateOnly();
     const tomorrow = new Date(today.getTime() + DAY_MS);
     const isAdmin = role === "ADMIN";
@@ -30,7 +37,7 @@ export class DashboardService {
       await Promise.all([
         this.prisma.employee.groupBy({
           by: ["status"],
-          where: { deletedAt: null },
+          where: { deletedAt: null, ...company },
           _count: { _all: true },
         }),
         this.prisma.employeeVacation.count({
@@ -38,13 +45,13 @@ export class DashboardService {
             type: "TAKEN",
             startDate: { lt: tomorrow },
             endDate: { gte: today },
-            employee: { deletedAt: null, status: EmployeeStatus.ACTIVE },
+            employee: { deletedAt: null, status: EmployeeStatus.ACTIVE, ...company },
           },
         }),
         this.prisma.company.count({ where: { deletedAt: null } }),
         this.prisma.equipment.groupBy({
           by: ["status"],
-          where: { deletedAt: null },
+          where: { deletedAt: null, ...company },
           _count: { _all: true },
         }),
         this.prisma.tire.groupBy({
@@ -78,28 +85,34 @@ export class DashboardService {
           underRepair: count(tiresByStatus, TireStatus.UNDER_REPAIR),
           recap: count(tiresByStatus, TireStatus.RECAP),
         },
-        admin: isAdmin ? await this.adminSummary(today) : null,
+        admin: isAdmin ? await this.adminSummary(today, company) : null,
       },
     };
   }
 
-  private async adminSummary(today: Date) {
+  private async adminSummary(today: Date, company: CompanyFilter) {
     // Período a liquidar: el mes anterior al actual
     const year = today.getUTCMonth() === 0 ? today.getUTCFullYear() - 1 : today.getUTCFullYear();
     const month = today.getUTCMonth() === 0 ? 12 : today.getUTCMonth();
 
     const [pendingOrders, submittedRenditions, runs, balances] = await Promise.all([
       this.prisma.paymentOrder.aggregate({
-        where: { status: PaymentOrderStatus.PENDING },
+        where: { status: PaymentOrderStatus.PENDING, ...company },
         _count: { _all: true },
         _sum: { amount: true },
       }),
-      this.prisma.cashRendition.count({ where: { status: CashRenditionStatus.SUBMITTED } }),
+      this.prisma.cashRendition.count({
+        where: {
+          status: CashRenditionStatus.SUBMITTED,
+          ...(company.companyId == null ? {} : { cashBox: { companyId: company.companyId } }),
+        },
+      }),
       this.prisma.payrollRun.findMany({
         where: {
           periodYear: year,
           periodMonth: month,
           status: { not: PayrollRunStatus.REVERSED },
+          ...company,
         },
         select: {
           id: true,
@@ -110,6 +123,7 @@ export class DashboardService {
       }),
       this.prisma.employeeAccountEntry.groupBy({
         by: ["employeeId"],
+        where: company,
         _sum: { debit: true, credit: true },
       }),
     ]);

@@ -15,6 +15,11 @@ import {
 import { Roles, Role } from "@common/decorators/roles.decorator";
 import { ApiTags, ApiOperation, ApiResponse, ApiBody, ApiBearerAuth, ApiParam } from "@nestjs/swagger";
 import type { Request } from "express";
+import {
+  CompanyScopeInput,
+  type CompanyScopeRequest,
+} from "@common/decorators/company-scope.decorator";
+import { CompanyScopeService } from "@common/company-scope/company-scope.service";
 
 import { EmployeesService } from "../services/employees.service";
 import { Employee } from "../entities/employee.entity";
@@ -32,7 +37,10 @@ type AuthenticatedRequest = Request & { user: { id: number; role: Role } };
 @UseGuards(JwtAuthGuard, RolesGuard)
 @ApiBearerAuth()
 export class EmployeesController extends BaseController<Employee> {
-  constructor(private readonly employeesService: EmployeesService) {
+  constructor(
+    private readonly employeesService: EmployeesService,
+    private readonly companyScope: CompanyScopeService
+  ) {
     super(employeesService, Employee, "Employee");
   }
 
@@ -66,8 +74,17 @@ export class EmployeesController extends BaseController<Employee> {
   @Roles(Role.ADMIN, Role.USER)
   @ApiOperation({ summary: "Get all employees" })
   @ApiResponse({ status: 200, description: "List of employees retrieved successfully" })
-  override findAll(@Query() query: EmployeeQueryDto) {
-    return this.employeesService.findAll(query);
+  override async findAll(
+    @Query() query: EmployeeQueryDto,
+    @CompanyScopeInput() scopeInput?: CompanyScopeRequest
+  ) {
+    const filter = scopeInput
+      ? CompanyScopeService.filterWhere(
+          await this.companyScope.resolveInput(scopeInput),
+          scopeInput.user.role
+        )
+      : {};
+    return this.employeesService.findAll(query, filter);
   }
 
   @Put(":id")

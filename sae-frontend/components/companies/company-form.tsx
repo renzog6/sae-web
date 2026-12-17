@@ -1,4 +1,4 @@
-﻿// filepath: sae-frontend/components/companies/company-form.tsx
+// filepath: sae-frontend/components/companies/company-form.tsx
 "use client";
 
 import { useForm } from "react-hook-form";
@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Form,
   FormControl,
@@ -14,6 +15,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { BusinessCategoryMultiSelect } from "./business-category-multi-select";
 import { CompanySchema, type CompanyFormData } from "@/lib/validations/company";
 // No se requieren hooks de categorías/ciudades aquí; se gestionan fuera
 
@@ -24,6 +26,8 @@ export interface CompanyFormProps {
   isEdit?: boolean;
   onCancel?: () => void;
   error?: string | null;
+  /** Oculta el campo de rubros (la ficha los edita en su propia tarjeta). */
+  hideCategories?: boolean;
 }
 
 export function CompanyForm({
@@ -33,6 +37,7 @@ export function CompanyForm({
   isEdit = false,
   onCancel,
   error,
+  hideCategories = false,
 }: CompanyFormProps) {
   const form = useForm<CompanyFormData>({
     resolver: zodResolver(CompanySchema),
@@ -41,6 +46,8 @@ export function CompanyForm({
       name: "",
       businessName: "",
       information: "",
+      isOwn: false,
+      ...(hideCategories ? {} : { businessCategoryIds: [] }),
       address: undefined,
       ...defaultValues,
     },
@@ -48,7 +55,9 @@ export function CompanyForm({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+      <form onSubmit={form.handleSubmit(({ businessCategoryIds, ...data }) =>
+        onSubmit(hideCategories ? data : { ...data, businessCategoryIds })
+      )} className="space-y-4">
         {error && (
           <div className="p-3 text-sm text-destructive border border-destructive/20 rounded-md bg-destructive/10">
             {error}
@@ -102,6 +111,50 @@ export function CompanyForm({
             )}
           />
         </div>
+
+        {!hideCategories && (
+          <FormField
+            control={form.control}
+            name="businessCategoryIds"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel id="company-categories-label">Rubros</FormLabel>
+                <FormControl>
+                  <BusinessCategoryMultiSelect
+                    ariaLabelledBy="company-categories-label"
+                    value={field.value ?? []}
+                    onChange={field.onChange}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
+
+        <FormField
+          control={form.control}
+          name="isOwn"
+          render={({ field }) => (
+            <FormItem className="flex flex-row items-start gap-3 rounded-md border p-3">
+              <FormControl>
+                <Checkbox
+                  checked={field.value === true}
+                  onCheckedChange={(checked) => field.onChange(checked === true)}
+                />
+              </FormControl>
+              <div className="space-y-1 leading-none">
+                <FormLabel>Empresa propia</FormLabel>
+                <p className="text-sm text-muted-foreground">
+                  Marcala si pertenece al grupo. Sólo las empresas propias
+                  pueden ser titulares de equipos, tener empleados, cajas,
+                  liquidaciones y usuarios.
+                </p>
+              </div>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
 
         <FormField
           control={form.control}

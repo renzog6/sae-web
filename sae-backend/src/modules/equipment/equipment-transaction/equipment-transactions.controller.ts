@@ -15,6 +15,11 @@ import {
 import type { Response } from "express";
 import type { AuthenticatedUser } from "../../../server-files/services/server-files.service";
 import {
+  CompanyScopeInput,
+  type CompanyScopeRequest,
+} from "@common/decorators/company-scope.decorator";
+import { CompanyScopeService } from "@common/company-scope/company-scope.service";
+import {
   ApiTags,
   ApiOperation,
   ApiResponse,
@@ -39,7 +44,8 @@ import { UpdateEquipmentTransactionDto } from "./dto/update-equipment-transactio
 @ApiBearerAuth()
 export class EquipmentTransactionsController extends BaseController<EquipmentTransaction> {
   constructor(
-    private readonly equipmentTransactionsService: EquipmentTransactionsService
+    private readonly equipmentTransactionsService: EquipmentTransactionsService,
+    private readonly companyScope: CompanyScopeService
   ) {
     super(
       equipmentTransactionsService,
@@ -80,9 +86,23 @@ export class EquipmentTransactionsController extends BaseController<EquipmentTra
   })
   override async findAll(
     @Query() query: EquipmentTransactionQueryDto,
-    @Req() req?: { user: AuthenticatedUser }
+    @CompanyScopeInput() scopeInput?: CompanyScopeRequest
   ) {
-    return this.equipmentTransactionsService.findAll(query, req?.user);
+    const user = scopeInput
+      ? ((await this.companyScope.scopedUser(
+          scopeInput
+        )) as unknown as AuthenticatedUser & {
+          activeCompanyId: number | null;
+          companyIds: number[];
+        })
+      : undefined;
+    const filter = user
+      ? CompanyScopeService.filterWhere(
+          { activeCompanyId: user.activeCompanyId, companyIds: user.companyIds },
+          user.role
+        )
+      : {};
+    return this.equipmentTransactionsService.findAll(query, user, filter);
   }
 
   @Get("export")
@@ -94,10 +114,15 @@ export class EquipmentTransactionsController extends BaseController<EquipmentTra
   @ApiProduces("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
   async exportExcel(
     @Query() query: EquipmentTransactionQueryDto,
-    @Res() res: Response
+    @Res() res: Response,
+    @CompanyScopeInput() scopeInput: CompanyScopeRequest
   ) {
+    const scope = await this.companyScope.resolveInput(scopeInput);
     const { buffer, fileName } =
-      await this.equipmentTransactionsService.exportExcel(query);
+      await this.equipmentTransactionsService.exportExcel(
+        query,
+        CompanyScopeService.filterWhere(scope, scopeInput.user.role)
+      );
     res
       .status(200)
       .set({
@@ -116,18 +141,28 @@ export class EquipmentTransactionsController extends BaseController<EquipmentTra
   @ApiParam({ name: "equipmentId", type: "number" })
   async findByEquipment(
     @Param("equipmentId", ParseIntPipe) equipmentId: number,
-    @Req() req: { user: AuthenticatedUser }
+    @CompanyScopeInput() scopeInput: CompanyScopeRequest
   ) {
-    return this.equipmentTransactionsService.findByEquipment(equipmentId, req.user);
+    return this.equipmentTransactionsService.findByEquipment(
+      equipmentId,
+      (await this.companyScope.scopedUser(
+        scopeInput
+      )) as unknown as AuthenticatedUser
+    );
   }
   @Get(":id")
   @ApiOperation({ summary: "Get an equipment transaction with its invoices" })
   @ApiParam({ name: "id", type: "number" })
   override async findOne(
     @Param("id", ParseIntPipe) id: number,
-    @Req() req?: { user: AuthenticatedUser }
+    @CompanyScopeInput() scopeInput?: CompanyScopeRequest
   ) {
-    return this.equipmentTransactionsService.findOneDetailed(id, req?.user);
+    const user = scopeInput
+      ? ((await this.companyScope.scopedUser(
+          scopeInput
+        )) as unknown as AuthenticatedUser)
+      : undefined;
+    return this.equipmentTransactionsService.findOneDetailed(id, user);
   }
 
   @Put(":id")

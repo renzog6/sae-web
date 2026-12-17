@@ -87,8 +87,8 @@ export default function BusinessCategoriesPage() {
   return (
     <>
       <EntityListLayout
-        title="Categorías"
-        description="Gestiona todas las categorías del sistema"
+        title="Rubros"
+        description="Gestiona los rubros de las empresas"
         actions={
           <Button
             onClick={() => {
@@ -98,7 +98,7 @@ export default function BusinessCategoriesPage() {
             }}
           >
             <Plus className="w-4 h-4 mr-2" />
-            Nueva categoría
+            Nuevo rubro
           </Button>
         }
       >
@@ -108,8 +108,8 @@ export default function BusinessCategoriesPage() {
           isFetching={isFetching}
           error={error}
           onRetry={() => refetch()}
-          emptyMessage="Todavía no hay categorías."
-          toolbar={<DataTableToolbar table={table} searchPlaceholder="Buscar categoría..." />}
+          emptyMessage="Todavía no hay rubros."
+          toolbar={<DataTableToolbar table={table} searchPlaceholder="Buscar rubro..." />}
         />
       </EntityListLayout>
 
@@ -135,8 +135,8 @@ export default function BusinessCategoriesPage() {
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirmType === "delete"
-                ? `¿Seguro que deseas eliminar la categoría "${selectedCategory?.name}"?`
-                : `¿Seguro que deseas restaurar la categoría "${selectedCategory?.name}"?`}
+                ? `¿Seguro que deseas eliminar el rubro "${selectedCategory?.name}"?`
+                : `¿Seguro que deseas restaurar el rubro "${selectedCategory?.name}"?`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -150,14 +150,14 @@ export default function BusinessCategoriesPage() {
                     deleteCategory(selectedCategory.id, {
                       onSuccess: () => {
                         toast({
-                          title: "Categoría eliminada",
-                          description: `"${selectedCategory.name}" eliminada.`,
+                          title: "Rubro eliminado",
+                          description: `"${selectedCategory.name}" eliminado.`,
                           variant: "success",
                         });
                       },
                       onError: (e: any) => {
                         toast({
-                          title: "Error al eliminar categoría",
+                          title: "Error al eliminar rubro",
                           description: e?.message || "Intenta nuevamente.",
                           variant: "error",
                         });
@@ -171,14 +171,14 @@ export default function BusinessCategoriesPage() {
                     restoreCategory(selectedCategory.id, {
                       onSuccess: () => {
                         toast({
-                          title: "Categoría restaurada",
-                          description: `"${selectedCategory.name}" restaurada.`,
+                          title: "Rubro restaurado",
+                          description: `"${selectedCategory.name}" restaurado.`,
                           variant: "success",
                         });
                       },
                       onError: (e: any) => {
                         toast({
-                          title: "Error al restaurar categoría",
+                          title: "Error al restaurar rubro",
                           description: e?.message || "Intenta nuevamente.",
                           variant: "error",
                         });

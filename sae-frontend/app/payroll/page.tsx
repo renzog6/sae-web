@@ -53,6 +53,7 @@ import {
 import { DeleteConfirmationDialog } from "@/components/ui/delete-confirmation-dialog";
 import { BalancesPanel } from "@/components/payroll/balances-panel";
 import { ReceiptsImportDialog } from "@/components/payroll/receipts-import-dialog";
+import { useMyCompanies } from "@/lib/hooks/useActiveCompany";
 import { PayrollService } from "@/lib/api/employees/payroll.service";
 import {
   usePayrollAction,
@@ -104,6 +105,9 @@ export default function PayrollPage() {
   const isAdmin = session?.user?.role === "ADMIN";
   const companies = usePayrollCompanies();
   const employees = usePayrollEmployees(isAdmin);
+  const myCompanies = useMyCompanies(status === "authenticated");
+  // Con una empresa activa, Sueldos trabaja sólo con ella; con "Todas" se elige.
+  const activeCompanyId = myCompanies.data?.activeCompanyId ?? null;
   const [companyId, setCompanyId] = useState<number>();
   const [period, setPeriod] = useState(previousMonth);
   const [selectedRunId, setSelectedRunId] = useState<number>();
@@ -118,21 +122,26 @@ export default function PayrollPage() {
       }
     }
     return (companies.data ?? [])
+      .filter((c) => activeCompanyId == null || c.id === activeCompanyId)
       .map((c) => ({ ...c, activeEmployees: active.get(c.id) ?? 0 }))
       .sort(
         (a, b) =>
           b.activeEmployees - a.activeEmployees ||
           (a.businessName || a.name).localeCompare(b.businessName || b.name, "es"),
       );
-  }, [companies.data, employees.data]);
+  }, [companies.data, employees.data, activeCompanyId]);
 
-  // Empresa inicial: la última usada o la que tiene más empleados activos
+  // Empresa inicial: la activa, la última usada o la que tiene más empleados
+  // activos. Si la elegida deja de estar entre las opciones (cambió la empresa
+  // activa), se vuelve a elegir.
   useEffect(() => {
-    if (companyId || !companyOptions.length || employees.isLoading) return;
+    if (!companyOptions.length || employees.isLoading || myCompanies.isLoading) return;
+    if (companyId && companyOptions.some((c) => c.id === companyId)) return;
     const saved = Number(localStorage.getItem(COMPANY_STORAGE_KEY));
     const initial = companyOptions.find((c) => c.id === saved) ?? companyOptions[0];
     setCompanyId(initial.id);
-  }, [companyOptions, companyId, employees.isLoading]);
+    setSelectedRunId(undefined);
+  }, [companyOptions, companyId, employees.isLoading, myCompanies.isLoading]);
 
   function selectCompany(id: number) {
     setCompanyId(id);

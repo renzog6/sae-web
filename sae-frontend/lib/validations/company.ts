@@ -3,7 +3,7 @@ import { z } from "zod";
 
 // ===== Business Categories =====
 export const BusinessCategorySchema = z.object({
-  name: z.string().min(1, "El nombre es requerido").max(100),
+  name: z.string().min(1, "El nombre es requerido").max(60),
   code: z.string().max(50).optional(),
   information: z.string().max(255).optional(),
 });
@@ -11,23 +11,6 @@ export type BusinessCategoryFormData = z.infer<typeof BusinessCategorySchema>;
 export const UpdateBusinessCategorySchema = BusinessCategorySchema.partial();
 export type UpdateBusinessCategoryFormData = z.infer<
   typeof UpdateBusinessCategorySchema
->;
-
-// ===== Business Subcategories =====
-export const BusinessSubcategorySchema = z.object({
-  name: z.string().min(1, "El nombre es requerido").max(100),
-  description: z.string().max(255).optional(),
-  businessCategoryId: z
-    .number()
-    .min(1, { message: "La categoría es requerida" }),
-});
-export type BusinessSubcategoryFormData = z.infer<
-  typeof BusinessSubcategorySchema
->;
-export const UpdateBusinessSubcategorySchema =
-  BusinessSubcategorySchema.partial();
-export type UpdateBusinessSubcategoryFormData = z.infer<
-  typeof UpdateBusinessSubcategorySchema
 >;
 
 // ===== Company =====
@@ -52,7 +35,8 @@ export const CompanySchema = z.object({
   name: z.string().min(1, "Nombre requerido").max(150),
   businessName: z.string().optional(),
   information: z.string().optional(),
-  businessCategoryId: z.number().optional(),
+  businessCategoryIds: z.array(z.number()).optional(),
+  isOwn: z.boolean().optional(),
   address: CompanyAddressSchema.optional(),
 });
 export type CompanyFormData = z.infer<typeof CompanySchema>;

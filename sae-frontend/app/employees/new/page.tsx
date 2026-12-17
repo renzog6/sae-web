@@ -13,7 +13,7 @@ export default function EmployeeNewPage() {
   const router = useRouter();
   const createEmployeeApplicationMutation = useCreateEmployeeApplication();
 
-  async function handleSubmit(data: CreatePersonFormInput) {
+  async function handleSubmit(data: CreatePersonFormInput, companyId: number) {
     try {
       const applicationData = {
         personData: {
@@ -27,7 +27,7 @@ export default function EmployeeNewPage() {
           information: data.information,
         },
         employeeData: {
-          companyId: 1,
+          companyId,
           employeeCode: data.dni || "00000",
           information: "",
           hireDate: data.hireDate || new Date().toISOString(),

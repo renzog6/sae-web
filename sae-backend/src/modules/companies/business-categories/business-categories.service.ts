@@ -1,5 +1,5 @@
 // filepath: sae-backend/src/modules/companies/business-categories/business-categories.service.ts
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "@prisma/prisma.service";
 import { BaseService } from "@common/services/base.service";
 import { CreateBusinessCategoryDto } from "./dto/create-business-category.dto";
@@ -63,6 +63,14 @@ export class BusinessCategoriesService extends BaseService<any> {
     // Soft delete: set both isActive to false and deletedAt
     // Ensure category exists
     await this.findOne(id);
+    const inUse = await this.prisma.companyBusinessCategory.count({
+      where: { businessCategoryId: id, company: { deletedAt: null } },
+    });
+    if (inUse) {
+      throw new BadRequestException(
+        `El rubro está asignado a ${inUse} empresa(s)`
+      );
+    }
     await this.prisma.businessCategory.update({
       where: { id },
       data: {
@@ -70,7 +78,7 @@ export class BusinessCategoriesService extends BaseService<any> {
         deletedAt: new Date(),
       },
     });
-    return { message: "Business category deleted successfully" };
+    return { message: "Rubro eliminado correctamente" };
   }
 
   async restore(id: number) {

@@ -8,6 +8,7 @@ import {
   headerTextFilter,
   type DataTableOption,
 } from "@/components/data-table";
+import { Badge } from "@/components/ui/badge";
 import { formatText } from "@/lib/utils/format";
 
 /** Columnas de la lista de empresas (modo `server`). */
@@ -23,9 +24,29 @@ export function getCompanyColumns({
       accessorKey: "name",
       header: "Nombre",
       cell: ({ row }) => (
-        <span className="font-medium">{formatText(row.original.name)}</span>
+        <span className="flex items-center gap-2">
+          <span className="font-medium">{formatText(row.original.name)}</span>
+          {row.original.isOwn && <Badge variant="secondary">Propia</Badge>}
+        </span>
       ),
       meta: { filter: headerTextFilter() },
+    },
+    {
+      id: "isOwn",
+      header: "Tipo",
+      accessorFn: (row) => (row.isOwn ? "true" : "false"),
+      enableSorting: false,
+      cell: ({ row }) => (row.original.isOwn ? "Propia" : "Tercero"),
+      meta: {
+        filter: {
+          variant: "select",
+          options: [
+            { value: "true", label: "Propias" },
+            { value: "false", label: "Terceros" },
+          ],
+          multiple: false,
+        },
+      },
     },
     {
       accessorKey: "cuit",
@@ -42,8 +63,32 @@ export function getCompanyColumns({
     {
       id: "businessCategory",
       header: "Rubro",
-      accessorFn: (row) => row.businessCategory?.name ?? "",
-      cell: ({ row }) => formatText(row.original.businessCategory?.name),
+      accessorFn: (row) =>
+        (row.businessCategories ?? []).map((c) => c.name).join(", "),
+      enableSorting: false,
+      cell: ({ row }) => {
+        const categories = row.original.businessCategories ?? [];
+        if (!categories.length) return formatText(null);
+        const shown = categories.slice(0, 2);
+        const rest = categories.length - shown.length;
+        return (
+          <span className="flex flex-wrap items-center gap-1">
+            {shown.map((c) => (
+              <Badge key={c.id} variant="secondary">
+                {c.name}
+              </Badge>
+            ))}
+            {rest > 0 && (
+              <Badge
+                variant="outline"
+                title={categories.slice(2).map((c) => c.name).join(", ")}
+              >
+                +{rest}
+              </Badge>
+            )}
+          </span>
+        );
+      },
       meta: {
         filter: { variant: "select", options: categoryOptions, multiple: false },
       },

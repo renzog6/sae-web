@@ -23,10 +23,13 @@ export function getEquipmentColumns({
   onView,
   categoryOptions,
   typeOptions,
+  showCompany = false,
 }: {
   onView: (equipment: Equipment) => void;
   categoryOptions: DataTableOption[];
   typeOptions: DataTableOption[];
+  /** Con "Todas las empresas" activa: muestra el titular de cada equipo. */
+  showCompany?: boolean;
 }): ColumnDef<Equipment>[] {
   return [
     {
@@ -43,6 +46,17 @@ export function getEquipmentColumns({
       cell: ({ row }) => formatText(row.original.name),
       meta: { filter: headerTextFilter() },
     },
+    ...(showCompany
+      ? [
+          {
+            id: "company",
+            header: "Titular",
+            accessorFn: (row: Equipment) => row.company?.name ?? "",
+            cell: ({ row }: { row: { original: Equipment } }) =>
+              formatText(row.original.company?.name),
+          } satisfies ColumnDef<Equipment>,
+        ]
+      : []),
     {
       id: "type",
       header: "Tipo",

@@ -18,11 +18,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toaster";
 import { useBreadcrumbLabel } from "@/components/layouts/breadcrumb-labels";
 import { CompanyForm } from "@/components/companies/company-form";
-import { CompanyCategoryCard } from "@/components/companies/company-category-card";
+import { CompanyBusinessCategoriesCard } from "@/components/companies/company-business-categories-card";
 import { CompanyAddressesCard } from "@/components/companies/company-addresses-card";
 import { CompanyContactsCard } from "@/components/companies/company-contacts-card";
 import { useCompanyById, useUpdateCompany } from "@/lib/api/companies";
-import { useBusinessCategories } from "@/lib/hooks/useCompanies";
 import type { CompanyFormData } from "@/lib/validations/company";
 
 export default function CompanyDetailPage() {
@@ -40,7 +39,6 @@ export default function CompanyDetailPage() {
   const companyQuery = useCompanyById(id);
   const company = companyQuery.data;
   const updateMutation = useUpdateCompany();
-  const categoriesQuery = useBusinessCategories();
 
   useBreadcrumbLabel(`/companies/${rawId}`, company?.name);
 
@@ -52,7 +50,7 @@ export default function CompanyDetailPage() {
             name: company.name,
             businessName: company.businessName ?? undefined,
             information: company.information ?? undefined,
-            businessCategoryId: company.businessCategoryId ?? undefined,
+            isOwn: company.isOwn ?? false,
           }
         : undefined,
     [company],
@@ -82,13 +80,7 @@ export default function CompanyDetailPage() {
     );
   }
 
-  const categories = ((categoriesQuery.data as any)?.data || []) as Array<{
-    id: number;
-    name: string;
-  }>;
-  const categoryName =
-    company.businessCategory?.name ??
-    categories.find((c) => c.id === company.businessCategoryId)?.name;
+  const categories = company.businessCategories ?? [];
   const active = company.isActive !== false;
   const showBusinessName =
     !!company.businessName && company.businessName !== company.name;
@@ -134,7 +126,12 @@ export default function CompanyDetailPage() {
               <Badge variant={active ? "default" : "secondary"}>
                 {active ? "Activa" : "Inactiva"}
               </Badge>
-              {categoryName && <Badge variant="outline">{categoryName}</Badge>}
+              {company.isOwn && <Badge variant="default">Empresa propia</Badge>}
+              {categories.map((c) => (
+                <Badge key={c.id} variant="outline">
+                  {c.name}
+                </Badge>
+              ))}
             </div>
           </div>
           <Button asChild variant="outline" className="shrink-0">
@@ -159,6 +156,7 @@ export default function CompanyDetailPage() {
               isLoading={updateMutation.isPending}
               defaultValues={defaultValues}
               isEdit
+              hideCategories
               onCancel={() => router.back()}
             />
             </fieldset>
@@ -166,9 +164,9 @@ export default function CompanyDetailPage() {
         </Card>
 
         <div className="flex flex-col gap-6">
-          <CompanyCategoryCard
+          <CompanyBusinessCategoriesCard
             companyId={id}
-            categoryId={company.businessCategoryId}
+            categories={categories}
           />
           <CompanyAddressesCard companyId={id} />
           <CompanyContactsCard companyId={id} />

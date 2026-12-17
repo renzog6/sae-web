@@ -37,7 +37,7 @@ export function BusinessCategoryDialog({
         {
           onSuccess: () => {
             toast({
-              title: "Categoría creada",
+              title: "Rubro creado",
               description: `"${data.name}" creada correctamente.`,
               variant: "success",
             });
@@ -45,7 +45,7 @@ export function BusinessCategoryDialog({
           },
           onError: (e: any) => {
             toast({
-              title: "Error al crear categoría",
+              title: "Error al crear rubro",
               description: e?.message || "Intenta nuevamente.",
               variant: "error",
             });
@@ -65,7 +65,7 @@ export function BusinessCategoryDialog({
         {
           onSuccess: () => {
             toast({
-              title: "Categoría actualizada",
+              title: "Rubro actualizado",
               description: `"${data.name}" guardada.`,
               variant: "success",
             });
@@ -73,7 +73,7 @@ export function BusinessCategoryDialog({
           },
           onError: (e: any) => {
             toast({
-              title: "Error al actualizar categoría",
+              title: "Error al actualizar rubro",
               description: e?.message || "Intenta nuevamente.",
               variant: "error",
             });
@@ -87,11 +87,11 @@ export function BusinessCategoryDialog({
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={mode === "create" ? "Crear categoría" : "Editar categoría"}
+      title={mode === "create" ? "Crear rubro" : "Editar rubro"}
       description={
         mode === "create"
-          ? "Completa los datos para crear una nueva categoría."
-          : "Modifica los datos de la categoría."
+          ? "Completa los datos para crear un nuevo rubro."
+          : "Modifica los datos del rubro."
       }
     >
       <BusinessCategoryForm

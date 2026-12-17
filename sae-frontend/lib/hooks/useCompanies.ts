@@ -3,11 +3,9 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { invalidateCompanyRelatedQueries } from "@/lib/utils/cache-invalidation";
 import {
   BusinessCategoriesService,
-  BusinessSubCategoriesService,
   CompaniesService,
 } from "@/lib/api/companies";
 import {
-  BusinessSubCategory,
   CreateBusinessCategoryDto,
   UpdateBusinessCategoryDto,
 } from "@/lib/types/domain/company";
@@ -77,68 +75,6 @@ export function useRestoreBusinessCategory() {
   });
 }
 
-// ========== Business SubCategories ==========
-export function useBusinessSubCategories() {
-  return useQuery({
-    queryKey: ["business-subcategories", "list", "all"],
-    queryFn: () => BusinessSubCategoriesService.getAllNoLimit(),
-  });
-}
-
-export function useBusinessSubCategory(id: number) {
-  return useQuery<BusinessSubCategory, Error>({
-    queryKey: ["business-subcategory", id],
-    queryFn: () => BusinessSubCategoriesService.getById(id),
-    enabled: !!id,
-  });
-}
-
-export function useCreateBusinessSubCategory() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (data: any) => BusinessSubCategoriesService.create(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["business-subcategories"] });
-    },
-  });
-}
-
-export function useUpdateBusinessSubCategory() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, data }: { id: number; data: any }) =>
-      BusinessSubCategoriesService.update(id, data),
-    onSuccess: (_data, variables) => {
-      queryClient.invalidateQueries({ queryKey: ["business-subcategories"] });
-      queryClient.invalidateQueries({
-        queryKey: ["business-subcategory", variables.id],
-      });
-    },
-  });
-}
-
-export function useDeleteBusinessSubCategory() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (id: number) => BusinessSubCategoriesService.delete(id),
-    onSuccess: (_message, id) => {
-      queryClient.invalidateQueries({ queryKey: ["business-subcategories"] });
-      queryClient.invalidateQueries({ queryKey: ["business-subcategory", id] });
-    },
-  });
-}
-
-export function useRestoreBusinessSubCategory() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (id: number) => BusinessSubCategoriesService.restore(id),
-    onSuccess: (_data, id) => {
-      queryClient.invalidateQueries({ queryKey: ["business-subcategories"] });
-      queryClient.invalidateQueries({ queryKey: ["business-subcategory", id] });
-    },
-  });
-}
-
 // ========== Companies ==========
 /**
  * Listado paginado de empresas.
@@ -150,14 +86,26 @@ export function useCompanies(params?: {
   skip?: number;
   take?: number;
   q?: string;
+  /** true: sólo empresas propias; false: sólo terceros. */
+  isOwn?: boolean;
 }) {
   const take = params?.take ?? 10;
   const page =
     params?.skip && take ? Math.floor(params.skip / take) + 1 : 1;
 
   return useQuery({
-    queryKey: ["companies", "list", { page, limit: take, q: params?.q }],
-    queryFn: () => CompaniesService.getAll({ page, limit: take, q: params?.q }),
+    queryKey: [
+      "companies",
+      "list",
+      { page, limit: take, q: params?.q, isOwn: params?.isOwn },
+    ],
+    queryFn: () =>
+      CompaniesService.getAll({
+        page,
+        limit: take,
+        q: params?.q,
+        ...(params?.isOwn !== undefined ? { isOwn: params.isOwn } : {}),
+      }),
   });
 }
 
@@ -210,10 +158,3 @@ export function useRestoreCompany() {
     },
   });
 }
-
-// Backward compatibility aliases
-export const useCreateBusinessSubcategory = useCreateBusinessSubCategory;
-export const useUpdateBusinessSubcategory = useUpdateBusinessSubCategory;
-export const useDeleteBusinessSubcategory = useDeleteBusinessSubCategory;
-export const useRestoreBusinessSubcategory = useRestoreBusinessSubCategory;
-export const useBusinessSubcategory = useBusinessSubCategory;

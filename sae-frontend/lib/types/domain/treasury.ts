@@ -52,6 +52,8 @@ export interface TreasuryCustodian {
   name: string;
   username: string;
   companyId: number;
+  /** Empresa por defecto + empresas habilitadas. */
+  companyIds?: number[];
 }
 
 export interface CashBox {

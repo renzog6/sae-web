@@ -16,12 +16,17 @@ export class EquipmentListMapper {
   constructor(private readonly prisma: PrismaService) {}
   async map(filters: Record<string, any>): Promise<any[]> {
     try {
-      const { status, categoryId, typeId } = filters;
+      const { status, categoryId, typeId, companyIds } = filters;
 
       const whereClause: any = {};
       if (status) whereClause.status = mapEquipmentStatus(status);
       if (categoryId) whereClause.categoryId = parseInt(categoryId);
       if (typeId) whereClause.typeId = parseInt(typeId);
+      // Titular actual en las empresas del alcance (lo fija el servidor;
+      // ausente = ADMIN con "Todas": sin filtro).
+      if (Array.isArray(companyIds)) {
+        whereClause.companyId = { in: companyIds.map(Number) };
+      }
 
       const equipment = await this.prisma.equipment.findMany({
         where: whereClause,

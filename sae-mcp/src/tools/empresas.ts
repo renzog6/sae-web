@@ -13,7 +13,7 @@ export function registerEmpresas(server: McpServer, api: ApiClient, ctx: ToolCon
     {
       title: "Buscar empresas",
       description:
-        "Busca empresas (clientes, proveedores, empresas del grupo) por nombre, razón social o CUIT. Devuelve id, CUIT, nombre, razón social y rubro. Para contactos y direcciones usá sae_empresa. Sólo lectura.",
+        "Busca empresas (clientes, proveedores, empresas del grupo) por nombre, razón social o CUIT. Devuelve id, CUIT, nombre, razón social y rubros. Para contactos y direcciones usá sae_empresa. Sólo lectura.",
       inputSchema: z.object({
         q: z.string().max(100).optional().describe("Nombre, razón social o CUIT"),
         limite: limiteSchema,
@@ -34,7 +34,7 @@ export function registerEmpresas(server: McpServer, api: ApiClient, ctx: ToolCon
     "sae_empresa",
     {
       title: "Detalle de una empresa",
-      description: "Detalle de una empresa por id: CUIT, nombre, razón social, rubro, direcciones y contactos (tipo y valor). Sólo lectura.",
+      description: "Detalle de una empresa por id: CUIT, nombre, razón social, rubros, direcciones y contactos (tipo y valor). Sólo lectura.",
       inputSchema: z.object({ id: z.number().int().positive().describe("ID de la empresa") }),
       annotations: READ_ONLY,
     },

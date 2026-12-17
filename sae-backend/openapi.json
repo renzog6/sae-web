@@ -231,6 +231,151 @@
         ]
       }
     },
+    "/api/users/me/companies": {
+      "get": {
+        "operationId": "UsersController_getMyCompanies",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyCompaniesResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Empresas habilitadas del usuario actual y empresa activa",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/users/me/active-company": {
+      "put": {
+        "operationId": "UsersController_setMyActiveCompany",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetActiveCompanyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyCompaniesResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Guardar la empresa activa del usuario actual (null = Todas)",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/users/{id}/companies": {
+      "get": {
+        "operationId": "UsersController_getUserCompanies",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserCompaniesResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Empresas habilitadas de un usuario",
+        "tags": [
+          "users"
+        ]
+      },
+      "put": {
+        "description": "Todas deben ser empresas propias. Un USER necesita al menos una e incluir su empresa por defecto. Para un ADMIN se acepta pero no tiene efecto: accede a todas las empresas propias.",
+        "operationId": "UsersController_setUserCompanies",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUserCompaniesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserCompaniesResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reemplazar las empresas habilitadas de un usuario",
+        "tags": [
+          "users"
+        ]
+      }
+    },
     "/api/users/{id}": {
       "put": {
         "operationId": "UsersController_update",
@@ -493,10 +638,29 @@
             "name": "businessCategoryId",
             "required": false,
             "in": "query",
-            "description": "Filter by Business Category ID",
+            "description": "Filtra por empresas que tienen este rubro",
             "schema": {
               "example": 1,
               "type": "number"
+            }
+          },
+          {
+            "name": "businessCategoryIds",
+            "required": false,
+            "in": "query",
+            "description": "Filtra por empresas que tienen alguno de estos rubros (IDs separados por coma)",
+            "schema": {
+              "example": "1,2",
+              "type": "string"
+            }
+          },
+          {
+            "name": "isOwn",
+            "required": false,
+            "in": "query",
+            "description": "Filter by own company (true) or third party (false)",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -748,326 +912,6 @@
         "summary": "Permanently delete item",
         "tags": [
           "companies"
-        ]
-      }
-    },
-    "/api/business-subcategories": {
-      "post": {
-        "operationId": "BusinessSubcategoriesController_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateBusinessSubCategoryDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "business-subcategories"
-        ]
-      },
-      "get": {
-        "description": "Retrieves a paginated list of items based on query parameters such as page, limit, search, and filters.",
-        "operationId": "BusinessSubcategoriesController_findAll",
-        "parameters": [
-          {
-            "name": "deleted",
-            "required": false,
-            "in": "query",
-            "description": "Soft delete filter",
-            "schema": {
-              "default": "exclude",
-              "type": "string",
-              "enum": [
-                "exclude",
-                "only",
-                "include"
-              ]
-            }
-          },
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "description": "Page number (1-based)",
-            "schema": {
-              "minimum": 1,
-              "example": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "description": "Items per page. If set to 0, pagination is disabled",
-            "schema": {
-              "minimum": 0,
-              "maximum": 9999,
-              "example": 10,
-              "type": "number"
-            }
-          },
-          {
-            "name": "q",
-            "required": false,
-            "in": "query",
-            "description": "Search query",
-            "schema": {
-              "example": "search term",
-              "type": "string"
-            }
-          },
-          {
-            "name": "sortBy",
-            "required": false,
-            "in": "query",
-            "description": "Field to sort by. Each list accepts its own fields; an unknown field returns 400",
-            "schema": {
-              "example": "name",
-              "type": "string"
-            }
-          },
-          {
-            "name": "sortOrder",
-            "required": false,
-            "in": "query",
-            "description": "Sort direction. Used only with sortBy",
-            "schema": {
-              "default": "asc",
-              "type": "string",
-              "enum": [
-                "asc",
-                "desc"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successfully retrieved paginated items",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaginationResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid query parameters provided"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "List all items with pagination",
-        "tags": [
-          "business-subcategories"
-        ]
-      }
-    },
-    "/api/business-subcategories/{id}": {
-      "put": {
-        "operationId": "BusinessSubcategoriesController_update",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "number"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateBusinessSubCategoryDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "business-subcategories"
-        ]
-      },
-      "get": {
-        "description": "Retrieves a specific item by its unique identifier.",
-        "operationId": "BusinessSubcategoriesController_findOne",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Unique identifier of the item",
-            "schema": {
-              "type": "number"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successfully retrieved the item",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid ID format provided"
-          },
-          "404": {
-            "description": "Item not found with the specified ID"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Get item by ID",
-        "tags": [
-          "business-subcategories"
-        ]
-      },
-      "delete": {
-        "description": "Deletes an item by ID. If the model supports soft deletion, the item will be marked as deleted rather than permanently removed.",
-        "operationId": "BusinessSubcategoriesController_remove",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Unique identifier of the item to delete",
-            "schema": {
-              "type": "number"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successfully deleted the item"
-          },
-          "400": {
-            "description": "Invalid ID provided for deletion"
-          },
-          "404": {
-            "description": "Item not found with the specified ID"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Delete item (soft delete if applicable)",
-        "tags": [
-          "business-subcategories"
-        ]
-      }
-    },
-    "/api/business-subcategories/{id}/restore": {
-      "patch": {
-        "description": "Restores a previously soft-deleted item, making it active again.",
-        "operationId": "BusinessSubcategoriesController_restore",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Unique identifier of the soft-deleted item to restore",
-            "schema": {
-              "type": "number"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successfully restored the item"
-          },
-          "400": {
-            "description": "Invalid ID provided or item cannot be restored"
-          },
-          "404": {
-            "description": "Soft-deleted item not found with the specified ID"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Restore soft-deleted item",
-        "tags": [
-          "business-subcategories"
-        ]
-      }
-    },
-    "/api/business-subcategories/{id}/force": {
-      "delete": {
-        "description": "Permanently deletes an item from the database. This action cannot be undone.",
-        "operationId": "BusinessSubcategoriesController_hardDelete",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Unique identifier of the item to permanently delete",
-            "schema": {
-              "type": "number"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successfully permanently deleted the item"
-          },
-          "400": {
-            "description": "Invalid ID provided for permanent deletion"
-          },
-          "404": {
-            "description": "Item not found with the specified ID"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Permanently delete item",
-        "tags": [
-          "business-subcategories"
         ]
       }
     },
@@ -2193,6 +2037,137 @@
           }
         ],
         "summary": "Get item by ID",
+        "tags": [
+          "equipment"
+        ]
+      }
+    },
+    "/api/equipments/{id}/ownerships": {
+      "get": {
+        "description": "Períodos de titularidad del equipo, del más reciente al más viejo.",
+        "operationId": "EquipmentController_findOwnerships",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EquipmentOwnership"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List equipment ownership periods",
+        "tags": [
+          "equipment"
+        ]
+      },
+      "post": {
+        "description": "Cierra el período de titularidad abierto, abre uno nuevo y actualiza el titular actual del equipo. La empresa debe ser propia.",
+        "operationId": "EquipmentController_changeOwner",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEquipmentOwnershipDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquipmentOwnership"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change equipment owner",
+        "tags": [
+          "equipment"
+        ]
+      }
+    },
+    "/api/equipments/{id}/ownerships/last": {
+      "delete": {
+        "description": "Borra el período abierto (si no es el inicial), reabre el anterior y restituye el titular.",
+        "operationId": "EquipmentController_undoLastOwnerChange",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquipmentOwnership"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Undo last owner change",
         "tags": [
           "equipment"
         ]
@@ -15492,7 +15467,7 @@
     },
     "/api/dashboard/summary": {
       "get": {
-        "description": "Conteos de personal, equipos y neumáticos. Para ADMIN suma tesorería pendiente, el estado de la liquidación del mes anterior y los saldos de las cuentas del personal.",
+        "description": "Conteos de personal, equipos y neumáticos. Respeta la empresa activa (X-Company-Id); sin encabezado, consolidado. Para ADMIN suma tesorería pendiente, el estado de la liquidación del mes anterior y los saldos de las cuentas del personal.",
         "operationId": "DashboardController_summary",
         "parameters": [],
         "responses": {
@@ -15765,6 +15740,129 @@
           "isActive"
         ]
       },
+      "EnabledCompany": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "cuit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "cuit"
+        ]
+      },
+      "MyCompaniesData": {
+        "type": "object",
+        "properties": {
+          "companies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnabledCompany"
+            }
+          },
+          "activeCompanyId": {
+            "type": "number",
+            "nullable": true,
+            "description": "Empresa activa guardada (null = Todas)"
+          },
+          "defaultCompanyId": {
+            "type": "number",
+            "description": "Empresa por defecto del usuario"
+          }
+        },
+        "required": [
+          "companies",
+          "activeCompanyId",
+          "defaultCompanyId"
+        ]
+      },
+      "MyCompaniesResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MyCompaniesData"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "SetActiveCompanyDto": {
+        "type": "object",
+        "properties": {
+          "companyId": {
+            "type": "number",
+            "description": "Empresa activa (debe estar habilitada) o null para 'Todas'",
+            "nullable": true,
+            "example": 1
+          }
+        },
+        "required": [
+          "companyId"
+        ]
+      },
+      "UserCompaniesData": {
+        "type": "object",
+        "properties": {
+          "companies": {
+            "description": "Empresas habilitadas del usuario (un ADMIN: todas las propias)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnabledCompany"
+            }
+          },
+          "defaultCompanyId": {
+            "type": "number"
+          },
+          "isAdmin": {
+            "type": "boolean",
+            "description": "true si el usuario es ADMIN (acceso total)"
+          }
+        },
+        "required": [
+          "companies",
+          "defaultCompanyId",
+          "isAdmin"
+        ]
+      },
+      "UserCompaniesResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/UserCompaniesData"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "UpdateUserCompaniesDto": {
+        "type": "object",
+        "properties": {
+          "companyIds": {
+            "description": "Empresas propias habilitadas. Para un USER no puede ser vacía y debe incluir su empresa por defecto. Para un ADMIN se acepta pero no tiene efecto: un ADMIN accede a todas las empresas propias.",
+            "example": [
+              1,
+              2
+            ],
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "companyIds"
+        ]
+      },
       "CreateUserDto": {
         "type": "object",
         "properties": {
@@ -15904,10 +16002,21 @@
             "type": "string",
             "description": "Información adicional"
           },
-          "businessCategoryId": {
-            "type": "number",
-            "description": "ID de rubro/categoría",
-            "example": 1
+          "businessCategoryIds": {
+            "description": "IDs de los rubros de la empresa. Reemplaza el conjunto completo; [] los quita todos",
+            "example": [
+              1,
+              2
+            ],
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "isOwn": {
+            "type": "boolean",
+            "description": "Empresa propia del grupo (no un tercero)",
+            "example": false
           }
         },
         "required": [
@@ -15936,108 +16045,23 @@
             "type": "string",
             "description": "Información adicional"
           },
-          "businessCategoryId": {
-            "type": "number",
-            "description": "ID de rubro/categoría; null quita el rubro",
-            "example": 1,
-            "nullable": true
-          }
-        }
-      },
-      "CreateBusinessSubCategoryDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "description": "Nombre de la subcategoría",
-            "example": "Obra civil"
-          },
-          "description": {
-            "type": "string",
-            "description": "Descripción"
-          },
-          "businessCategoryId": {
-            "type": "number",
-            "description": "ID de categoría padre",
-            "example": 1
-          },
-          "isActive": {
-            "type": "boolean",
-            "description": "Estado activo de la subcategoría",
-            "example": true
-          }
-        },
-        "required": [
-          "name",
-          "businessCategoryId"
-        ]
-      },
-      "UpdateBusinessSubCategoryDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "description": "Nombre de la subcategoría"
-          },
-          "description": {
-            "type": "string",
-            "description": "Descripción"
-          },
-          "businessCategoryId": {
-            "type": "number",
-            "description": "ID de categoría padre"
-          },
-          "isActive": {
-            "type": "boolean",
-            "description": "Estado activo de la subcategoría",
-            "example": true
-          }
-        }
-      },
-      "PaginationMetaDto": {
-        "type": "object",
-        "properties": {
-          "total": {
-            "type": "number",
-            "description": "Total number of records available"
-          },
-          "page": {
-            "type": "number",
-            "description": "Current page number (1-based)"
-          },
-          "limit": {
-            "type": "number",
-            "description": "Number of records per page"
-          },
-          "totalPages": {
-            "type": "number",
-            "description": "Total number of pages available"
-          }
-        },
-        "required": [
-          "total",
-          "page",
-          "limit",
-          "totalPages"
-        ]
-      },
-      "PaginationResponseDto": {
-        "type": "object",
-        "properties": {
-          "data": {
+          "businessCategoryIds": {
+            "description": "IDs de los rubros de la empresa. Reemplaza el conjunto completo; [] los quita todos",
+            "example": [
+              1,
+              2
+            ],
             "type": "array",
             "items": {
-              "type": "array"
+              "type": "number"
             }
           },
-          "meta": {
-            "$ref": "#/components/schemas/PaginationMetaDto"
+          "isOwn": {
+            "type": "boolean",
+            "description": "Empresa propia del grupo (no un tercero)",
+            "example": false
           }
-        },
-        "required": [
-          "data",
-          "meta"
-        ]
+        }
       },
       "CreateBusinessCategoryDto": {
         "type": "object",
@@ -16099,6 +16123,51 @@
             "example": "2024-01-01T00:00:00.000Z"
           }
         }
+      },
+      "PaginationMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "Total number of records available"
+          },
+          "page": {
+            "type": "number",
+            "description": "Current page number (1-based)"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Number of records per page"
+          },
+          "totalPages": {
+            "type": "number",
+            "description": "Total number of pages available"
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit",
+          "totalPages"
+        ]
+      },
+      "PaginationResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "array"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PaginationMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
       },
       "CreateContactDto": {
         "type": "object",
@@ -16391,6 +16460,146 @@
             "nullable": true
           }
         }
+      },
+      "EquipmentOwnershipCompany": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "cuit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "cuit"
+        ]
+      },
+      "EquipmentOwnershipUser": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "EquipmentOwnership": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "equipmentId": {
+            "type": "number"
+          },
+          "companyId": {
+            "type": "number"
+          },
+          "company": {
+            "$ref": "#/components/schemas/EquipmentOwnershipCompany"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "null = desde siempre o desconocido"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "null = titular actual"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "INITIAL",
+              "PURCHASE",
+              "TRANSFER",
+              "INHERITANCE",
+              "OTHER"
+            ]
+          },
+          "observation": {
+            "type": "string",
+            "nullable": true
+          },
+          "userId": {
+            "type": "number",
+            "nullable": true
+          },
+          "user": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EquipmentOwnershipUser"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "equipmentId",
+          "companyId",
+          "company",
+          "reason",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "CreateEquipmentOwnershipDto": {
+        "type": "object",
+        "properties": {
+          "companyId": {
+            "type": "number",
+            "description": "Nueva empresa titular (debe ser propia)"
+          },
+          "startDate": {
+            "type": "string",
+            "description": "Fecha desde la que rige el nuevo titular (AAAA-MM-DD)",
+            "example": "2026-12-16"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Motivo del cambio",
+            "enum": [
+              "TRANSFER",
+              "INHERITANCE",
+              "PURCHASE",
+              "OTHER"
+            ]
+          },
+          "observation": {
+            "type": "string",
+            "description": "Observación"
+          }
+        },
+        "required": [
+          "companyId",
+          "startDate",
+          "reason"
+        ]
       },
       "CreateEmployeeIncidentDto": {
         "type": "object",

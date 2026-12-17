@@ -1,7 +1,14 @@
 import { ApiProperty } from "@nestjs/swagger";
 import { Company as PrismaCompany } from "../../../../generated/prisma/client";
-import { BusinessCategory } from "../business-categories/entities/business-category.entity";
 import { Contact } from "@modules/contacts/entities/contact.entity";
+
+export class CompanyBusinessCategory {
+    @ApiProperty()
+    id: number;
+
+    @ApiProperty()
+    name: string;
+}
 
 export class Company implements Partial<PrismaCompany> {
     @ApiProperty()
@@ -19,10 +26,15 @@ export class Company implements Partial<PrismaCompany> {
     @ApiProperty({ required: false })
     information?: string;
 
-    @ApiProperty({ required: false })
-    businessCategoryId?: number;
+    @ApiProperty({
+        description: "Rubros de la empresa",
+        required: false,
+        type: () => [CompanyBusinessCategory],
+    })
+    businessCategories?: CompanyBusinessCategory[];
 
-    businessCategory?: BusinessCategory;
+    @ApiProperty()
+    isOwn: boolean;
 
     @ApiProperty()
     isActive: boolean;

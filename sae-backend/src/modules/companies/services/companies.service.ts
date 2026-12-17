@@ -1,9 +1,8 @@
 // filepath: sae-backend/src/modules/companies/services/companies.service.ts
-import { Injectable } from "@nestjs/common";
+import { BadRequestException, Injectable } from "@nestjs/common";
 import { PrismaService } from "@prisma/prisma.service";
 import {
   BaseService,
-  sortField,
   sortFields,
   textFilters,
   type SortableFields,
@@ -25,7 +24,6 @@ export class CompaniesService extends BaseService<any> {
   protected override getSortableFields(): SortableFields {
     return {
       ...sortFields("name", "businessName", "cuit", "createdAt"),
-      businessCategory: sortField("businessCategory.name"),
     };
   }
 
@@ -41,22 +39,63 @@ export class CompaniesService extends BaseService<any> {
     ];
   }
 
+  /** Include de rubros: la tabla intermedia con el rubro (se aplana al responder). */
+  private readonly categoriesInclude = {
+    businessCategories: {
+      select: { businessCategory: { select: { id: true, name: true } } },
+      orderBy: { businessCategory: { name: "asc" } },
+    },
+  } as const;
+
+  /** Aplana `businessCategories` a `[{ id, name }]`. */
+  private flattenCategories<T>(company: T): T {
+    const c = company as any;
+    if (!c || !Array.isArray(c.businessCategories)) return company;
+    return {
+      ...c,
+      businessCategories: c.businessCategories.map(
+        (x: any) => x.businessCategory
+      ),
+    };
+  }
+
+  /** Valida que los rubros existan y no estén borrados. */
+  private async assertCategoriesExist(
+    ids: number[],
+    db: Pick<PrismaService, "businessCategory"> = this.prisma
+  ) {
+    if (!ids.length) return;
+    const found = await db.businessCategory.count({
+      where: { id: { in: ids }, deletedAt: null },
+    });
+    if (found !== ids.length) {
+      throw new BadRequestException(
+        "Alguno de los rubros no existe o está dado de baja"
+      );
+    }
+  }
+
   async create(createCompanyDto: CreateCompanyDto) {
-    // Create company: only base fields (relations handled separately)
-    const company = await this.prisma.company.create({
-      data: {
-        cuit: createCompanyDto.cuit,
-        name: createCompanyDto.name,
-        businessName: createCompanyDto.businessName,
-        information: createCompanyDto.information,
-        businessCategoryId: createCompanyDto.businessCategoryId,
-      },
-      include: {
-        businessCategory: true,
-      },
+    const ids = createCompanyDto.businessCategoryIds ?? [];
+
+    const company = await this.prisma.$transaction(async (tx) => {
+      await this.assertCategoriesExist(ids, tx);
+      return tx.company.create({
+        data: {
+          cuit: createCompanyDto.cuit,
+          name: createCompanyDto.name,
+          businessName: createCompanyDto.businessName,
+          information: createCompanyDto.information,
+          isOwn: createCompanyDto.isOwn,
+          businessCategories: {
+            create: ids.map((businessCategoryId) => ({ businessCategoryId })),
+          },
+        },
+        include: this.categoriesInclude,
+      });
     });
 
-    return { data: company };
+    return { data: this.flattenCategories(company) };
   }
 
   protected override getDefaultOrderBy() {
@@ -69,13 +108,25 @@ export class CompaniesService extends BaseService<any> {
     const include = {
       addresses: true,
       contacts: true,
-      businessCategory: true,
+      ...this.categoriesInclude,
     };
 
     const where: any = {};
 
-    if (query.businessCategoryId) {
-      where.businessCategoryId = query.businessCategoryId;
+    const categoryIds = [
+      ...new Set([
+        ...(query.businessCategoryId ? [query.businessCategoryId] : []),
+        ...(query.businessCategoryIds ?? []),
+      ]),
+    ];
+    if (categoryIds.length) {
+      where.businessCategories = {
+        some: { businessCategoryId: { in: categoryIds } },
+      };
+    }
+
+    if (typeof query.isOwn === "boolean") {
+      where.isOwn = query.isOwn;
     }
 
 
@@ -86,39 +137,91 @@ export class CompaniesService extends BaseService<any> {
       ["cuit", query.cuit],
     ]);
     if (columnFilters.length) where.AND = columnFilters;
-    return super.findAll(query, where, include);
+    const result = await super.findAll(query, where, include);
+    return {
+      ...result,
+      data: (result.data as any[]).map((c) => this.flattenCategories(c)),
+    };
   }
 
   async findOne(id: string) {
     const include = {
       addresses: true,
       contacts: true,
-      businessCategory: true,
+      ...this.categoriesInclude,
     };
 
-    return super.findOne(parseInt(id), include);
+    const result = await super.findOne(parseInt(id), include);
+    return { ...result, data: this.flattenCategories(result.data) };
   }
 
   async update(id: string, updateCompanyDto: UpdateCompanyDto) {
     // Check if company exists
-    await this.findOne(id);
+    const current = (await this.findOne(id)).data as { isOwn?: boolean };
 
-    // Update company
-    const company = await this.prisma.company.update({
-      where: { id: parseInt(id) },
-      data: {
-        cuit: updateCompanyDto.cuit,
-        name: updateCompanyDto.name,
-        businessName: updateCompanyDto.businessName,
-        information: updateCompanyDto.information,
-        businessCategoryId: updateCompanyDto.businessCategoryId,
-      },
-      include: {
-        businessCategory: true,
-      },
+    if (updateCompanyDto.isOwn === false && current.isOwn) {
+      await this.assertNotInUseAsOwn(parseInt(id));
+    }
+
+    const companyId = parseInt(id);
+    const ids = updateCompanyDto.businessCategoryIds;
+
+    const company = await this.prisma.$transaction(async (tx) => {
+      if (ids) {
+        await this.assertCategoriesExist(ids, tx);
+        await tx.companyBusinessCategory.deleteMany({
+          where: { companyId, businessCategoryId: { notIn: ids } },
+        });
+        await tx.companyBusinessCategory.createMany({
+          data: ids.map((businessCategoryId) => ({
+            companyId,
+            businessCategoryId,
+          })),
+          skipDuplicates: true,
+        });
+      }
+      return tx.company.update({
+        where: { id: companyId },
+        data: {
+          cuit: updateCompanyDto.cuit,
+          name: updateCompanyDto.name,
+          businessName: updateCompanyDto.businessName,
+          information: updateCompanyDto.information,
+          isOwn: updateCompanyDto.isOwn,
+        },
+        include: this.categoriesInclude,
+      });
     });
 
-    return { data: company };
+    return { data: this.flattenCategories(company) };
+  }
+
+  /** Bloquea quitar la marca de propia si la empresa se usa como propia. */
+  private async assertNotInUseAsOwn(companyId: number) {
+    const [employees, cashBoxes, payrollRuns, users, equipment, openOwnerships] =
+      await Promise.all([
+        this.prisma.employee.count({ where: { companyId } }),
+        this.prisma.cashBox.count({ where: { companyId } }),
+        this.prisma.payrollRun.count({ where: { companyId } }),
+        this.prisma.user.count({ where: { companyId, deletedAt: null } }),
+        this.prisma.equipment.count({ where: { companyId, deletedAt: null } }),
+        this.prisma.equipmentOwnership.count({
+          where: { companyId, endDate: null },
+        }),
+      ]);
+    const used = [
+      employees && `${employees} empleado(s)`,
+      cashBoxes && `${cashBoxes} caja(s)`,
+      payrollRuns && `${payrollRuns} liquidación(es)`,
+      users && `${users} usuario(s)`,
+      equipment && `${equipment} equipo(s)`,
+      !equipment && openOwnerships && `${openOwnerships} titularidad(es) abierta(s)`,
+    ].filter(Boolean);
+    if (used.length) {
+      throw new BadRequestException(
+        `No se puede quitar la marca de empresa propia: la empresa tiene empleados, cajas, liquidaciones, usuarios o equipos (${used.join(", ")})`
+      );
+    }
   }
 
   async remove(id: string): Promise<{ message: string }> {

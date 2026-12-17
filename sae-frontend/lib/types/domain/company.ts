@@ -6,13 +6,15 @@ export interface Company {
   name: string;
   businessName?: string | null;
   information?: string | null;
+  /** Empresa propia del grupo (no un tercero). */
+  isOwn?: boolean;
   isActive?: boolean;
   createdAt: string;
   updatedAt: string;
 
   // Relations
-  businessCategoryId?: number | null;
-  businessCategory?: BusinessCategory | null;
+  /** Rubros de la empresa. */
+  businessCategories?: Array<{ id: number; name: string }>;
   serverFiles?: import("./server-file").ServerFile[];
 }
 
@@ -21,23 +23,6 @@ export interface BusinessCategory {
   name: string;
   code?: string | null;
   information?: string | null;
-  isActive: boolean;
-  deletedAt?: string | null;
-  createdAt?: string;
-  updatedAt?: string;
-  subCategories?: BusinessSubCategory[];
-}
-
-export interface BusinessSubCategory {
-  id: number;
-  name: string;
-  description?: string | null;
-  businessCategoryId: number;
-  businessCategory: {
-    id: number;
-    name: string;
-    code?: string;
-  };
   isActive: boolean;
   deletedAt?: string | null;
   createdAt?: string;
@@ -73,7 +58,10 @@ export interface CreateCompanyDto {
   name: string;
   businessName?: string;
   information?: string;
-  businessCategoryId?: number;
+  /** IDs de los rubros; reemplaza el conjunto completo. */
+  businessCategoryIds?: number[];
+  /** Sólo ADMIN. */
+  isOwn?: boolean;
   address?: {
     id?: number;
     street?: string;
@@ -86,11 +74,7 @@ export interface CreateCompanyDto {
   };
 }
 
-export interface UpdateCompanyDto
-  extends Partial<Omit<CreateCompanyDto, "businessCategoryId">> {
-  /** `null` quita el rubro. */
-  businessCategoryId?: number | null;
-}
+export interface UpdateCompanyDto extends Partial<CreateCompanyDto> {}
 
 export interface CreateBusinessCategoryDto {
   name: string;
@@ -102,13 +86,3 @@ export interface CreateBusinessCategoryDto {
 
 export interface UpdateBusinessCategoryDto
   extends Partial<CreateBusinessCategoryDto> { }
-
-export interface CreateBusinessSubcategoryDto {
-  name: string;
-  description?: string;
-  businessCategoryId: number;
-  isActive?: boolean;
-}
-
-export interface UpdateBusinessSubcategoryDto
-  extends Partial<CreateBusinessSubcategoryDto> { }

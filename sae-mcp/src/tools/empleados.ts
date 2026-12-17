@@ -6,7 +6,7 @@ import { employeeCandidate, mapEmployee } from "../mappers/employee.js";
 import { filterIncidentsByDate, mapIncident } from "../mappers/incident.js";
 import { arrayOf, type Raw } from "../mappers/raw.js";
 import { mapVacations } from "../mappers/vacation.js";
-import { ToolInputError, apiGet, assertDateRange, limitOf, limiteSchema, listResult, runTool, type ToolContext } from "./common.js";
+import { ToolInputError, apiGet, companyHeader, empresaIdSchema, assertDateRange, limitOf, limiteSchema, listResult, runTool, type ToolContext } from "./common.js";
 import { manyResult, resolveByIdOrText, type Resolution } from "./resolve.js";
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
@@ -56,6 +56,7 @@ export function registerEmpleados(server: McpServer, api: ApiClient, ctx: ToolCo
         estado: z.enum(esKeys(EMPLOYEE_STATUS)).optional().describe("Estado del empleado"),
         categoriaId: z.number().int().positive().optional().describe("ID de la categoría del empleado"),
         puestoId: z.number().int().positive().optional().describe("ID del puesto del empleado"),
+        empresaId: empresaIdSchema,
         limite: limiteSchema,
       }),
       annotations: READ_ONLY,
@@ -69,7 +70,7 @@ export function registerEmpleados(server: McpServer, api: ApiClient, ctx: ToolCo
           positionId: args.puestoId,
           page: 1,
           limit: limitOf(args.limite),
-        });
+        }, companyHeader(args.empresaId));
         return listResult((res.data ?? []).map((e: Raw) => mapEmployee(e)), res.meta?.total ?? 0);
       }),
   );

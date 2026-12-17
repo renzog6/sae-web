@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { ApiClient } from "../api/client.js";
 import { EQUIPMENT_STATUS, esKeys, toBackend } from "../mappers/enums.js";
 import { equipmentCandidate, mapEquipmentSummary, mapEquipmentTires } from "../mappers/equipment.js";
-import { apiGet, limitOf, limiteSchema, listResult, runTool, type ToolContext } from "./common.js";
+import { apiGet, companyHeader, empresaIdSchema, limitOf, limiteSchema, listResult, runTool, type ToolContext } from "./common.js";
 import { manyResult, resolveByIdOrText } from "./resolve.js";
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
@@ -20,6 +20,7 @@ export function registerEquipos(server: McpServer, api: ApiClient, ctx: ToolCont
         estado: z.enum(esKeys(EQUIPMENT_STATUS)).optional().describe("Estado del equipo"),
         tipoId: z.number().int().positive().optional().describe("ID del tipo de equipo"),
         categoriaId: z.number().int().positive().optional().describe("ID de la categoría de equipo"),
+        empresaId: empresaIdSchema,
         limite: limiteSchema,
       }),
       annotations: READ_ONLY,
@@ -34,7 +35,7 @@ export function registerEquipos(server: McpServer, api: ApiClient, ctx: ToolCont
           categoryId: args.categoriaId,
           page: 1,
           limit,
-        });
+        }, companyHeader(args.empresaId));
         return listResult((res.data ?? []).map(mapEquipmentSummary), res.meta?.total ?? 0);
       }),
   );

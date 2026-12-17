@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/card";
 
 import { UserForm } from "@/components/forms/user-form";
+import { UserCompaniesCard } from "@/components/users/user-companies-card";
 import { useUserById, useUpdateUser } from "@/lib/hooks/useUsers";
 import { UpdateUserFormData } from "@/lib/validations/auth";
 
@@ -73,7 +74,7 @@ export default function EditUserPage() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto">
+    <div className="max-w-2xl mx-auto space-y-6">
       <Card>
         <CardHeader>
           <CardTitle>Editar Usuario</CardTitle>
@@ -100,6 +101,7 @@ export default function EditUserPage() {
           />
         </CardContent>
       </Card>
+      <UserCompaniesCard user={user} />
     </div>
   );
 }

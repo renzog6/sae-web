@@ -22,6 +22,7 @@ import {
 import { Role } from "@/lib/types/shared/enums";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
+import { useCompanies } from "@/lib/hooks/useCompanies";
 
 interface UserFormProps {
   onSubmit: (data: UpdateUserFormData) => void;
@@ -56,6 +57,14 @@ export function UserForm({
       ...defaultValues,
     },
   });
+
+  const companiesQuery = useCompanies({ take: 0, isOwn: true });
+  const ownCompanies =
+    (
+      companiesQuery.data as
+        | { data?: Array<{ id: number; name: string }> }
+        | undefined
+    )?.data ?? [];
 
   const handleFormSubmit = (data: UpdateUserFormData) => {
     let processedData = { ...data } as any;
@@ -194,13 +203,38 @@ export function UserForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="companyId">ID de Empresa (opcional)</Label>
-        <Input
-          id="companyId"
-          type="number"
-          {...register("companyId", { valueAsNumber: true })}
-          placeholder="1"
+        <Label htmlFor="companyId">Empresa por defecto</Label>
+        <Controller
+          name="companyId"
+          control={control}
+          render={({ field }) => (
+            <Select
+              onValueChange={(v) => field.onChange(Number(v))}
+              value={field.value ? String(field.value) : ""}
+            >
+              <SelectTrigger id="companyId">
+                <SelectValue
+                  placeholder={
+                    companiesQuery.isLoading
+                      ? "Cargando…"
+                      : "Selecciona una empresa"
+                  }
+                />
+              </SelectTrigger>
+              <SelectContent>
+                {ownCompanies.map((c) => (
+                  <SelectItem key={c.id} value={String(c.id)}>
+                    {c.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
         />
+        <p className="text-xs text-muted-foreground">
+          Sólo empresas propias. Las empresas habilitadas se administran en la
+          ficha del usuario.
+        </p>
         {errors.companyId && (
           <p className="text-sm text-destructive">{errors.companyId.message}</p>
         )}

@@ -49,7 +49,22 @@ SAE Frontend is a Next.js 16 App Router application using TypeScript 5.x, Tailwi
 ### 📊 Complete Data Management
 
 - **👥 Users**: Full CRUD with roles and permissions (USER, ADMIN)
-- **🏢 Companies**: Complete management with business categories and subcategories
+- **🏢 Companies**: Complete management with multi-select business categories (rubros).
+  Own companies (`isOwn`, group companies) are told apart from third parties:
+  list filter "Propias / Terceros", badge on the list and detail, and the
+  company selectors of equipment, treasury cash boxes and payroll only offer own
+  companies. The equipment detail has a **Titulares** card with the ownership
+  history, **Cambiar titular** and **Deshacer último cambio** (ADMIN)
+- **🏢 Active company**: selector in the top bar (enabled own companies +
+  "Todas las empresas"). The choice is saved in the user preferences and sent
+  as the `X-Company-Id` header (`lib/api/active-company.ts`); switching it
+  invalidates every query. The employee, equipment (with a "Titular" column
+  under "Todas"), equipment transaction, payroll, treasury and dashboard views
+  show only the active company; new employees, equipment and cash boxes preload
+  it (or the user default company with "Todas") and let you change it among own
+  companies. A 403 "No tenés acceso a esa empresa" resets the selection to
+  "Todas" and retries once. The user detail has an **Empresas habilitadas** card
+  (ADMIN) and the user form picks the default company among own companies
 - **📎 Documents**: shared `EntityDocuments` component (employees and
   equipment) with document types, dates, expiry badges, photo gallery, inline
   image/PDF preview and ADMIN-only soft delete.
@@ -505,7 +520,7 @@ sae-frontend/
 │   │   └── auth/[...nextauth]/        # NextAuth API routes
 │   ├── companies/                     # Company management
 │   │   ├── [id]/                      # Company detail/edit
-│   │   ├── business-categories/       # Business categories
+│   │   ├── business-categories/       # Rubros (business categories)
 │   │   └── list/                      # Company list
 │   ├── dashboard/                     # Main dashboard
 │   ├── employees/                     # Employee management

@@ -32,6 +32,8 @@ export interface BaseQueryParams {
 
   // Filtros comunes
   isActive?: boolean;
+  /** Empresas: true = propias, false = terceros. */
+  isOwn?: boolean;
   status?: string;
 
   // Rango de fechas

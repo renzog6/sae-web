@@ -23,12 +23,17 @@ export class EmployeeListMapper {
   constructor(private readonly prisma: PrismaService) { }
 
   async map(filters: Record<string, any>) {
-    const { status, categoryId, positionId } = filters;
+    const { status, categoryId, positionId, companyIds } = filters;
 
     const whereClause: any = {};
     if (status) whereClause.status = mapEmployeeStatus(status);
     if (categoryId) whereClause.categoryId = Number(categoryId);
     if (positionId) whereClause.positionId = Number(positionId);
+    // Empresas del alcance (lo fija el servidor; ausente = ADMIN con "Todas":
+    // sin filtro).
+    if (Array.isArray(companyIds)) {
+      whereClause.companyId = { in: companyIds.map(Number) };
+    }
 
     const employees = await this.prisma.employee.findMany({
       where: whereClause,

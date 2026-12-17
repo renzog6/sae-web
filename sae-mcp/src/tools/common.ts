@@ -77,7 +77,10 @@ export async function runTool(
 
 type LooseGet = (
   path: string,
-  init?: { params?: { path?: Record<string, string | number>; query?: Record<string, unknown> } },
+  init?: {
+    params?: { path?: Record<string, string | number>; query?: Record<string, unknown> };
+    headers?: Record<string, string>;
+  },
 ) => Promise<{ data?: unknown; error?: unknown; response: Response }>;
 
 /**
@@ -89,9 +92,23 @@ export async function apiGet(
   api: ApiClient,
   path: string,
   query?: Record<string, unknown>,
+  headers?: Record<string, string>,
 ): Promise<Raw> {
-  const result = await (api.get as unknown as LooseGet)(path, query ? { params: { query } } : undefined);
+  const init = { ...(query ? { params: { query } } : {}), ...(headers ? { headers } : {}) };
+  const result = await (api.get as unknown as LooseGet)(path, Object.keys(init).length ? init : undefined);
   return unwrap(result);
+}
+
+/** Parámetro opcional `empresaId`: se envía como `X-Company-Id` (sin él, "Todas" las habilitadas). */
+export const empresaIdSchema = z
+  .number()
+  .int()
+  .positive()
+  .optional()
+  .describe("ID de la empresa propia para filtrar (sin indicar, todas las empresas habilitadas)");
+
+export function companyHeader(empresaId?: number): Record<string, string> | undefined {
+  return empresaId ? { "X-Company-Id": String(empresaId) } : undefined;
 }
 
 export const DEFAULT_LIMIT = 20;

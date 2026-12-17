@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -51,6 +52,7 @@ import {
 } from "@/lib/hooks/useEquipments";
 import { useEquipments } from "@/lib/hooks/useEquipments";
 import { useCompanies } from "@/lib/hooks/useCompanies";
+import { useDefaultCompanyId } from "@/lib/hooks/useActiveCompany";
 import { useToast } from "@/components/ui/toaster";
 import { useUniqueValidator } from "@/lib/hooks/useUniqueValidator";
 
@@ -59,6 +61,8 @@ interface EquipmentFormProps {
   onCancel?: () => void;
   defaultValues?: Partial<EquipmentFormData>;
   isEdit?: boolean;
+  /** Nombre del titular actual (se muestra de sólo lectura al editar). */
+  currentCompanyName?: string;
 }
 
 export function EquipmentForm({
@@ -66,6 +70,7 @@ export function EquipmentForm({
   onCancel,
   defaultValues,
   isEdit = false,
+  currentCompanyName,
 }: EquipmentFormProps) {
   const { toast } = useToast();
 
@@ -76,7 +81,10 @@ export function EquipmentForm({
 
   // limit 0: todas las empresas. Con el default (10) las que quedaban fuera
   // de la primera página no aparecían y el equipo editado perdía su empresa.
-  const companiesQuery = useCompanies({ take: 0 });
+  // Sólo empresas propias: un equipo no puede tener de titular a un tercero.
+  const companiesQuery = useCompanies({ take: 0, isOwn: true });
+  // Con titular, la empresa no se edita acá: se cambia con "Cambiar titular".
+  const ownerLocked = isEdit && !!defaultValues?.companyId;
   const companies = companiesQuery.data as unknown;
   const companiesList = ((companies as { data?: unknown })?.data ||
     companies ||
@@ -103,7 +111,7 @@ export function EquipmentForm({
       // information: "",
       fuelType: FuelType.NONE,
       status: EquipmentStatus.ACTIVE,
-      companyId: 1, // Default company ID for now
+      companyId: undefined, // En el alta se precarga la empresa activa (ver abajo)
       categoryId: undefined,
       typeId: undefined,
       modelId: undefined,
@@ -111,6 +119,16 @@ export function EquipmentForm({
       ...defaultValues,
     },
   });
+
+  // Alta: precarga la empresa activa (o la por defecto del usuario con
+  // "Todas"), si el usuario todavía no eligió otra.
+  const defaultCompanyId = useDefaultCompanyId();
+  React.useEffect(() => {
+    if (isEdit || !defaultCompanyId) return;
+    if (!form.getValues("companyId")) {
+      form.setValue("companyId", defaultCompanyId);
+    }
+  }, [isEdit, defaultCompanyId, form]);
 
   // Reset form when defaultValues change (for edit mode)
   React.useEffect(() => {
@@ -577,6 +595,18 @@ export function EquipmentForm({
             )}
           />
 
+          {ownerLocked ? (
+            <FormItem className="flex flex-col">
+              <FormLabel>Titular</FormLabel>
+              <div className="flex h-9 items-center rounded-md border bg-muted/50 px-3 text-sm">
+                {currentCompanyName ?? `Empresa ${defaultValues?.companyId}`}
+              </div>
+              <FormDescription>
+                Para cambiar el titular usá «Cambiar titular» en la sección
+                Titulares de la ficha del equipo.
+              </FormDescription>
+            </FormItem>
+          ) : (
           <FormField
             control={form.control}
             name="companyId"
@@ -660,6 +690,7 @@ export function EquipmentForm({
               );
             }}
           />
+          )}
         </div>
 
         {/* Tipo de Combustible */}

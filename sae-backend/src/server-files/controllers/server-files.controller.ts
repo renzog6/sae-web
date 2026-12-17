@@ -32,10 +32,16 @@ import {
 } from "@nestjs/swagger";
 import { Response } from "express";
 import { mkdirSync } from "fs";
+import { unlink } from "fs/promises";
 import { diskStorage } from "multer";
 import { extname } from "path";
 import { randomUUID } from "crypto";
 import { Role, Roles } from "@common/decorators/roles.decorator";
+import {
+  CompanyScopeInput,
+  type CompanyScopeRequest,
+} from "@common/decorators/company-scope.decorator";
+import { CompanyScopeService } from "@common/company-scope/company-scope.service";
 import { ServerFileCategory } from "../../../generated/prisma/client";
 import {
   ALLOWED_EXTENSIONS,
@@ -90,7 +96,19 @@ const parseOptionalCategory = (value?: string | string[]) => {
 @ApiTags("server-files")
 @Controller("server-files")
 export class ServerFilesController {
-  constructor(private readonly serverFilesService: ServerFilesService) {}
+  constructor(
+    private readonly serverFilesService: ServerFilesService,
+    private readonly companyScope: CompanyScopeService,
+  ) {}
+
+  /** `req.user` con las empresas del alcance (habilitadas ∩ activa). */
+  private async scopedUser(
+    scopeInput: CompanyScopeRequest,
+  ): Promise<AuthenticatedUser> {
+    return (await this.companyScope.scopedUser(
+      scopeInput,
+    )) as unknown as AuthenticatedUser;
+  }
 
   @Get()
   @ApiOperation({
@@ -109,7 +127,7 @@ export class ServerFilesController {
   })
   @ApiOkResponse({ type: ServerFileListResponseDto })
   async findAll(
-    @Req() req: { user: AuthenticatedUser },
+    @CompanyScopeInput() scopeInput: CompanyScopeRequest,
     @Query("employeeId") employeeId?: string | string[],
     @Query("companyId") companyId?: string | string[],
     @Query("equipmentId") equipmentId?: string | string[],
@@ -122,7 +140,7 @@ export class ServerFilesController {
         equipmentId: parseOptionalId(equipmentId),
         category: parseOptionalCategory(category),
       },
-      req.user,
+      await this.scopedUser(scopeInput),
     );
   }
 
@@ -186,9 +204,17 @@ export class ServerFilesController {
   async uploadFile(
     @UploadedFile() file: Express.Multer.File,
     @Body() body: UploadFileDto,
-    @Req() req: { user: AuthenticatedUser },
+    @CompanyScopeInput() scopeInput: CompanyScopeRequest,
   ) {
-    return this.serverFilesService.upload(file, body, req.user);
+    let user: AuthenticatedUser;
+    try {
+      user = await this.scopedUser(scopeInput);
+    } catch (error) {
+      // Multer ya guardó el temporal: sin alcance no se llega a `upload`.
+      if (file?.path) await unlink(file.path).catch(() => undefined);
+      throw error;
+    }
+    return this.serverFilesService.upload(file, body, user);
   }
 
   @Get(":id/download")
@@ -199,10 +225,11 @@ export class ServerFilesController {
   @ApiNotFoundResponse({ description: "File not found" })
   async download(
     @Param("id", ParseIntPipe) id: number,
-    @Req() req: { user: AuthenticatedUser },
+    @CompanyScopeInput() scopeInput: CompanyScopeRequest,
     @Res({ passthrough: true }) res: Response,
   ) {
-    return this.streamFile(id, req.user, res, false);
+    const user = await this.scopedUser(scopeInput);
+    return this.streamFile(id, user, res, false);
   }
 
   @Get(":id/content")
@@ -217,10 +244,11 @@ export class ServerFilesController {
   @ApiNotFoundResponse({ description: "File not found" })
   async content(
     @Param("id", ParseIntPipe) id: number,
-    @Req() req: { user: AuthenticatedUser },
+    @CompanyScopeInput() scopeInput: CompanyScopeRequest,
     @Res({ passthrough: true }) res: Response,
   ) {
-    return this.streamFile(id, req.user, res, true);
+    const user = await this.scopedUser(scopeInput);
+    return this.streamFile(id, user, res, true);
   }
 
   private async streamFile(
@@ -260,8 +288,9 @@ export class ServerFilesController {
   })
   async remove(
     @Param("id", ParseIntPipe) id: number,
-    @Req() req: { user: AuthenticatedUser },
+    @CompanyScopeInput() scopeInput: CompanyScopeRequest,
   ) {
-    return this.serverFilesService.softDeleteForUser(id, req.user);
+    const user = await this.scopedUser(scopeInput);
+    return this.serverFilesService.softDeleteForUser(id, user);
   }
 }

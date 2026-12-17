@@ -24,6 +24,7 @@ import {
 import { Menu, Bell, User, Settings, LogOut, CircleHelp } from "lucide-react";
 
 import { GlobalSearch } from "@/components/ui/global-search";
+import { CompanySwitcher } from "@/components/layouts/company-switcher";
 import { useBreadcrumbLabels } from "@/components/layouts/breadcrumb-labels";
 import { useDashboardSummary } from "@/lib/hooks/useDashboard";
 import { helpSlugFor } from "@/lib/help/modules";
@@ -148,7 +149,9 @@ export function Header({ onMenuClick }: HeaderProps) {
         {/* Cierre del contenedor izquierdo */}
       </div>
 
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-2 sm:gap-4">
+        <CompanySwitcher />
+
         <div className="relative hidden md:block">
           <GlobalSearch />
         </div>

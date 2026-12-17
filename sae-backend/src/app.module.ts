@@ -4,6 +4,7 @@ import { APP_GUARD } from "@nestjs/core";
 import { ConfigModule } from "@nestjs/config";
 import { ThrottlerModule } from "@nestjs/throttler";
 import { PrismaModule } from "./prisma/prisma.module";
+import { CompanyScopeModule } from "./common/company-scope/company-scope.module";
 import { AuthModule } from "./auth/auth.module";
 import { JwtAuthGuard } from "./auth/guards/jwt-auth.guard";
 import { RolesGuard } from "@common/guards/roles.guard";
@@ -44,6 +45,7 @@ import { ValidatorsModule } from "@modules/validators/validators.module";
 
     // Database module
     PrismaModule,
+    CompanyScopeModule,
 
     // Feature modules
     AuthModule,

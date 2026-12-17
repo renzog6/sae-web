@@ -4,6 +4,8 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useIsAdmin } from "@/lib/hooks/useEmployeeId";
+import { EquipmentOwnershipCard } from "@/components/equipment/equipment-ownership-card";
 import { ArrowRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -73,6 +75,7 @@ export default function EquipmentDetailPage() {
   const { useGetById } = useEquipments();
   // El layout ya cargó el equipo: esto sale de la caché de TanStack Query.
   const { data: equipment } = useGetById(Number(params?.id));
+  const { isAdmin } = useIsAdmin();
   if (!equipment) return null;
 
   const axles = equipment.EquipmentAxle ?? [];
@@ -97,7 +100,7 @@ export default function EquipmentDetailPage() {
         <Field label="Combustible">
           {equipment.fuelType ? fuelTypeLabels[equipment.fuelType] : null}
         </Field>
-        <Field label="Empresa">{equipment.company?.name}</Field>
+        <Field label="Titular">{equipment.company?.name}</Field>
       </Section>
 
       <Section title="Clasificación">
@@ -138,6 +141,12 @@ export default function EquipmentDetailPage() {
         <Field label="Auxilios">{spareCount ? String(spareCount) : null}</Field>
         <Field label="Plantilla">{equipment.axleTemplate?.name}</Field>
       </Section>
+
+      <EquipmentOwnershipCard
+        equipmentId={equipment.id}
+        currentCompanyId={equipment.companyId}
+        isAdmin={isAdmin}
+      />
 
       <Section title="Notas" className="lg:col-span-2">
         <Field label="Descripción">

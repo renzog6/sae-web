@@ -36,6 +36,7 @@ import { CreateRenditionItemDto } from "./dto/create-rendition-item.dto";
 import { ReverseCashMovementDto } from "./dto/reverse-cash-movement.dto";
 import { ReturnCashRenditionDto } from "./dto/return-cash-rendition.dto";
 import { ListPaymentOrdersQueryDto } from "./dto/list-payment-orders-query.dto";
+import { assertOwnCompany } from "@common/utils/own-company";
 
 const RECEIPT_PURPOSE_LABELS: Record<CashPaymentPurpose, string> = {
   EXPENSE: "Gasto",
@@ -56,8 +57,19 @@ const MOVEMENT_TYPE_LABELS: Record<CashMovementType, string> = {
 
 export interface TreasuryActor {
   id: number;
+  /** Empresa por defecto del usuario (ya no es el control de acceso). */
   companyId: number;
   role: string;
+  /**
+   * Empresas del alcance (habilitadas ∩ activa) que carga
+   * `CompanyScopeInterceptor`. Sin ellas, sólo `companyId`.
+   */
+  companyIds?: number[];
+}
+
+/** Empresas sobre las que el actor puede operar en este pedido. */
+function actorCompanyIds(actor: TreasuryActor): number[] {
+  return actor.companyIds ?? (actor.companyId != null ? [actor.companyId] : []);
 }
 
 @Injectable()
@@ -88,10 +100,19 @@ export class TreasuryService {
         name: true,
         username: true,
         companyId: true,
+        userCompanies: { select: { companyId: true } },
       },
       orderBy: [{ companyId: "asc" }, { name: "asc" }],
     });
-    return { data };
+    // `companyIds`: empresa por defecto + habilitadas (UserCompany).
+    return {
+      data: data.map(({ userCompanies, ...user }) => ({
+        ...user,
+        companyIds: [
+          ...new Set([user.companyId, ...userCompanies.map((c) => c.companyId)]),
+        ],
+      })),
+    };
   }
 
   async findCashBoxes(actor: TreasuryActor) {
@@ -99,8 +120,9 @@ export class TreasuryService {
       isActive: true,
       deletedAt: null,
     };
+    // Empresas habilitadas ∩ activa (lista vacía = sin resultados).
+    where.companyId = { in: actorCompanyIds(actor) };
     if (actor.role !== Role.ADMIN) {
-      where.companyId = actor.companyId;
       where.responsibleUserId = actor.id;
     }
     const boxes = await this.prisma.cashBox.findMany({
@@ -141,6 +163,7 @@ export class TreasuryService {
       select: { id: true },
     });
     if (!company) throw new NotFoundException("Empresa no encontrada");
+    await assertOwnCompany(this.prisma, dto.companyId);
 
     if (dto.parentId != null) {
       const parent = await this.prisma.cashBox.findFirst({
@@ -166,7 +189,11 @@ export class TreasuryService {
       const responsibleUser = await this.prisma.user.findFirst({
         where: {
           id: dto.responsibleUserId,
-          companyId: dto.companyId,
+          // Habilitado para la empresa de la caja (por defecto o adicional).
+          OR: [
+            { companyId: dto.companyId },
+            { userCompanies: { some: { companyId: dto.companyId } } },
+          ],
           role: Role.USER,
           isActive: true,
           deletedAt: null,
@@ -576,8 +603,16 @@ export class TreasuryService {
     });
   }
 
-  async findTransfers() {
+  async findTransfers(actor?: TreasuryActor) {
     const data = await this.prisma.cashTransfer.findMany({
+      where: actor
+        ? {
+            OR: [
+              { sourceCashBox: { companyId: { in: actorCompanyIds(actor) } } },
+              { destinationCashBox: { companyId: { in: actorCompanyIds(actor) } } },
+            ],
+          }
+        : undefined,
       include: {
         sourceCashBox: { select: { id: true, name: true } },
         destinationCashBox: { select: { id: true, name: true } },
@@ -706,6 +741,7 @@ export class TreasuryService {
       select: { id: true },
     });
     if (!company) throw new NotFoundException("Empresa emisora no encontrada");
+    await assertOwnCompany(tx, dto.companyId);
 
     let payeeName: string;
     let payeeDocument: string | undefined;
@@ -854,9 +890,16 @@ export class TreasuryService {
     });
   }
 
-  async findPaymentOrders(query: ListPaymentOrdersQueryDto = {}) {
+  async findPaymentOrders(
+    query: ListPaymentOrdersQueryDto = {},
+    actor?: TreasuryActor,
+  ) {
     const orders = await this.prisma.paymentOrder.findMany({
       where: {
+        // Con una liquidación pedida (por id) no se filtra por empresa.
+        ...(actor && !query.payrollRunId
+          ? { companyId: { in: actorCompanyIds(actor) } }
+          : {}),
         ...(query.purpose ? { purpose: query.purpose } : {}),
         ...(query.status ? { status: query.status } : {}),
         ...(query.payeeEmployeeId ? { payeeEmployeeId: query.payeeEmployeeId } : {}),
@@ -1189,17 +1232,16 @@ export class TreasuryService {
 
   async findRenditions(actor: TreasuryActor) {
     const data = await this.prisma.cashRendition.findMany({
-      where:
-        actor.role === Role.ADMIN
-          ? undefined
-          : {
-              cashBox: {
-                is: {
-                  companyId: actor.companyId,
-                  responsibleUserId: actor.id,
-                },
-              },
-            },
+      where: {
+        cashBox: {
+          is: {
+            companyId: { in: actorCompanyIds(actor) },
+            ...(actor.role === Role.ADMIN
+              ? {}
+              : { responsibleUserId: actor.id }),
+          },
+        },
+      },
       include: {
         cashBox: { select: { id: true, name: true } },
         advancePaymentOrder: {
@@ -1879,7 +1921,7 @@ export class TreasuryService {
     if (
       actor.role !== Role.ADMIN &&
       (actor.role !== Role.USER ||
-        box.companyId !== actor.companyId ||
+        !actorCompanyIds(actor).includes(box.companyId) ||
         box.responsibleUserId !== actor.id)
     ) {
       throw new NotFoundException("Caja no encontrada");

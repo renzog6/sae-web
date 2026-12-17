@@ -7,6 +7,7 @@ import {
   Post,
   Query,
   Req,
+  UseInterceptors,
   Res,
 } from "@nestjs/common";
 import {
@@ -30,11 +31,13 @@ import { ExportCashMovementsQueryDto } from "./dto/export-cash-movements-query.d
 import { MovementReceiptsDto } from "./dto/movement-receipts.dto";
 import { ReverseCashMovementDto } from "./dto/reverse-cash-movement.dto";
 import { ReturnCashRenditionDto } from "./dto/return-cash-rendition.dto";
+import { CompanyScopeInterceptor } from "@common/company-scope/company-scope.interceptor";
 import { TreasuryActor, TreasuryService } from "./treasury.service";
 
 @ApiTags("treasury")
 @ApiBearerAuth()
 @Roles(Role.ADMIN)
+@UseInterceptors(CompanyScopeInterceptor)
 @Controller("treasury")
 export class TreasuryController {
   constructor(private readonly treasuryService: TreasuryService) {}
@@ -211,8 +214,8 @@ export class TreasuryController {
 
   @Get("transfers")
   @ApiOperation({ summary: "List recent cash transfers and reversals" })
-  findTransfers() {
-    return this.treasuryService.findTransfers();
+  findTransfers(@Req() req: { user: TreasuryActor }) {
+    return this.treasuryService.findTransfers(req.user);
   }
 
   @Post("transfers/:id/reverse")
@@ -229,8 +232,11 @@ export class TreasuryController {
   @ApiOperation({
     summary: "List payment orders, filtered by purpose, status, employee or payroll run",
   })
-  findPaymentOrders(@Query() query: ListPaymentOrdersQueryDto) {
-    return this.treasuryService.findPaymentOrders(query);
+  findPaymentOrders(
+    @Query() query: ListPaymentOrdersQueryDto,
+    @Req() req: { user: TreasuryActor },
+  ) {
+    return this.treasuryService.findPaymentOrders(query, req.user);
   }
 
   @Post("payment-orders")

@@ -77,8 +77,6 @@ export const ALLOWED_TEMPLATES: readonly string[] = [
   "/api/companies/{id}",
   "/api/business-categories",
   "/api/business-categories/{id}",
-  "/api/business-subcategories",
-  "/api/business-subcategories/{id}",
   "/api/brands",
   "/api/brands/{id}",
   "/api/units",

@@ -219,8 +219,7 @@ graph TB
     A --> P[🛞 Tires Module<br/>Tire Lifecycle<br/>⭐ SPECIALIZED]
 
     %% Submodules with detailed breakdown
-    D --> D1[📂 Business Categories<br/>Industry Classification]
-    D --> D2[📂 Business Subcategories<br/>Specialization]
+    D --> D1[📂 Business Categories<br/>Rubros (etiquetas múltiples)]
 
     F --> F1[📂 Employee Categories<br/>Job Levels]
     F --> F2[📂 Employee Positions<br/>Job Titles]
@@ -301,8 +300,7 @@ src/
 │   ├── companies.service.ts            # 🏭 Lógica empresarial
 │   ├── companies.module.ts             # 📦 Módulo companies
 │   ├── dto/                            # 📝 CreateCompanyDto
-│   ├── business-categories/            # 📂 Categorías de negocio
-│   └── business-subcategories/         # 📂 Subcategorías
+│   └── business-categories/            # 📂 Rubros
 ├── 📁 contacts/                        # 📞 Sistema polimórfico de contactos
 │   ├── contacts.controller.ts          # 🌐 Gestión de contactos
 │   ├── contacts.service.ts             # 📱 Lógica de contactos
@@ -493,30 +491,38 @@ Authorization: Bearer <access_token>
 - `GET /users/:id` - Obtener usuario por ID
 - `PATCH /users/:id` - Actualizar usuario
 - `DELETE /users/:id` - Eliminar usuario
+- `GET /users/:id/companies` - Empresas habilitadas del usuario (un ADMIN: todas las propias)
+- `PUT /users/:id/companies` - Reemplaza las empresas habilitadas (`{ companyIds }`, sólo empresas propias; un USER necesita al menos una e incluir su empresa por defecto)
+
+Disponibles para cualquier usuario autenticado:
+
+- `GET /users/me/companies` - Empresas habilitadas, empresa activa guardada y empresa por defecto
+- `PUT /users/me/active-company` - Guarda la empresa activa (`{ companyId }`, `null` = Todas) en `User.preferences`
+
+**Empresa activa**: el frontend envía `X-Company-Id` en cada pedido. `CompanyScopeService.resolve(user, header)` (`src/common/company-scope/`, módulo global; decorador `@CompanyScopeInput()`) devuelve `{ activeCompanyId, companyIds }`: sin encabezado o con `all`, todas las empresas habilitadas; con un id habilitado, sólo esa; con uno no habilitado, 403. La empresa activa es un filtro, no un límite de seguridad: el límite son las empresas habilitadas (ADMIN: todas las propias; USER: tabla `user_companies`). `User.companyId` es la empresa por defecto.
+
+Qué filtra la empresa activa (`activeCompanyId`; con "Todas" no se filtra, así se ven también los equipos cuyo titular es un tercero): `GET /employees`, `GET /equipments` (titular actual, `Equipment.companyId`), `GET /equipment-transactions` y su exportación (titular del equipo), `GET /payroll/runs` (si no viene `companyId`), `GET /dashboard/summary` (empleados, vacaciones, equipos y, para ADMIN, órdenes de pago, rendiciones, liquidaciones y saldos; los neumáticos y el total de empresas no se filtran) y `POST /reports/generate` de equipos (la fija el servidor en `filter.activeCompanyId`; el reporte de empleados todavía no lo respeta). No se filtran los `GET /:id` ni las fichas. Controles de seguridad (usan `companyIds` = habilitadas ∩ activa en lugar de `User.companyId`): Tesorería (cajas, rendiciones, transferencias y órdenes de pago listadas; el acceso por id de un USER; el responsable de una caja puede ser un usuario habilitado para la empresa), archivos del servidor y facturas de `/equipment-transactions`. ADMIN conserva el acceso por id a todo. En los listados de filtro (empleados, equipos, compras y ventas, tablero, reporte de equipos) `CompanyScopeService.filterWhere(scope, role)` hace que ADMIN con "Todas" no filtre y que un USER con "Todas" vea sólo sus empresas habilitadas. Los controladores usan `CompanyScopeService.resolveInput`/`scopedUser` o `CompanyScopeInterceptor` (Tesorería); `CompanyScopeService.activeFilter`/`scopeWhere` arman el filtro (`companyIds: []` da `{ in: [] }`, nunca "sin filtro"). `PUT /users/:id` fusiona `preferences` con las guardadas (no borra claves) y conserva la `activeCompanyId` guardada.
 
 ### 🏢 Empresas (`/companies`)
 
 - `POST /companies` - Crear empresa _(ADMIN/MANAGER)_
-- `GET /companies` - Listar empresas (paginado)
+- `GET /companies` - Listar empresas (paginado). Filtros `isOwn=true|false` (empresas propias / terceros), `businessCategoryId` (empresas con ese rubro) y `businessCategoryIds` (cualquiera de los rubros, separados por coma)
 - `GET /companies/:id` - Obtener empresa por ID
 - `PATCH /companies/:id` - Actualizar empresa _(ADMIN/MANAGER)_
+
+Una empresa tiene varios rubros (etiquetas): `businessCategories: [{ id, name }]` en las respuestas y `businessCategoryIds: number[]` en el alta y la edición (reemplaza el conjunto completo).
+
+`isOwn` marca a las empresas propias del grupo (alta y edición, sólo ADMIN). Deben ser propias la empresa de empleados, cajas de tesorería, liquidaciones, órdenes de pago (`companyId`, no el beneficiario) y usuarios, y el titular de un equipo; si no, responden 400.
+
 - `DELETE /companies/:id` - Eliminar empresa _(ADMIN)_
 
-**Categorías de Negocio** (`/companies/categories`)
+**Rubros** (`/business-categories`)
 
-- `GET /companies/categories` - Listar categorías
-- `GET /companies/categories/:id` - Obtener categoría
-- `POST /companies/categories` - Crear categoría
-- `PATCH /companies/categories/:id` - Actualizar categoría
-- `DELETE /companies/categories/:id` - Eliminar categoría
-
-**Subcategorías** (`/companies/subcategories`)
-
-- `GET /companies/subcategories` - Listar subcategorías
-- `GET /companies/subcategories/:id` - Obtener subcategoría
-- `POST /companies/subcategories` - Crear subcategoría
-- `PATCH /companies/subcategories/:id` - Actualizar subcategoría
-- `DELETE /companies/subcategories/:id` - Eliminar subcategoría
+- `GET /business-categories` - Listar rubros
+- `GET /business-categories/:id` - Obtener rubro
+- `POST /business-categories` - Crear rubro
+- `PATCH /business-categories/:id` - Actualizar rubro
+- `DELETE /business-categories/:id` - Eliminar rubro (400 si está asignado a empresas)
 
 ### 📞 Contactos (`/contacts`)
 
@@ -776,6 +782,18 @@ no repite nombre de versión (409).
 `null`). El backend completa tipo y categoría desde el modelo cuando faltan,
 deja sin versión a un equipo que cambia de modelo y responde 400 si la versión
 no es del modelo, el tipo no es el del modelo o la categoría no es la del tipo.
+
+**Titulares de un equipo** (`/equipments/:id/ownerships`)
+
+`Equipment.companyId` es el titular actual; el historial son períodos
+`EquipmentOwnership` (`endDate null` = titular actual, un solo período abierto
+por equipo; motivos `INITIAL`, `PURCHASE`, `TRANSFER`, `INHERITANCE`, `OTHER`).
+
+- `GET /equipments/:id/ownerships` - Períodos, del más reciente al más viejo
+- `POST /equipments/:id/ownerships` - Cambiar titular _(ADMIN)_: `companyId` (empresa propia, distinta de la actual), `startDate` (no futura ni anterior al inicio del período abierto), `reason` (`TRANSFER`, `INHERITANCE`, `PURCHASE` u `OTHER`) y `observation`
+- `DELETE /equipments/:id/ownerships/last` - Deshace el último cambio _(ADMIN)_; 400 si el titular actual es el inicial
+
+El alta de equipo con `companyId` crea el período `INITIAL`. `PUT /equipments/:id` responde 400 si cambia el `companyId` de un equipo que ya tiene titular: usar "Cambiar titular".
 
 **Plantillas de ejes** (`/axle-templates`)
 
@@ -1416,7 +1434,8 @@ erDiagram
     Province ||--|{ City : contains
     City ||--|{ Address : has
 
-    BusinessCategory ||--|{ BusinessSubCategory : categorizes
+    Company ||--|{ CompanyBusinessCategory : tagged
+    BusinessCategory ||--|{ CompanyBusinessCategory : labels
     EquipmentCategory ||--|{ EquipmentType : groups
     EquipmentType ||--|{ EquipmentModel : defines
 
@@ -1551,7 +1570,7 @@ npm run db:setup
 
 - Usuarios de prueba (admin, manager, user)
 - Países, provincias y ciudades argentinas
-- Categorías de negocio y subcategorías
+- Rubros de empresas
 - Empresas de ejemplo
 - Empleados con diferentes categorías y posiciones
 - Equipos con jerarquía completa

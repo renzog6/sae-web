@@ -38,6 +38,11 @@ import { ReversePayrollRunDto } from "./dto/reverse-payroll-run.dto";
 import { UpdatePayrollLinesDto } from "./dto/update-payroll-lines.dto";
 import { PayrollReceiptsService } from "./payroll-receipts.service";
 import { PayrollService } from "./payroll.service";
+import {
+  CompanyScopeInput,
+  type CompanyScopeRequest,
+} from "@common/decorators/company-scope.decorator";
+import { CompanyScopeService } from "@common/company-scope/company-scope.service";
 
 /** Liquidación mensual de sueldos por empresa. Sólo ADMIN. */
 @ApiTags("payroll")
@@ -48,12 +53,17 @@ export class PayrollController {
   constructor(
     private readonly service: PayrollService,
     private readonly receipts: PayrollReceiptsService,
+    private readonly companyScope: CompanyScopeService,
   ) {}
 
   @Get()
   @ApiOperation({ summary: "Liquidaciones, de la más reciente a la más vieja" })
-  list(@Query() query: ListPayrollRunsQueryDto) {
-    return this.service.list(query);
+  async list(
+    @Query() query: ListPayrollRunsQueryDto,
+    @CompanyScopeInput() scopeInput: CompanyScopeRequest,
+  ) {
+    const scope = await this.companyScope.resolveInput(scopeInput);
+    return this.service.list(query, scope.activeCompanyId);
   }
 
   @Post()

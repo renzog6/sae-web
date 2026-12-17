@@ -1,6 +1,7 @@
 import type { Request } from "express";
 import { Role } from "@common/decorators/roles.decorator";
 import { EmployeesService } from "../services/employees.service";
+import { CompanyScopeService } from "@common/company-scope/company-scope.service";
 import { EmployeesController } from "./employees.controller";
 
 describe("EmployeesController history access", () => {
@@ -12,7 +13,8 @@ describe("EmployeesController history access", () => {
       getHistory: jest.fn().mockResolvedValue({ incidents: [], logs: [] }),
     };
     const controller = new EmployeesController(
-      employeesService as unknown as EmployeesService
+      employeesService as unknown as EmployeesService,
+      {} as CompanyScopeService
     );
     const request = {
       user: { id: 5, role },

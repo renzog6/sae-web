@@ -31,3 +31,26 @@ export interface CreateUserDto {
 export interface UpdateUserDto extends Partial<CreateUserDto> {
   deletedAt?: string;
 }
+
+/** Empresa propia habilitada para un usuario. */
+export interface EnabledCompany {
+  id: number;
+  name: string;
+  cuit: string;
+}
+
+/** Respuesta de `GET /users/me/companies` y `PUT /users/me/active-company`. */
+export interface MyCompanies {
+  companies: EnabledCompany[];
+  /** Empresa activa guardada; null = "Todas". */
+  activeCompanyId: number | null;
+  defaultCompanyId: number;
+}
+
+/** Respuesta de `GET/PUT /users/:id/companies`. */
+export interface UserCompanies {
+  companies: EnabledCompany[];
+  defaultCompanyId: number;
+  /** Un ADMIN accede a todas las empresas propias. */
+  isAdmin: boolean;
+}

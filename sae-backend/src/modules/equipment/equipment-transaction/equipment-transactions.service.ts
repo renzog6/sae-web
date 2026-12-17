@@ -23,7 +23,10 @@ import {
 } from "../../../../generated/prisma/client";
 import { EquipmentTransaction } from "./entity/equipment-transaction.entity";
 import { EquipmentTransactionsExcelService } from "./equipment-transactions-excel.service";
-import type { AuthenticatedUser } from "../../../server-files/services/server-files.service";
+import {
+  accessibleCompanyIds,
+  type AuthenticatedUser,
+} from "../../../server-files/services/server-files.service";
 import type { Prisma } from "../../../../generated/prisma/client";
 
 /** Relaciones que acompañan a cada transacción: equipo con tipo y modelo, y empresa. */
@@ -126,12 +129,17 @@ export class EquipmentTransactionsService extends BaseService<EquipmentTransacti
 
   override async findAll(
     query: EquipmentTransactionQueryDto = new EquipmentTransactionQueryDto(),
-    user?: AuthenticatedUser
+    user?: AuthenticatedUser,
+    companyFilter: Record<string, unknown> = {}
   ): Promise<BaseResponseDto<any>> {
     const { type } = query;
     const additionalWhere: any = {};
     if (type) {
       additionalWhere.type = type;
+    }
+    // Titular actual del equipo (no la contraparte), según el alcance.
+    if (Object.keys(companyFilter).length) {
+      additionalWhere.equipment = companyFilter;
     }
 
     const result = await super.findAll(query, additionalWhere, TRANSACTION_INCLUDE);
@@ -146,11 +154,19 @@ export class EquipmentTransactionsService extends BaseService<EquipmentTransacti
    * Planilla con todas las operaciones que muestra el listado: mismo filtro
    * de tipo, búsqueda y orden, sin paginar.
    */
-  async exportExcel(query: EquipmentTransactionQueryDto) {
+  async exportExcel(
+    query: EquipmentTransactionQueryDto,
+    companyFilter: Record<string, unknown> = {}
+  ) {
     const { type } = query;
     const result = await super.findAll(
       { ...query, page: 1, limit: 0 } as EquipmentTransactionQueryDto,
-      type ? { type } : {},
+      {
+        ...(type ? { type } : {}),
+        ...(Object.keys(companyFilter).length
+          ? { equipment: companyFilter }
+          : {}),
+      },
       TRANSACTION_INCLUDE
     );
     const transactions = result.data as unknown as Prisma.EquipmentTransactionGetPayload<{
@@ -469,7 +485,7 @@ export class EquipmentTransactionsService extends BaseService<EquipmentTransacti
    * Agrega a cada operación las facturas cargadas en los documentos del
    * equipo: de compra para una compra y de venta para una venta. Mismo
    * alcance que los documentos: ADMIN ve todas; el resto, las de los equipos
-   * de su empresa.
+   * de sus empresas habilitadas (y la activa, si hay una).
    */
   private async withInvoices<
     T extends { equipmentId: number; type: EquipmentTransactionType },
@@ -485,10 +501,12 @@ export class EquipmentTransactionsService extends BaseService<EquipmentTransacti
     };
     const canSeeAll = user?.role === "ADMIN";
     if (!canSeeAll) {
-      if (user?.companyId == null) {
+      // Empresas del alcance (habilitadas ∩ activa); lista vacía = sin facturas.
+      const companyIds = user ? accessibleCompanyIds(user) : [];
+      if (companyIds.length === 0) {
         return transactions.map((t) => ({ ...t, invoices: [] }));
       }
-      where.equipment = { companyId: user.companyId };
+      where.equipment = { companyId: { in: companyIds } };
     }
 
     const files = await this.prisma.serverFile.findMany({

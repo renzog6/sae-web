@@ -1,6 +1,7 @@
 // filepath: sae-frontend/components/forms/employee-create-form.tsx
 "use client";
 
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
@@ -25,9 +26,12 @@ import {
 import { Gender, MaritalStatus } from "@/lib/types/shared/enums";
 import { genderLabels, maritalLabels } from "@/lib/constants/person.constants";
 import { useEmployeeCategories, useEmployeePositions } from "@/lib/hooks/useEmployees";
+import { useDefaultCompanyId } from "@/lib/hooks/useActiveCompany";
+import { OwnCompanySelect } from "@/components/forms/own-company-select";
+import { Label } from "@/components/ui/label";
 
 interface EmployeeCreateFormProps {
-  onSubmit: (data: CreatePersonFormInput) => Promise<void>;
+  onSubmit: (data: CreatePersonFormInput, companyId: number) => Promise<void>;
   isLoading?: boolean;
   onCancel?: () => void;
 }
@@ -50,12 +54,20 @@ export function EmployeeCreateForm({
   const { useGetAllNoLimit: useGetPositions } = useEmployeePositions();
   const { data: positionsData } = useGetPositions();
 
+  // Empresa del alta: la activa (o la por defecto con "Todas"); se puede cambiar.
+  const defaultCompanyId = useDefaultCompanyId();
+  const [companyChoice, setCompanyChoice] = useState<number | undefined>();
+  const companyId = companyChoice ?? defaultCompanyId;
+
   const categories = categoriesData?.data ?? [];
   const positions = positionsData?.data ?? [];
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+      <form onSubmit={form.handleSubmit((data) => {
+          if (!companyId) return Promise.resolve();
+          return onSubmit(data, companyId);
+        })} className="space-y-6">
         <div className="space-y-4">
           <h3 className="text-lg font-semibold">Datos Personales</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -204,6 +216,13 @@ export function EmployeeCreateForm({
         <div className="space-y-4">
           <h3 className="text-lg font-semibold">Datos Laborales</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Empresa</Label>
+              <OwnCompanySelect value={companyId} onChange={setCompanyChoice} />
+              {!companyId && (
+                <p className="text-sm text-destructive">Empresa requerida</p>
+              )}
+            </div>
             <FormField
               control={form.control}
               name="hireDate"
@@ -283,7 +302,7 @@ export function EmployeeCreateForm({
               Cancelar
             </Button>
           )}
-          <Button type="submit" disabled={isLoading}>
+          <Button type="submit" disabled={isLoading || !companyId}>
             {isLoading ? "Guardando..." : "Guardar"}
           </Button>
         </div>

@@ -56,6 +56,7 @@ import {
   SeverityLevel,
 } from "../../../../generated/prisma/client";
 import { UpdateEmployeeDto } from "../dto/update-employee.dto";
+import { assertOwnCompany } from "@common/utils/own-company";
 import { HistoryLogService } from "@modules/history/services/history-log.service";
 import { CreateEmployeeTerminationDto } from "../dto/create-employee-termination.dto";
 
@@ -149,6 +150,8 @@ export class EmployeesService extends BaseService<any> {
       );
     }
 
+    if (dto.companyId) await assertOwnCompany(this.prisma, dto.companyId);
+
     const employee = await this.prisma.employee.create({
       data: {
         employeeCode: dto.employeeCode,
@@ -222,7 +225,8 @@ export class EmployeesService extends BaseService<any> {
    * @returns {Promise<BaseResponseDto<any>>} Paginated employee list with metadata
    */
   async findAll(
-    query: EmployeeQueryDto = new EmployeeQueryDto()
+    query: EmployeeQueryDto = new EmployeeQueryDto(),
+    companyFilter: Record<string, unknown> = {}
   ): Promise<BaseResponseDto<any>> {
     const include = {
       company: true,
@@ -254,6 +258,8 @@ export class EmployeesService extends BaseService<any> {
      * Since BaseService.findAll accepts 'additionalWhere', we can construct it here.
      */
     const additionalWhere: any = {};
+    // Filtro por empresa (activa, o habilitadas para un no-ADMIN).
+    Object.assign(additionalWhere, companyFilter);
     if (query.positionId) {
       additionalWhere.positionId = query.positionId;
     }
@@ -361,6 +367,12 @@ export class EmployeesService extends BaseService<any> {
       throw new ConflictException(
         "A terminated employee cannot be reactivated through profile editing"
       );
+    }
+
+    // Sólo se valida si cambia la empresa: no bloquea editar otros datos de
+    // empleados cargados antes de existir la marca de empresa propia.
+    if (dto.companyId && dto.companyId !== (currentEmployee as any).companyId) {
+      await assertOwnCompany(this.prisma, dto.companyId);
     }
 
     const employee = await this.prisma.employee.update({

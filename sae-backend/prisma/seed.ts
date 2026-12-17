@@ -131,16 +131,35 @@ async function main() {
   );
 
   await safeCreateMany(
-    "Business SubCategories",
-    loadJson("businessSubCategories.json"),
-    (data) =>
-      prisma.businessSubCategory.createMany({ data, skipDuplicates: true })
-  );
-
-  await safeCreateMany(
     "Companies",
     loadJson("companies.json"),
-    (data) => prisma.company.createMany({ data, skipDuplicates: true })
+    (data) =>
+      prisma.company.createMany({
+        data: data.map(({ businessCategoryId: _legacy, ...rest }: any) => rest),
+        skipDuplicates: true,
+      })
+  );
+
+  // Rubros de las empresas (el JSON trae un rubro por empresa)
+  await safeCreateMany(
+    "Company Business Categories",
+    loadJson("companies.json")
+      .filter((c: any) => c.businessCategoryId != null)
+      .map((c: any) => ({
+        companyId: c.id,
+        businessCategoryId: c.businessCategoryId,
+      })),
+    (data) =>
+      prisma.companyBusinessCategory.createMany({ data, skipDuplicates: true })
+  );
+
+  // Empresas habilitadas de cada usuario: su empresa por defecto
+  await safeCreateMany(
+    "User Companies",
+    loadJson("users.json")
+      .filter((u: any) => u.id != null && u.companyId != null)
+      .map((u: any) => ({ userId: u.id, companyId: u.companyId })),
+    (data) => prisma.userCompany.createMany({ data, skipDuplicates: true })
   );
 
   await safeCreateMany(

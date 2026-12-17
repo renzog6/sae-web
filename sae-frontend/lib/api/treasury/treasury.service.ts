@@ -96,6 +96,17 @@ export const TreasuryService = {
       await ApiClient.get<ApiResponse<CashBox[]>>("/treasury/cash-boxes")
     ).data;
   },
+  /**
+   * Cajas de todas las empresas habilitadas, sin importar la empresa activa
+   * (para formularios que permiten elegir otra empresa).
+   */
+  async getCashBoxesAllCompanies() {
+    return (
+      await ApiClient.get<ApiResponse<CashBox[]>>("/treasury/cash-boxes", {
+        headers: { "X-Company-Id": "all" },
+      })
+    ).data;
+  },
   async createCashBox(dto: CreateCashBoxDto) {
     return (
       await ApiClient.post<ApiResponse<CashBox>>("/treasury/cash-boxes", dto)

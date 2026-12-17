@@ -4,6 +4,10 @@ import {
   IsOptional,
   IsString,
   IsInt,
+  IsBoolean,
+  IsArray,
+  ArrayUnique,
+  Min,
   MaxLength,
   Matches,
 } from "class-validator";
@@ -35,12 +39,26 @@ export class CreateCompanyDto {
   information?: string;
 
   @ApiProperty({
-    description: "ID de rubro/categoría",
+    description:
+      "IDs de los rubros de la empresa. Reemplaza el conjunto completo; [] los quita todos",
     required: false,
-    example: 1,
+    type: [Number],
+    example: [1, 2],
   })
-  @IsInt()
+  @IsArray()
+  @ArrayUnique()
+  @IsInt({ each: true })
+  @Min(1, { each: true })
   @IsOptional()
   @Type(() => Number)
-  businessCategoryId?: number;
+  businessCategoryIds?: number[];
+
+  @ApiProperty({
+    description: "Empresa propia del grupo (no un tercero)",
+    required: false,
+    example: false,
+  })
+  @IsBoolean()
+  @IsOptional()
+  isOwn?: boolean;
 }

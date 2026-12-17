@@ -3,6 +3,7 @@
 import { Suspense, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ import {
 } from "@/lib/hooks/useEmployees";
 import { ReportType } from "@/lib/types/domain/report";
 import { EmployeeStatus, type Employee } from "@/lib/types/domain/employee";
+import { useMyCompanies } from "@/lib/hooks/useActiveCompany";
 import { getEmployeeColumns } from "./columns";
 
 // Columna → parámetro del backend (GET /employees).
@@ -56,14 +58,20 @@ function EmployeeList() {
     [positionsResponse?.data],
   );
 
+  // Con "Todas las empresas" se muestra la empresa de cada empleado.
+  const { status: sessionStatus } = useSession();
+  const myCompanies = useMyCompanies(sessionStatus === "authenticated");
+  const showCompany = myCompanies.data ? myCompanies.data.activeCompanyId == null : false;
+
   const columns = useMemo(
     () =>
       getEmployeeColumns({
         onView: (employee) => router.push(`/employees/${employee.id}`),
         categoryOptions,
         positionOptions,
+        showCompany,
       }),
-    [router, categoryOptions, positionOptions],
+    [router, categoryOptions, positionOptions, showCompany],
   );
 
   const state = useUrlTableState({

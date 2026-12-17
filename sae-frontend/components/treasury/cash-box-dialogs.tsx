@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useSession } from "next-auth/react";
 import { Download, FileSpreadsheet, Loader2, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,7 +15,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { CompaniesService } from "@/lib/api/companies/companies.service";
-import { EmployeesService } from "@/lib/api/employees/employees.service";
+import { ApiClient } from "@/lib/api/apiClient";
+import { useDefaultCompanyId } from "@/lib/hooks/useActiveCompany";
 import {
   TreasuryService,
   type CreateCashBoxDto,
@@ -24,8 +24,8 @@ import {
 } from "@/lib/api/treasury/treasury.service";
 import {
   useTreasuryAction,
-  useTreasuryCashBoxes,
   useTreasuryCategories,
+  treasuryQueryKeys,
 } from "@/lib/hooks/useTreasury";
 import type {
   CashBox,
@@ -92,16 +92,24 @@ export function CreateCashBoxDialog({
   onOpenChange: (open: boolean) => void;
   onCreated?: (box: CashBox) => void;
 }) {
-  const { data: session } = useSession();
-  const { data: cashBoxes = [] } = useTreasuryCashBoxes();
+  const defaultCompanyId = useDefaultCompanyId();
+  // Todas las empresas habilitadas: la empresa se puede cambiar en el formulario.
+  const { data: cashBoxes = [] } = useQuery({
+    queryKey: [...treasuryQueryKeys.cashBoxes, "all-companies"],
+    queryFn: TreasuryService.getCashBoxesAllCompanies,
+    enabled: open,
+  });
   const companiesQuery = useQuery({
-    queryKey: ["companies", "treasury-select"],
-    queryFn: () => CompaniesService.getAllNoLimit(),
+    queryKey: ["companies", "treasury-select", "own"],
+    queryFn: () => CompaniesService.getAll({ limit: 0, isOwn: true }),
     enabled: open,
   });
   const employeesQuery = useQuery({
-    queryKey: ["employees", "treasury-select"],
-    queryFn: () => EmployeesService.getAllNoLimit(),
+    queryKey: ["employees", "treasury-select", "all-companies"],
+    queryFn: () =>
+      ApiClient.get<{ data: unknown[] }>("/employees?limit=0", {
+        headers: { "X-Company-Id": "all" },
+      }),
     enabled: open,
   });
   const custodiansQuery = useQuery({
@@ -117,12 +125,12 @@ export function CreateCashBoxDialog({
   const [type, setType] = useState<CreateCashBoxDto["type"]>("MAIN");
   const [responsibleUserId, setResponsibleUserId] = useState(0);
 
-  // Empresa por defecto: la del usuario, o la única que haya
+  // Empresa por defecto: la activa (o la del usuario con "Todas"), o la única que haya
   useEffect(() => {
     if (!open || companyId || companies.length === 0) return;
-    const own = companies.find((c) => c.id === session?.user?.companyId);
+    const own = companies.find((c) => c.id === defaultCompanyId);
     setCompanyId(own?.id ?? (companies.length === 1 ? companies[0].id : 0));
-  }, [open, companies, companyId, session?.user?.companyId]);
+  }, [open, companies, companyId, defaultCompanyId]);
 
   const parentBoxes = cashBoxes.filter(
     (box) => box.status === "OPEN" && box.companyId === companyId,
@@ -138,7 +146,11 @@ export function CreateCashBoxDialog({
         ),
     [employees, companyId],
   );
-  const companyCustodians = custodians.filter((c) => c.companyId === companyId);
+  // `companyIds` = empresa por defecto + habilitadas. Si el backend todavía no
+  // la envía (versión anterior desplegada), se usa la empresa por defecto.
+  const companyCustodians = custodians.filter((c) =>
+    (c.companyIds ?? [c.companyId]).includes(companyId),
+  );
 
   const createCashBox = useTreasuryAction<CreateCashBoxDto, CashBox>(
     TreasuryService.createCashBox,

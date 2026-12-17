@@ -12,10 +12,34 @@ import {
   type SortableFields,
 } from "@common/services/base.service";
 import { BaseResponseDto } from "@common/dto";
+import { assertOwnCompany } from "@common/utils/own-company";
+import {
+  EquipmentOwnershipReason,
+  Prisma,
+} from "../../../generated/prisma/client";
 import { Equipment } from "./entities/equipment.entity";
 import { EquipmentQueryDto } from "@modules/equipment/dto/equipment-query.dto";
 import { CreateEquipmentDto } from "@modules/equipment/dto/create-equipment.dto";
 import { UpdateEquipmentDto } from "@modules/equipment/dto/update-equipment.dto";
+import { CreateEquipmentOwnershipDto } from "@modules/equipment/dto/create-equipment-ownership.dto";
+
+/** Fecha de hoy sin hora (UTC medianoche), como las fechas AAAA-MM-DD. */
+function todayDateOnly(): Date {
+  const now = new Date();
+  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+}
+
+/** Descarta la hora de una fecha (UTC). */
+function dateOnly(value: Date): Date {
+  return new Date(
+    Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate())
+  );
+}
+
+const OWNERSHIP_INCLUDE = {
+  company: { select: { id: true, name: true, cuit: true } },
+  user: { select: { id: true, name: true } },
+} satisfies Prisma.EquipmentOwnershipInclude;
 
 @Injectable()
 export class EquipmentService extends BaseService<Equipment> {
@@ -41,6 +65,7 @@ export class EquipmentService extends BaseService<Equipment> {
       type: sortField("type.name"),
       model: sortField("model.name"),
       version: sortField("version.name"),
+      company: sortField("company.name"),
       brand: sortField("model.brand.name"),
       category: sortField("category.name"),
     };
@@ -88,9 +113,24 @@ export class EquipmentService extends BaseService<Equipment> {
    */
   async create(data: CreateEquipmentDto) {
     const catalog = await this.resolveCatalog(data, null);
-    const equipment = await this.prisma.equipment.create({
-      data: { ...this.normalizeUniqueFields(data), ...catalog },
-      include: this.equipmentIncludes,
+    if (data.companyId) await assertOwnCompany(this.prisma, data.companyId);
+
+    const equipment = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.equipment.create({
+        data: { ...this.normalizeUniqueFields(data), ...catalog },
+        include: this.equipmentIncludes,
+      });
+      if (created.companyId) {
+        await tx.equipmentOwnership.create({
+          data: {
+            equipmentId: created.id,
+            companyId: created.companyId,
+            startDate: null,
+            reason: EquipmentOwnershipReason.INITIAL,
+          },
+        });
+      }
+      return created;
     });
     return { data: equipment };
   }
@@ -207,9 +247,13 @@ export class EquipmentService extends BaseService<Equipment> {
    * 🔍 Obtiene lista de equipos con filtros dinámicos + paginación
    */
   override async findAll(
-    query: EquipmentQueryDto = new EquipmentQueryDto()
+    query: EquipmentQueryDto = new EquipmentQueryDto(),
+    companyFilter: Record<string, unknown> = {}
   ): Promise<BaseResponseDto<any>> {
     const additionalWhere: any = {};
+    // Titular actual: empresa activa, o habilitadas para un no-ADMIN. ADMIN
+    // con "Todas" no filtra (ve también los equipos de terceros).
+    Object.assign(additionalWhere, companyFilter);
     const { typeId, modelId, versionId, categoryId, year, status } = query;
 
     if (typeId) additionalWhere.typeId = typeId;
@@ -253,11 +297,209 @@ export class EquipmentService extends BaseService<Equipment> {
 
     const catalog = await this.resolveCatalog(data, equipment);
 
-    const updatedEquipment = await this.prisma.equipment.update({
-      where: { id },
-      data: { ...this.normalizeUniqueFields(data), ...catalog },
-      include: this.equipmentIncludes,
+    // El titular sólo cambia con "Cambiar titular" (deja historial). Si el
+    // equipo no tiene titular, se acepta y se crea el período inicial.
+    let assignInitialOwner: number | null = null;
+    if (data.companyId !== undefined && data.companyId !== equipment.companyId) {
+      if (equipment.companyId !== null || !data.companyId) {
+        throw new BadRequestException(
+          "Para cambiar el titular usá «Cambiar titular»"
+        );
+      }
+      await assertOwnCompany(this.prisma, data.companyId);
+      assignInitialOwner = data.companyId;
+    }
+
+    // companyId nunca se escribe por PUT, salvo la asignación inicial.
+    const { companyId: _ignored, ...rest } = data;
+    void _ignored;
+
+    const updatedEquipment = await this.prisma.$transaction(async (tx) => {
+      if (assignInitialOwner !== null) {
+        await this.lockEquipment(tx, id);
+        const fresh = await tx.equipment.findUniqueOrThrow({
+          where: { id },
+          select: { companyId: true },
+        });
+        const open = await tx.equipmentOwnership.findFirst({
+          where: { equipmentId: id, endDate: null },
+        });
+        if (fresh.companyId !== null || open) {
+          throw new BadRequestException(
+            "Para cambiar el titular usá «Cambiar titular»"
+          );
+        }
+      }
+      const updated = await tx.equipment.update({
+        where: { id },
+        data: {
+          ...this.normalizeUniqueFields(rest),
+          ...catalog,
+          ...(assignInitialOwner !== null
+            ? { companyId: assignInitialOwner }
+            : {}),
+        },
+        include: this.equipmentIncludes,
+      });
+      if (assignInitialOwner !== null) {
+        await tx.equipmentOwnership.create({
+          data: {
+            equipmentId: id,
+            companyId: assignInitialOwner,
+            startDate: null,
+            reason: EquipmentOwnershipReason.INITIAL,
+          },
+        });
+      }
+      return updated;
     });
     return { data: updatedEquipment };
+  }
+
+  /** Bloquea la fila del equipo para serializar cambios de titular. */
+  private async lockEquipment(tx: Prisma.TransactionClient, id: number) {
+    const rows = await tx.$queryRaw<{ id: number }[]>`
+      SELECT id FROM equipment WHERE id = ${id} AND deletedAt IS NULL FOR UPDATE
+    `;
+    if (rows.length === 0)
+      throw new NotFoundException(`Equipment with id ${id} not found`);
+  }
+
+  /** Períodos de titularidad, del más reciente al más viejo. */
+  async findOwnerships(equipmentId: number) {
+    const equipment = await this.prisma.equipment.findFirst({
+      where: { id: equipmentId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!equipment)
+      throw new NotFoundException(`Equipment with id ${equipmentId} not found`);
+
+    const data = await this.prisma.equipmentOwnership.findMany({
+      where: { equipmentId },
+      include: OWNERSHIP_INCLUDE,
+      orderBy: [{ startDate: { sort: "desc", nulls: "last" } }, { id: "desc" }],
+    });
+    return { data };
+  }
+
+  /**
+   * Cambia el titular: cierra el período abierto, abre uno nuevo y actualiza
+   * `Equipment.companyId`, todo en una transacción.
+   */
+  async changeOwner(
+    equipmentId: number,
+    dto: CreateEquipmentOwnershipDto,
+    userId?: number
+  ) {
+    const startDate = dateOnly(new Date(dto.startDate));
+    // `new Date("2025-02-30")` desborda al 2 de marzo: se exige que la fecha
+    // normalizada coincida con la recibida.
+    if (
+      Number.isNaN(startDate.getTime()) ||
+      startDate.toISOString().slice(0, 10) !== dto.startDate
+    ) {
+      throw new BadRequestException("La fecha no existe");
+    }
+    if (startDate.getTime() > todayDateOnly().getTime()) {
+      throw new BadRequestException("La fecha no puede ser futura");
+    }
+
+    const data = await this.prisma.$transaction(async (tx) => {
+      await this.lockEquipment(tx, equipmentId);
+      const equipment = await tx.equipment.findUniqueOrThrow({
+        where: { id: equipmentId },
+        select: { companyId: true },
+      });
+
+      await assertOwnCompany(tx, dto.companyId);
+      if (equipment.companyId === dto.companyId) {
+        throw new BadRequestException(
+          "La empresa elegida ya es el titular actual del equipo"
+        );
+      }
+
+      const open = await tx.equipmentOwnership.findFirst({
+        where: { equipmentId, endDate: null },
+        orderBy: { id: "desc" },
+      });
+      if (open?.startDate && startDate < dateOnly(open.startDate)) {
+        throw new BadRequestException(
+          "La fecha no puede ser anterior al inicio del titular actual"
+        );
+      }
+
+      // Un solo período abierto: se cierran todos los que hubiera.
+      await tx.equipmentOwnership.updateMany({
+        where: { equipmentId, endDate: null },
+        data: { endDate: startDate },
+      });
+
+      const created = await tx.equipmentOwnership.create({
+        data: {
+          equipmentId,
+          companyId: dto.companyId,
+          startDate,
+          reason: dto.reason,
+          observation: dto.observation?.trim() || null,
+          userId: userId ?? null,
+        },
+        include: OWNERSHIP_INCLUDE,
+      });
+
+      await tx.equipment.update({
+        where: { id: equipmentId },
+        data: { companyId: dto.companyId },
+      });
+
+      return created;
+    });
+    return { data };
+  }
+
+  /**
+   * Deshace el último cambio de titular: borra el período abierto (si no es
+   * el inicial), reabre el anterior (devuelve `data: null` si no había) y
+   * restituye `Equipment.companyId`.
+   */
+  async undoLastOwnerChange(equipmentId: number) {
+    const data = await this.prisma.$transaction(async (tx) => {
+      await this.lockEquipment(tx, equipmentId);
+
+      const open = await tx.equipmentOwnership.findFirst({
+        where: { equipmentId, endDate: null },
+        orderBy: { id: "desc" },
+      });
+      if (!open || open.reason === EquipmentOwnershipReason.INITIAL) {
+        throw new BadRequestException(
+          "No hay ningún cambio de titular para deshacer"
+        );
+      }
+
+      const previous = await tx.equipmentOwnership.findFirst({
+        where: { equipmentId, id: { not: open.id } },
+        orderBy: [{ endDate: "desc" }, { id: "desc" }],
+      });
+
+      await tx.equipmentOwnership.delete({ where: { id: open.id } });
+      // Sin período anterior (equipo que no tenía titular): vuelve a no tenerlo.
+      if (!previous) {
+        await tx.equipment.update({
+          where: { id: equipmentId },
+          data: { companyId: null },
+        });
+        return null;
+      }
+      const reopened = await tx.equipmentOwnership.update({
+        where: { id: previous.id },
+        data: { endDate: null },
+        include: OWNERSHIP_INCLUDE,
+      });
+      await tx.equipment.update({
+        where: { id: equipmentId },
+        data: { companyId: previous.companyId },
+      });
+      return reopened;
+    });
+    return { data };
   }
 }

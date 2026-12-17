@@ -31,6 +31,8 @@ model User {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
+  equipmentOwnerships           EquipmentOwnership[]
+  userCompanies                 UserCompany[]
   recordedEmployeeTerminations  EmployeeTermination[]  @relation("EmployeeTerminationRecordedBy")
   responsibleCashBoxes          CashBox[]              @relation("CashBoxResponsibleUser")
   createdCashBoxes              CashBox[]              @relation("CashBoxCreatedBy")
@@ -62,6 +64,21 @@ model User {
   @@map("users")
 }
 
+/// Empresas propias habilitadas para un usuario USER (un ADMIN las tiene todas
+/// sin filas). `User.companyId` es la empresa por defecto.
+model UserCompany {
+  userId    Int
+  companyId Int
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@id([userId, companyId])
+  @@index([companyId])
+  @@map("user_companies")
+}
+
 enum Role {
   USER
   ADMIN
@@ -76,14 +93,15 @@ model Company {
   businessName String? @db.VarChar(255)
   information  String?
 
+  /// Empresa propia del grupo (no un tercero).
+  isOwn     Boolean   @default(false)
   isActive  Boolean   @default(true)
   deletedAt DateTime?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
   // Relations
-  businessCategoryId     Int?
-  businessCategory       BusinessCategory?      @relation(fields: [businessCategoryId], references: [id])
+  businessCategories     CompanyBusinessCategory[]
   contacts               ContactLink[]
   addresses              Address[]
   employees              Employee[]
@@ -98,15 +116,18 @@ model Company {
   cashPaymentOrders      PaymentOrder[]         @relation("PaymentOrderPayeeCompany")
   employeeAccountEntries EmployeeAccountEntry[]
   payrollRuns            PayrollRun[]
+  equipmentOwnerships    EquipmentOwnership[]
+  userCompanies          UserCompany[]
 
   @@index([businessName])
+  @@index([isOwn])
   @@index([deletedAt])
   @@map("companies")
 }
 
 model BusinessCategory {
   id          Int       @id @default(autoincrement())
-  name        String    @unique @db.VarChar(25)
+  name        String    @unique @db.VarChar(60)
   code        String?   @unique
   information String?
   isActive    Boolean   @default(true)
@@ -116,32 +137,25 @@ model BusinessCategory {
   updatedAt DateTime @updatedAt
 
   // Relations
-  companies     Company[]
-  subCategories BusinessSubCategory[]
+  companies CompanyBusinessCategory[]
 
   @@index([name])
   @@index([deletedAt])
   @@map("business_categories")
 }
 
-model BusinessSubCategory {
-  id                 Int       @id @default(autoincrement())
-  name               String    @db.VarChar(25)
-  description        String?
+/// Rubros de una empresa (etiquetas múltiples).
+model CompanyBusinessCategory {
+  companyId          Int
   businessCategoryId Int
-  isActive           Boolean   @default(true)
-  deletedAt          DateTime?
+  createdAt          DateTime @default(now())
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  company          Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  businessCategory BusinessCategory @relation(fields: [businessCategoryId], references: [id], onDelete: Restrict)
 
-  // Relations
-  businessCategory BusinessCategory @relation(fields: [businessCategoryId], references: [id])
-
-  @@unique([businessCategoryId, name]) // evita duplicados dentro de la misma categoría
-  @@index([name])
-  @@index([deletedAt])
-  @@map("business_subcategories")
+  @@id([companyId, businessCategoryId])
+  @@index([businessCategoryId])
+  @@map("company_business_categories")
 }
 
 // Contact related models
@@ -824,6 +838,7 @@ model Equipment {
   EquipmentAxle         EquipmentAxle[]
   equipmentTransactions EquipmentTransaction[]
   files                 ServerFile[]
+  ownerships            EquipmentOwnership[]
 
   @@index([companyId])
   @@index([categoryId])
@@ -903,6 +918,40 @@ model EquipmentTransaction {
   @@index([type])
   @@index([transactionDate])
   @@map("equipment_transactions")
+}
+
+enum EquipmentOwnershipReason {
+  INITIAL
+  PURCHASE
+  TRANSFER
+  INHERITANCE
+  OTHER
+}
+
+/// Período de titularidad de un equipo. `endDate null` es el titular actual
+/// (un solo período abierto por equipo, garantizado por el servicio).
+model EquipmentOwnership {
+  id          Int                      @id @default(autoincrement())
+  equipmentId Int
+  equipment   Equipment                @relation(fields: [equipmentId], references: [id])
+  companyId   Int
+  company     Company                  @relation(fields: [companyId], references: [id])
+  /// null = desde siempre / desconocido
+  startDate   DateTime?
+  /// null = titular actual
+  endDate     DateTime?
+  reason      EquipmentOwnershipReason
+  observation String?
+  /// Quién lo registró
+  userId      Int?
+  user        User?                    @relation(fields: [userId], references: [id])
+  createdAt   DateTime                 @default(now())
+  updatedAt   DateTime                 @updatedAt
+
+  @@index([equipmentId])
+  @@index([companyId])
+  @@index([endDate])
+  @@map("equipment_ownerships")
 }
 
 model EquipmentCategory {

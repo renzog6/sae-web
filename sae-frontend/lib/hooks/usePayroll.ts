@@ -44,9 +44,9 @@ export interface PayrollEmployeeOption {
 
 export function usePayrollCompanies() {
   return useQuery({
-    queryKey: ["payroll", "companies"],
+    queryKey: ["companies", "payroll-own"],
     queryFn: async () =>
-      (await ApiClient.get<{ data: PayrollCompanyOption[] }>("/companies?limit=0")).data,
+      (await ApiClient.get<{ data: PayrollCompanyOption[] }>("/companies?limit=0&isOwn=true")).data,
     staleTime: 5 * 60 * 1000,
   });
 }

@@ -49,6 +49,7 @@ export default function EquipmentEditPage() {
       <EquipmentForm
         defaultValues={defaultValues}
         isEdit
+        currentCompanyName={equipment.company?.name}
         onSuccess={() => router.push(detailHref)}
         onCancel={() => router.push(detailHref)}
       />

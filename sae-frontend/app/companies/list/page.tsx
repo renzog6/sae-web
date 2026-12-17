@@ -21,7 +21,7 @@ import { getCompanyColumns } from "./columns";
 
 // Columna → parámetro del backend (GET /companies).
 const QUERY_MAPPING = {
-  filters: { businessCategory: "businessCategoryId" },
+  filters: { businessCategory: "businessCategoryId", isOwn: "isOwn" },
 };
 
 function CompanyList() {
