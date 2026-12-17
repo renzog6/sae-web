@@ -33,6 +33,7 @@ Si algo no se puede registrar, el aviso explica el motivo (por ejemplo, que el e
 - **Equipos › Transacciones** lista todas las compras y ventas. Cada fila muestra el equipo como *Camioneta - Toyota* / *Hilux - 2017 - AB123CD*, la empresa, el importe y, si fue en moneda extranjera, el tipo de cambio y el equivalente en pesos. Tocá el equipo para ir a su historial.
 - **Exportar Excel** descarga la planilla con las operaciones que muestra la lista: respeta el filtro de **Tipo**, la búsqueda y el orden, pero incluye todas las páginas. Arriba trae la cantidad y el total en pesos de las compras y de las ventas.
 - En la ficha del equipo, **Historial › Compras y ventas** muestra sólo sus operaciones.
+- En **Equipos**, **Exportar** descarga el listado con la última compra y la última venta de cada equipo (fecha, moneda, importe, tipo de cambio, importe en pesos, proveedor y comprador). En **Incluir** elegí **Solo activos** (por defecto) o **Todos (incluye bajas)**, que suma los retirados y vendidos; la columna **Estado** los distingue.
 
 ## 3. Corregir o borrar una operación
 

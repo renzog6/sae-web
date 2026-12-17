@@ -28,6 +28,7 @@ export function mapEquipmentStatus(status: string): EquipmentStatus {
     inactive: EquipmentStatus.INACTIVE,
     maintenance: EquipmentStatus.MAINTENANCE,
     retired: EquipmentStatus.RETIRED,
+    sold: EquipmentStatus.SOLD,
   };
   return statusMap[status.toLowerCase()] || EquipmentStatus.ACTIVE; // default to ACTIVE if unknown
 }

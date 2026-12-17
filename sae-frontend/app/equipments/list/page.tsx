@@ -99,8 +99,6 @@ function EquipmentList() {
     getRowId: (row) => String(row.id),
   });
 
-  const status = typeof query.status === "string" ? query.status : undefined;
-
   return (
     <EntityListLayout
       title="Equipos"
@@ -110,10 +108,13 @@ function EquipmentList() {
           <ReportExportMenu
             reportType={ReportType.EQUIPMENT_LIST}
             filter={{
-              status: status?.toLowerCase(),
               categoryId: query.categoryId,
               typeId: query.typeId,
             }}
+            scopes={[
+              { value: "active", label: "Solo activos" },
+              { value: "all", label: "Todos (incluye bajas)" },
+            ]}
             title="Equipos"
           />
           <Button asChild>

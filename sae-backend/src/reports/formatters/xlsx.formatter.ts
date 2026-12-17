@@ -54,7 +54,9 @@ export class XLSXFormatter implements ReportFormatter {
         //------------------------------------------------------------
         switch (col.type) {
           case "number":
-            rowData[col.key] = Number(rawValue) || 0;
+            // Vacío queda en blanco (p. ej. un equipo sin compra), no 0.
+            rowData[col.key] =
+              rawValue == null || rawValue === "" ? null : Number(rawValue) || 0;
             break;
 
           case "date":
