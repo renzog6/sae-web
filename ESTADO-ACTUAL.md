@@ -1,6 +1,6 @@
 # Estado actual del proyecto SAE
 
-**Última actualización:** 16 de diciembre de 2026 (empresas propias, titulares de equipos, empresa activa por usuario y rubros como etiquetas, `PLAN-TERCEROS.md` fases 1 a 3; antes: servidor MCP desplegado en producción y usado por Hermes; bloqueo de usuarios inactivos y sin hash de contraseña en `/users`; antes: servidor MCP `sae-mcp` completo en el repositorio: 21 herramientas de consulta y descarga, Docker y guía de conexión de agentes; antes: plan del servidor MCP y retiro de la skill anterior; antes: compra y venta de equipos: alta, listado e historial; antes: ficha de empresa rediseñada y rutas de contactos/direcciones por empresa; antes: importación de empresas del sistema anterior; antes: sección de Ayuda con guías de uso; antes: catálogo de equipos con versiones y sin año en el modelo; antes: login rehecho; detalle de equipo con encabezado, pestañas e historial; antes: roles en las escrituras del CRUD genérico y de documentos; detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
+**Última actualización:** 17 de diciembre de 2026 (reclasificación de categorías y tipos de equipo; antes: empresas propias, titulares de equipos, empresa activa por usuario y rubros como etiquetas, `PLAN-TERCEROS.md` fases 1 a 3; antes: servidor MCP desplegado en producción y usado por Hermes; bloqueo de usuarios inactivos y sin hash de contraseña en `/users`; antes: servidor MCP `sae-mcp` completo en el repositorio: 21 herramientas de consulta y descarga, Docker y guía de conexión de agentes; antes: plan del servidor MCP y retiro de la skill anterior; antes: compra y venta de equipos: alta, listado e historial; antes: ficha de empresa rediseñada y rutas de contactos/direcciones por empresa; antes: importación de empresas del sistema anterior; antes: sección de Ayuda con guías de uso; antes: catálogo de equipos con versiones y sin año en el modelo; antes: login rehecho; detalle de equipo con encabezado, pestañas e historial; antes: roles en las escrituras del CRUD genérico y de documentos; detalle de empleado: seis pestañas alineadas; antes: Node 26.15.0 y npm 12.2.3, tablas fases 0 a 6, limpieza de planes, skill de Hermes y CI)
 
 Este documento es la referencia operativa vigente del repositorio `sae-web`.
 
@@ -86,6 +86,17 @@ de desarrollo `3305`.
 
 ## Trabajo completado
 
+- **Reclasificación de categorías y tipos de equipo** (17/12/2026):
+  - Datos (base de desarrollo, script temporal por nombre): 9 categorías por
+    función (Vehículos, Remolques y Acoplados, Maquinaria Agrícola, Labranza
+    y Nivelación, Siembra y Aplicación, Cosecha y Poscosecha, Mantenimiento
+    de Campo, Maquinaria Pesada, Equipos de Apoyo) y 41 tipos. Se unificaron
+    duplicados (Cincel, Niveladora, Tanque Agua/Cisterna, Acoplado Carretón,
+    rastras de discos, cabezales) y se corrigieron nombres y tildes.
+  - Las variantes que se perdían al unificar pasaron a versión del modelo
+    (Maicero, Draper, Excéntrica) o, sin modelo, a la observación del equipo.
+  - Listado de equipos y Excel exportado: Categoría antes de Tipo.
+  - Semilla de plantillas de ejes: tipos `Camión` y `Acoplado Playo`.
 - **Empresas propias, empresa activa y rubros** (16/12/2026, `PLAN-TERCEROS.md`
   fases 1 a 3, sin commitear):
   - `Company.isOwn` marca las empresas del grupo (RCM S.A, Mansilla Edda
@@ -708,7 +719,11 @@ GitHub: el run 48316660708 (commit `a9c5cbe`) pasó los cuatro jobs.
    (`PLAN-EQUIPOS-ARCHIVOS.md`, fase 4). En desarrollo, `storage:check`
    encontró el registro 1 sin archivo y tres archivos sin registro (uno es
    un `.sh`).
-7. `PLAN-TERCEROS.md` (fases 1 a 3, sin commitear):
+7. Aplicar en producción la reclasificación de categorías y tipos de equipo
+   (17/12/2026): backup, simulación y `--apply` del script por nombre;
+   producción tiene tipos que no están en desarrollo (Automotor, Grua, Pala
+   Niveladora).
+8. `PLAN-TERCEROS.md` (fases 1 a 3, sin commitear):
    - Reiniciar el backend de desarrollo (`npm run start:dev`): el watch del
      puerto 3305 dejó de reiniciarse y sigue con código anterior a la
      migración de rubros, así que la pantalla de Empresas falla hasta

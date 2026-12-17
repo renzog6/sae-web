@@ -58,21 +58,21 @@ export function getEquipmentColumns({
         ]
       : []),
     {
-      id: "type",
-      header: "Tipo",
-      accessorFn: (row) => row.type?.name ?? "",
-      cell: ({ row }) => formatText(row.original.type?.name),
-      meta: {
-        filter: { variant: "select", options: typeOptions, multiple: false },
-      },
-    },
-    {
       id: "category",
       header: "Categoría",
       accessorFn: (row) => row.category?.name ?? "",
       cell: ({ row }) => formatText(row.original.category?.name),
       meta: {
         filter: { variant: "select", options: categoryOptions, multiple: false },
+      },
+    },
+    {
+      id: "type",
+      header: "Tipo",
+      accessorFn: (row) => row.type?.name ?? "",
+      cell: ({ row }) => formatText(row.original.type?.name),
+      meta: {
+        filter: { variant: "select", options: typeOptions, multiple: false },
       },
     },
     {

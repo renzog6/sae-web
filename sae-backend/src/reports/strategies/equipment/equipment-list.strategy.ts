@@ -117,8 +117,8 @@ export class EquipmentListStrategy implements ReportStrategy {
 
       columns: [
         { key: "internalCode", header: "Código", width: 12, type: "string" },
-        { key: "category", header: "Categoría", width: 18, type: "string" },
         { key: "name", header: "Nombre", width: 15, type: "string" },
+        { key: "category", header: "Categoría", width: 18, type: "string" },
         { key: "type", header: "Tipo", width: 18, type: "string" },
         { key: "year", header: "Año", width: 8, type: "number", style: center },
         { key: "brand", header: "Marca", width: 18, type: "string" },

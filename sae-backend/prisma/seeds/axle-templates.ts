@@ -67,7 +67,7 @@ export const AXLE_TEMPLATES: TemplateDef[] = [
     code: "CAMION_6X4",
     name: "Camión 6x4 (10 ruedas)",
     description: "3 ejes: delantero direccional + 2 motrices con duales",
-    equipmentTypeName: "Camion",
+    equipmentTypeName: "Camión",
     axles: [
       frontSteer(),
       dual(2, "DRIVE", "Motriz dual"),
@@ -78,7 +78,7 @@ export const AXLE_TEMPLATES: TemplateDef[] = [
     code: "CAMION_4X2",
     name: "Camión 4x2 (6 ruedas)",
     description: "2 ejes: delantero direccional + motriz con duales",
-    equipmentTypeName: "Camion",
+    equipmentTypeName: "Camión",
     axles: [frontSteer(), dual(2, "DRIVE", "Motriz dual")],
   },
   {
@@ -92,7 +92,7 @@ export const AXLE_TEMPLATES: TemplateDef[] = [
     code: "ACOPLADO_2E_8",
     name: "Acoplado 2 ejes (8 ruedas)",
     description: "2 ejes de remolque con duales",
-    equipmentTypeName: "Acoplado Rural",
+    equipmentTypeName: "Acoplado Playo",
     axles: [
       dual(1, "TRAILER", "Remolque dual"),
       dual(2, "TRAILER", "Remolque dual"),
